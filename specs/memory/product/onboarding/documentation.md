@@ -31,8 +31,9 @@ sources:
 
 ## Landing README
 
-- In order: the pitch, PyPI, Python, license and CI badges, install, a 30-second example, when to use it, five runnable starters plus the optional Agent context, and documentation and support routes; it links the skill and holds no method reference table.
-- The pitch states a declarative spec validated before generation, related `pk`/`fk` tables without a database, a reproducible seed, NumPy-vectorized generation and published benchmarks, losses included. Its one speed figure, a 4.8× lower median time than Faker on a 100,000-dict workload, names one CI run of three samples and links that run and the comparison page.
+- In order: one need sentence, PyPI, Python, license and CI badges, the install lines, three examples — a table with a null rate, a parent and a child table joined by `pk`/`fk` with an orphan count of 0, a dict stream for a queue producer — each followed by the output it prints, a which-tool table, five runnable starters plus the optional Agent context, and documentation and support routes; it links the skill and holds no method reference table.
+- The need sentence, with no digit and no link, states test data for pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys match, files or a dict stream, the same rows for the same seed.
+- The which-tool table has one row for rand-engine and one each for Faker, Mimesis and dbldatagen, each linking that tool's own repository. Above the starters the README carries no duration, ratio or run id; one line links the comparison page for scope and benchmarks.
 - The README, Getting started and the Faker tutorial install Faker as `pip install "rand-engine[faker]"`. The Faker case file carries no install command and points readers to Getting started.
 
 ## llms.txt and the agent skill
@@ -43,5 +44,5 @@ sources:
 
 ## Executed docs
 
-- Runnable `python` blocks of the README, each Markdown page under `docs/` and the skill run in order in a temporary directory. A `python no-run` fence is reserved for the Kafka producer, each tutorial's case-file include and the skill's Spark blocks; separate contracts execute the packaged cases.
+- Runnable `python` blocks of the README, each Markdown page under `docs/` and the skill run in order in a temporary directory; each runnable README block is followed by a `text` fence equal to what it prints. A `python no-run` fence is reserved for the Kafka producer, each tutorial's case-file include and the skill's Spark blocks; separate contracts execute the packaged cases.
 - Documentation contracts derive method parameters from `METHOD_CATALOG`, Spark outcomes from live validation, returned-writer and error inventories from their classes, factory inventories from the example classes, and starter resource, filename and kind partitions from `CASES`. README and `llms.txt` links resolve, and the strict site build validates internal routes. The public texts — README, `llms.txt`, the CLI starter descriptions, the Faker case, the explanation, recipes and comparison pages, `site_description`, the skill, the package Summary and the repo `AGENTS.md` — are scanned outside code spans and fences for an unmeasured speed word (`fast`, `very fast`, `fastest`, `slow`, `NumPy speed`). No release-candidate version string appears in `docs/`, `README.md`, `rand_engine/llms.txt` or `skills/`.

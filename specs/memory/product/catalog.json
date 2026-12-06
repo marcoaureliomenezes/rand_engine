@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-14T19:48:08Z",
+  "generated_at": "2026-12-06T17:33:27Z",
   "features": [
     {
       "rank": 1,
@@ -155,7 +155,7 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 1319,
+      "token_estimate": 1430,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
