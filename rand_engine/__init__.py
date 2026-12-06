@@ -1,4 +1,4 @@
-"""Sink-agnostic synthetic data from declarative specs, with related tables through pk/fk key columns; Faker composes on top."""
+"""Synthetic test data from one Python dict: pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams for Kafka, and related tables with foreign keys."""
 import importlib.metadata
 
 from rand_engine.main.data_generator import DataGenerator

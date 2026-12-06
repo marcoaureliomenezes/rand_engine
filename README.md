@@ -1,20 +1,18 @@
 # rand-engine
 
-rand-engine generates synthetic data from a declarative `RandSpec`, validated before generation: related `pk`/`fk` tables without a database, a reproducible seed, NumPy-vectorized generation, and published benchmarks, losses included. On a 100,000-dict workload, rand-engine 0.8.0 had a 4.8× lower median time than Faker (one CI run, three samples, medians; [Actions run 39153239357](https://github.com/marcoaureliomenezes/rand_engine/actions/runs/39153239357), [comparison](https://github.com/marcoaureliomenezes/rand_engine/blob/master/docs/comparison.md)).
+Test data for your pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys always match, files or a dict stream, the same rows for the same seed.
 
 [![PyPI](https://img.shields.io/pypi/v/rand-engine)](https://pypi.org/project/rand-engine/)
 [![Python](https://img.shields.io/pypi/pyversions/rand-engine)](https://pypi.org/project/rand-engine/)
 [![License](https://img.shields.io/pypi/l/rand-engine)](https://github.com/marcoaureliomenezes/rand_engine/blob/master/LICENSE)
 [![Tests](https://img.shields.io/github/actions/workflow/status/marcoaureliomenezes/rand_engine/test_on_push.yml)](https://github.com/marcoaureliomenezes/rand_engine/actions)
 
-## Install
-
 ```bash
 pip install rand-engine
 pip install "rand-engine[faker]"  # optional: Faker pools
 ```
 
-## 30-second example
+## One dict in, one DataFrame out
 
 A spec maps each column to a `method` and its `kwargs`; the seed makes it reproducible.
 
@@ -22,21 +20,74 @@ A spec maps each column to a `method` and its `kwargs`; the seed makes it reprod
 from rand_engine import DataGenerator
 
 spec = {
-    "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-    "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}},
-    "plan": {"method": "distincts_prop", "kwargs": {"distincts": {"free": 8, "pro": 2}}},
-    "signup": {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
+    "order_id": {"method": "pk", "kwargs": {"start": 1}},
+    "amount":   {"method": "floats", "kwargs": {"min": 5, "max": 200}, "null_rate": 0.05},
+    "status":   {"method": "distincts_prop", "kwargs": {"distincts": {"paid": 9, "refunded": 1}}},
+    "day":      {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
 }
-
 df = DataGenerator(spec, seed=42).size(1_000).get_df()
-assert df.shape == (1_000, 4) and df["age"].between(18, 80).all()
+print(df.head(3))
+print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
+```
+```text
+   order_id  amount status         day
+0         1   22.40   paid  2024-11-16
+1         2  155.92   paid  2024-01-23
+2         3  132.64   paid  2024-05-25
+1000 rows, 44 null amounts
 ```
 
-## When to use it
+## Related tables: every order points at a real customer
 
-- Test data for pipelines, with nulls and anomalies on demand.
-- Related tables whose `pk` and `fk` keys stay consistent across batches, streams and files.
-- Event streams and files for queues, lakes, databases or Spark.
+```python
+customer_id = {"method": "pk", "kwargs": {"start": 1, "format": "C-{:04d}"}}
+customers = DataGenerator({"customer_id": customer_id}, seed=1).size(1_000).get_df()
+orders = DataGenerator({
+    "order_id":    {"method": "pk", "kwargs": {"start": 1}},
+    "customer_id": {"method": "fk", "kwargs": {"parent": customer_id, "parent_size": 1_000}},
+}, seed=2).size(5_000).get_df()
+print(orders.head(3))
+print("orphans:", int((~orders["customer_id"].isin(customers["customer_id"])).sum()))
+```
+```text
+   order_id customer_id
+0         1      C-0265
+1         2      C-0658
+2         3      C-0169
+orphans: 0
+```
+
+## An event stream, ready for Kafka
+
+```python
+import json
+from itertools import islice
+
+events = DataGenerator({
+    "event_id": {"method": "pk", "kwargs": {"start": 1}},
+    "kind":     {"method": "distincts", "kwargs": {"distincts": ["click", "view", "buy"]}},
+    "amount":   {"method": "floats", "kwargs": {"min": 1, "max": 300}},
+}, seed=7).size(100).stream_dict(min_throughput=500, max_throughput=1000)
+for event in islice(events, 3):
+    event.pop("timestamp_created")  # wall-clock field added by stream_dict
+    print(json.dumps(event))        # or producer.send("events", json.dumps(event).encode())
+```
+```text
+{"event_id": 1, "kind": "buy", "amount": 206.12}
+{"event_id": 2, "kind": "view", "amount": 109.02}
+{"event_id": 3, "kind": "buy", "amount": 193.33}
+```
+
+## Which tool?
+
+| Tool | Reach for it when | You get |
+|---|---|---|
+| **rand-engine** | you need test data for pipelines from one spec: DataFrames, files, streams and related tables | pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams, `pk`/`fk` keys |
+| [Faker](https://github.com/joke2k/faker) | you need fake values such as names, addresses and text, to fill a database or stress test | one value per `fake.<kind>()` call; use both with `pip install "rand-engine[faker]"` |
+| [Mimesis](https://github.com/lk-geimfari/mimesis) | you need fake but realistic values in several languages | 47 locales, schema-based generators, related data with foreign keys |
+| [dbldatagen](https://github.com/databrickslabs/dbldatagen) | your data is made with Spark in the Databricks environment | Spark DataFrames from a code specification; repeatable multi-table data with consistent primary and foreign keys |
+
+Scope table and benchmarks: [comparison page](https://marcoaureliomenezes.github.io/rand_engine/comparison/).
 
 ## Get-started starters
 
