@@ -1,4 +1,5 @@
 import ast
+import contextlib
 import doctest
 import importlib
 import io
@@ -212,10 +213,18 @@ def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
   blocks = python_blocks(ROOT / "README.md")
   assert {info for info, _ in blocks} <= {"python", "python no-run"}
   monkeypatch.chdir(tmp_path)
+  fences = re.findall(r"^```([^\n]*)\n(.*?)^```", (ROOT / "README.md").read_text(encoding="utf-8"), re.M | re.S)
   namespace = {"__name__": "__readme__"}
-  for i, (info, body) in enumerate(blocks):
-    if info == "python":
-      exec(compile(body, f"README.md[{i}]", "exec"), namespace)
+  printed, shown = [], []
+  for k, (info, body) in enumerate(fences):
+    if info != "python":
+      continue
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+      exec(compile(body, f"README.md[{k}]", "exec"), namespace)
+    printed.append(out.getvalue())
+    shown.append(fences[k + 1][1] if k + 1 < len(fences) and fences[k + 1][0] == "text" else None)
+  assert [t.removesuffix("\n") if t is not None else t for t in shown] == [o.removesuffix("\n") for o in printed]
 
 
 @pytest.mark.parametrize("name", ["README.md", "rand_engine/llms.txt"])
@@ -850,11 +859,13 @@ def _readme_landing():
   assert pitch_match is not None, "README.md: no pitch line after the title"
   pitch = pitch_match.start() + title
   at = lambda pattern: (m.start() if (m := re.search(pattern, text, re.M | re.I)) else -1)
-  order = [("pitch", pitch), ("badges", at(r"img\.shields\.io")), ("install", at(r"^## .*install")),
-           ("30-second example", at(r"^## .*30")), ("when to use it", at(r"^## .*when to use")),
+  runs = [m.start() for m in re.finditer(r"^```python\s*$", text, re.M)] + [-1] * 3
+  order = [("pitch", pitch), ("badges", at(r"img\.shields\.io")), ("install", at(r"^pip install rand-engine\b")),
+           *[(f"example {n}", runs[n - 1]) for n in (1, 2, 3)], ("which tool", at(r"^\|\s*Tool\s*\|")),
            ("cases", at(r"^## .*get-started")), ("docs link", text.rfind(SITE))]
   assert min(pos for _, pos in order) >= 0
   assert [name for name, pos in sorted(order, key=lambda o: o[1])] == [name for name, _ in order]
+  assert not re.search(r"\d|\]\(|https?:", text[pitch:].split("\n", 1)[0])
   badges = set(re.findall(r"https://img\.shields\.io/(pypi/v|pypi/pyversions|pypi/l|github/actions)/", text))
   assert badges == {"pypi/v", "pypi/pyversions", "pypi/l", "github/actions"}
   assert [slug for slug in CASES if f"`{slug}`" not in text[order[-2][1]:]] == []
@@ -877,6 +888,7 @@ def _changelog():
   text = _text(ROOT / "CHANGELOG.md")
   headers = re.findall(r"^## \[(\d+\.\d+\.\d+)\](.*)$", text, re.M)
   assert [rest for v, rest in headers if v == "0.8.0"] == [" - 2026-10-18"]
+  assert [rest for v, rest in headers if v == "0.8.2"] == [" - 2026-12-06"]
   assert [v for v, rest in headers if v != "0.8.0" and not re.fullmatch(rf" - {ISO}", rest)] == []
   assert "## [0.7.0] - 2026-10-14" in text
   match = re.search(r"^## \[0\.8\.0\] - 2026-10-18\n(.*?)(?=^## \[)", text, re.M | re.S)
