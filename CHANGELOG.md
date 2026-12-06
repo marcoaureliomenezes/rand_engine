@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.8.2] - 2026-11-02
+## [0.8.2] - 2026-12-06
 
 ### Added
 
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Specs 0.8.1 accepted and generated wrong data for are now refused at validation: a negative weight, and a `cols` name that repeats a column.
 - One spec 0.8.1 generated is now refused at construction: `anomaly_values` that fit a column only after a global transformer changes its dtype (a global transformer is applied after construction, so construction judges the method's dtype).
 - The `get-started test-data` starter no longer writes Databricks notebook markers (`# Databricks notebook source`, `# COMMAND ----------`).
-- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for, and the README opening carries one measured figure: rand-engine 0.8.0 had a 4.8× lower median time than Faker on a 100,000-dict workload (one CI run, three samples, medians).
+- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for. The README opens with what the library is for and three examples that print their output, the 4.8× Faker comparison stays in the comparison page, and the PyPI summary names what the library generates.
 - `llms.txt` moves from the repository root to `rand_engine/llms.txt`; the wheel ships it, and the docs site serves it byte-equal to that file.
 - Package keywords are 17 terms, with `data-generation`, `python` and `test-fixtures` added; the classifiers add `Topic :: Software Development :: Testing :: Mocking` and `Topic :: Software Development :: Libraries :: Python Modules`.
 - The SparkGenerator guide states the pool contract: the mixed pools Spark writes faithfully and the classes construction refuses. `docs/errors.md` states which errors come from construction and which from generation.
