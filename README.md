@@ -25,16 +25,16 @@ spec = {
     "status":   {"method": "distincts_prop", "kwargs": {"distincts": {"paid": 9, "refunded": 1}}},
     "day":      {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
 }
-df = DataGenerator(spec, seed=42).size(1_000).get_df()
+df = DataGenerator(spec, seed=42).size(1_000_000).get_df()
 print(df.head(3))
 print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
 ```
 ```text
    order_id  amount status         day
-0         1   22.40   paid  2024-11-16
-1         2  155.92   paid  2024-01-23
-2         3  132.64   paid  2024-05-25
-1000 rows, 44 null amounts
+0         1   22.40   paid  2024-10-16
+1         2  155.92   paid  2024-06-17
+2         3  132.64   paid  2024-11-08
+1000000 rows, 49805 null amounts
 ```
 
 ## Related tables: every order points at a real customer
