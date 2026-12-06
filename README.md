@@ -1,6 +1,6 @@
 # rand-engine
 
-Test data for your pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys always match, files or a dict stream, the same rows for the same seed.
+Test data for your pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys match, files or a dict stream, the same rows for the same seed.
 
 [![PyPI](https://img.shields.io/pypi/v/rand-engine)](https://pypi.org/project/rand-engine/)
 [![Python](https://img.shields.io/pypi/pyversions/rand-engine)](https://pypi.org/project/rand-engine/)
