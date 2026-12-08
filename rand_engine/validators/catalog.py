@@ -6,6 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable
 
+import pandas as pd
 import pyarrow as pa
 
 from rand_engine.core._keys import Keys
@@ -92,7 +93,7 @@ def _weights_out(column):
 
 
 def _constant_out(column):
-    return (pa.array([column["value"]], from_pandas=True).type,)
+    return (pa.Array.from_pandas(pd.Series([column["value"]])).type,)
 
 
 def _map_out(column):
