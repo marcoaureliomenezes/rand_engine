@@ -1,12 +1,13 @@
 """Ready-made RandSpec factories for DataGenerator and SparkGenerator."""
 import copy
+from difflib import get_close_matches
 from typing import Dict, Any
 
 import pyarrow as pa
 
-from rand_engine.validators.advanced_validator import AdvancedValidator
+from rand_engine.validators.catalog import is_declared_scalar
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
-from rand_engine.validators.method_specs import is_declared_scalar
+from rand_engine.validators.spec_validator import check, recorder
 
 
 class CommonRandSpecs:
@@ -98,7 +99,7 @@ class CommonRandSpecs:
         if any(not is_declared_scalar(value) for value in values):
             raise RandEngineError("provider outputs must be scalar values")
 
-        return {"method": "distincts", "kwargs": {"distincts": values}}
+        return {"method": "choice", "values": values}
 
     @classmethod
     def from_schema(
@@ -114,7 +115,7 @@ class CommonRandSpecs:
         schema : pyarrow.Schema
             Arrow schema; each field's type picks a default generation recipe.
         overrides : dict, optional
-            Per-field overrides keyed by field name. A ``method`` key replaces the recipe; ``kwargs`` merge into it.
+            Per-field overrides keyed by field name. A ``method`` key replaces the recipe; any other key overrides the recipe's value.
 
         Returns
         -------
@@ -124,10 +125,11 @@ class CommonRandSpecs:
         Raises
         ------
         SpecValidationError
-            If ``schema`` is not a ``pyarrow.Schema``; ``overrides`` or one of its values is not
-            a dict, or an override's ``kwargs`` is not a dict; the schema has duplicate fields;
-            an override names a missing field; a field type has no default recipe and no
-            override with ``method``; or the resulting spec fails validation.
+            Its ``errors`` hold one record each: ``schema``, ``overrides`` or an override is not
+            a dict (``not_a_dict``); the schema has duplicate fields (``duplicate_output``);
+            an override names a missing field (``unknown_key``); a field type has no default
+            recipe and no override with ``method`` (``missing_method``); or the engine's check
+            refuses the resulting spec.
 
         Examples
         --------
@@ -140,99 +142,60 @@ class CommonRandSpecs:
         >>> DataGenerator(spec, seed=1).size(5).get_df().shape
         (5, 2)
         """
+        out: list = []
         if not isinstance(schema, pa.Schema):
-            raise SpecValidationError("from_schema requires a pyarrow.Schema")
+            recorder(out, None)("schema", "not_a_dict", "schema: expected a pyarrow.Schema", "pass a pyarrow.Schema")
         if overrides is None:
             overrides = {}
         if not isinstance(overrides, dict):
-            raise SpecValidationError("overrides must be a dictionary")
-        if any(not isinstance(value, dict) for value in overrides.values()):
-            raise SpecValidationError("each field override must be a dictionary")
+            recorder(out, None)("overrides", "not_a_dict", "overrides: expected a dict of columns", "pass {field: {...}}")
+        if out:
+            raise SpecValidationError(out)
 
         names = schema.names
-        duplicate_names = sorted({name for name in names if names.count(name) > 1})
-        if duplicate_names:
-            details = ", ".join(
-                f"{name} ({', '.join(str(field.type) for field in schema if field.name == name)})"
-                for name in duplicate_names
-            )
-            raise SpecValidationError(
-                f"duplicate schema fields: {details}; rename or remove each duplicate"
-            )
-
-        unknown = sorted(set(overrides) - set(names))
-        if unknown:
-            raise SpecValidationError(
-                f"override names missing schema fields: {', '.join(unknown)}"
-            )
-
+        for name, override in overrides.items():
+            if not isinstance(override, dict):
+                recorder(out, name)(str(name), "not_a_dict", f"{name}: expected a dict", "write the override as {parameter: ...}")
+            elif name not in names:
+                near = get_close_matches(str(name), names, n=1)
+                recorder(out, name)(str(name), "unknown_key", f"{name}: the schema has no field {name}", f"use one of {', '.join(names)}", near[0] if near else None)
+        for name in sorted({name for name in names if names.count(name) > 1}):
+            types = ", ".join(str(field.type) for field in schema if field.name == name)
+            recorder(out, name)(name, "duplicate_output", f"{name}: the schema repeats the field ({types})", "rename or remove each duplicate")
         copied_overrides = copy.deepcopy(overrides)
         result: Dict[str, Any] = {}
         for field in schema:
             override = copied_overrides.get(field.name, {})
+            if not isinstance(override, dict):
+                continue
             if "method" in override:
                 result[field.name] = override
-                continue
-
-            recipe = cls._schema_recipe(field.type)
-            if recipe is None:
-                raise SpecValidationError(
-                    f"field '{field.name}' type '{field.type}' requires a complete override with method"
-                )
-
-            column = copy.deepcopy(recipe)
-            override_kwargs = override.get("kwargs", {})
-            if not isinstance(override_kwargs, dict):
-                raise SpecValidationError(
-                    f"field '{field.name}' override kwargs must be a dictionary"
-                )
-            column["kwargs"].update(override_kwargs)
-            column.update({key: value for key, value in override.items() if key != "kwargs"})
-            result[field.name] = column
-
-        AdvancedValidator.validate_and_raise(result)
+            elif (recipe := cls._schema_recipe(field.type)) is not None:
+                result[field.name] = {**recipe, **override}
+            else:
+                recorder(out, field.name)(f"{field.name}.method", "missing_method", f"{field.name}.method: type '{field.type}' has no default recipe", "add method to the override")
+        if out:
+            raise SpecValidationError(out)
+        if out := check(result, "numpy"):
+            raise SpecValidationError(out)
         return result
 
     @staticmethod
     def _schema_recipe(arrow_type: pa.DataType) -> Dict[str, Any] | None:
         if pa.types.is_boolean(arrow_type):
-            return {"method": "booleans", "kwargs": {"true_prob": 0.5}}
+            return {"method": "boolean", "true_rate": 0.5}
         if pa.types.is_integer(arrow_type):
-            return {
-                "method": "integers",
-                "kwargs": {
-                    "min": 0,
-                    "max": min(100, 2 ** arrow_type.bit_width - 1),
-                    "int_type": str(arrow_type),
-                },
-            }
+            return {"method": "integer", "min": 0, "max": min(100, 2 ** arrow_type.bit_width - 1), "int_type": str(arrow_type)}
         if pa.types.is_floating(arrow_type):
-            return {
-                "method": "floats",
-                "kwargs": {"min": 0, "max": 1, "decimals": 2},
-            }
+            return {"method": "float", "min": 0, "max": 1, "decimals": 2}
         if pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type):
-            return {"method": "uuid4", "kwargs": {}}
+            return {"method": "uuid4"}
         if pa.types.is_date(arrow_type):
-            return {
-                "method": "dates",
-                "kwargs": {
-                    "start": "2000-01-01",
-                    "end": "2030-12-31",
-                    "date_format": "%Y-%m-%d",
-                },
-            }
+            return {"method": "date_text", "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d"}
         if pa.types.is_timestamp(arrow_type) and arrow_type.tz is None:
-            return {
-                "method": "dates",
-                "kwargs": {
-                    "start": "2000-01-01",
-                    "end": "2030-12-31",
-                    "date_format": "%Y-%m-%d %H:%M:%S",
-                },
-            }
+            return {"method": "date_text", "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d %H:%M:%S"}
         if pa.types.is_null(arrow_type):
-            return {"method": "constant", "kwargs": {"value": None}}
+            return {"method": "constant", "value": None}
         return None
 
     @classmethod
