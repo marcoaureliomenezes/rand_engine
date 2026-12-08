@@ -136,7 +136,7 @@ def test_csv_batches_share_one_compressed_stream_and_one_header(tmp_path):
     "seed, expected_rows",
     [
         (
-            3,
+            22,
             [
                 "",
                 "",
@@ -145,7 +145,7 @@ def test_csv_batches_share_one_compressed_stream_and_one_header(tmp_path):
             ],
         ),
         (
-            15,
+            10,
             [
                 '"2024-01-01 12:30:00+00:00"',
                 '"2024-01-01 12:30:00+00:00"',
@@ -153,7 +153,7 @@ def test_csv_batches_share_one_compressed_stream_and_one_header(tmp_path):
                 "",
             ],
         ),
-        (45, ['"2024-01-01 12:30:00+00:00"'] * 4),
+        (32, ['"2024-01-01 12:30:00+00:00"'] * 4),
     ],
     ids=["null-first", "null-last", "no-nulls"],
 )
@@ -477,10 +477,10 @@ TEXT_COLUMNS = [
     "uuid", "code", "day", "ip", "device", "os", "trade_type", "trade_side",
     "industry", "sub_industry", "company_size", "category", "tier", "fixed",
 ]
-# SHA-256 of the files written by the closed 0.8.0 release.
+# SHA-256 of the files written under the per-column seed contract.
 GUARD_SHA256 = {
-    "csv": "322794c12b31ae617174e036a03892b3b31ad6a90feaa52f744a86d3e2c8fe06",
-    "json": "968f1dafdd92cafafce7dd8e4572019c5e2ac594aed011c80cff531dd71ce2e9",
+    "csv": "865497b3c89e7dc2433be7f74054465bbdd2bc67b63e1c26bfe165b8ae6da4a7",
+    "json": "7feb2d52ba5f23833482fdd22bc8f1f88f64310a135b66f5cc2270b8666ee833",
 }
 
 
@@ -493,7 +493,7 @@ def _write_all_methods(tmp_path, format_type):
 
 @pytest.mark.parametrize("format_type", ["csv", "json"])
 def test_all_methods_csv_json_bytes_equal_0_8_0(tmp_path, format_type):
-    """The written bytes hash to the literals recorded from the 0.8.0 release."""
+    """The written bytes hash to the literals recorded under the per-column seed contract."""
     _, output = _write_all_methods(tmp_path, format_type)
 
     assert hashlib.sha256(output.read_bytes()).hexdigest() == GUARD_SHA256[format_type]

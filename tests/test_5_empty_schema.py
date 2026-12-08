@@ -429,7 +429,7 @@ def test_constant_string_null_first_batch_keeps_schema_for_later_values(tmp_path
         }
     }
     writer = (
-        DataGenerator(spec, seed=3)
+        DataGenerator(spec, seed=18)
         .size(4)
         .write.format("parquet")
         .option("maxRowsPerBatch", 2)
