@@ -1093,6 +1093,37 @@ def test_catalog_method_summary_is_one_unique_line_and_the_skill_produces_cell_e
     assert cell == summaries[name], name
 
 
+HUMAN_HEADERS = ("Method", "Required parameters", "Optional parameters", "Column fields")
+SKILL_HEADERS = (*HUMAN_HEADERS, "Produces", "Spark")
+
+
+def _cell_names(cell: str) -> set[str]:
+  """The parameter names of a table cell: the backticked word that opens each comma-separated item."""
+  return set(re.findall(r"(?:^|, )`(\w+)` \(", cell))
+
+
+def test_generated_tables_and_card_list_every_method_once_with_the_catalog_parameters():
+  """docs/1's table, SKILL.md's table and the llms.txt card name each catalog method exactly once, and each table row's required and optional names are the catalog's."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  expected = {name: ({p.name for p in m.params if p.required}, {p.name for p in m.params if not p.required})
+              for name, m in METHOD_CATALOG.items()}
+  for path, headers in ((DOCS / "1_DATA_GENERATOR.md", HUMAN_HEADERS), (SKILL, SKILL_HEADERS)):
+    rows = _table_rows(path, headers)
+    assert sorted(cells[0].strip("`") for cells in rows) == sorted(METHOD_CATALOG), path.name
+    assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2])) for cells in rows} == expected, path.name
+  card = [line.split(": ", 1)[0] for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines() if ": " in line]
+  assert sorted(name for name in card if name in METHOD_CATALOG) == sorted(METHOD_CATALOG)
+
+
+def test_skill_constant_and_pk_rows_state_only_what_the_library_accepts():
+  """The `constant` row says its value is a scalar and the `pk` row prints no default for `domain` and `key`."""
+  lines = {line.strip() for line in _text(SKILL).splitlines()}
+  assert "| `constant` | `value` (scalar) | — | — | the same scalar in every row | refused |" in lines
+  assert ("| `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), "
+          "`domain` (int), `key` (int), `format` (text) | — | unique keys | yes |") in lines
+
+
 def _schema() -> dict:
   return json.loads(SCHEMA.read_text(encoding="utf-8"))
 
@@ -1217,3 +1248,15 @@ def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express()
   assert len(rows) >= 113
   validator = jsonschema.Draft202012Validator(_schema())
   assert [row["id"] for row in rows if validator.is_valid(row["spec"])] == []
+
+
+def test_schema_accepts_an_empty_apply_list_and_refuses_a_named_function_like_the_library():
+  """`apply: []` is valid for the schema and the library alike; `apply: ["upper"]` is refused by both, the library with `apply_invalid`."""
+  from rand_engine.validators.spec_validator import check
+
+  column = {"method": "integer", "min": 0, "max": 9}
+  empty, named = {"c": {**column, "apply": []}}, {"c": {**column, "apply": ["upper"]}}
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert validator.is_valid(empty) and not validator.is_valid(named)
+  assert check(empty, "numpy") == []
+  assert "apply_invalid" in [record["code"] for record in check(named, "numpy")]

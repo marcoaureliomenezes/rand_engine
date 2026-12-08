@@ -393,9 +393,27 @@ def test_randspec_maps_a_column_name_to_the_union_of_the_method_typeddicts():
 
     args = typing.get_args(RandSpec)
     assert typing.get_origin(RandSpec) is Mapping
-    assert set(typing.get_args(args[0])) == {str, int}
+    assert args[0] is typing.Any
     assert set(typing.get_args(args[1])) == {c for c in vars(randspec_types).values() if typing.is_typeddict(c) and
                                              typing.get_origin(typing.get_type_hints(c).get("method")) is typing.Literal}
+
+
+def test_no_method_typeddict_hint_is_a_parametrized_dict():
+    import typing
+
+    from rand_engine import randspec_types
+
+    hints = {(cls.__name__, key): hint for cls in vars(randspec_types).values() if typing.is_typeddict(cls)
+             for key, hint in typing.get_type_hints(cls).items()}
+    assert [key for key, hint in hints.items() if typing.get_origin(hint) is dict] == []
+
+
+def test_data_generator_accepts_a_plain_dict_beside_randspec():
+    import typing
+
+    from rand_engine import DataGenerator
+
+    assert dict in typing.get_args(typing.get_type_hints(DataGenerator.__init__)["random_spec"])
 
 
 def test_importing_the_package_loads_nothing_beyond_the_three_runtime_dependencies():
