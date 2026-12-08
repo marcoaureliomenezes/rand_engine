@@ -88,16 +88,16 @@ class DataGenerator:
 
     seed_sequence = np.random.SeedSequence(seed)
     self._entropy = seed_sequence.entropy
-    self._column_streams: dict[str, list[np.random.Generator]] = {}
+    self._column_streams: dict[object, list[np.random.Generator]] = {}
     self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
     self._transformers: List[Callable] = []
 
 
-  def _streams(self, key: str) -> list[np.random.Generator]:
+  def _streams(self, key) -> list[np.random.Generator]:
     """Return the spec key's four generators (values, null mask, anomaly mask, anomaly pick), created once and kept across calls."""
     if key not in self._column_streams:
-      children = np.random.SeedSequence([self._entropy, zlib.crc32(key.encode())]).spawn(4)
+      children = np.random.SeedSequence([self._entropy, zlib.crc32(key.encode() if isinstance(key, str) else b"\xff" + str(key).encode())]).spawn(4)
       self._column_streams[key] = [np.random.default_rng(child) for child in children]
     return self._column_streams[key]
 
