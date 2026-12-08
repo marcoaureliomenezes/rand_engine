@@ -1,0 +1,250 @@
+# SPEC — Release: 0.8.2, candidate 11 (dataset spec with fk references, the generate CLI, the record pass)
+
+**Status:** Draft
+**Release ID:** 0.8.2
+**Owner:** dd-product-engineer
+**Opened:** 2026-12-08
+**Origin:** backlog:dataset-spec-fk-references,randspec-json-schema-generate-cli
+
+- Sources: the grill record `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md` (operator rulings, positions P1-P9, main-thread rulings A1-A11; where a position and a ruling disagree, the ruling holds); the as-is review `.dadaia/reports/rand-engine/2026-12-08-dd-sw-engineer-sr-rc11-asis.md` (read at `193b515`, this tree's HEAD; "as-is §n" below); the researchers' findings `.dadaia/reports/rand-engine/2026-12-08-dd-researcher-rc11-pre-grill-findings.md`; intake records of `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md` ("intake n").
+- `randspec-json-schema-generate-cli` enters for its `generate` CLI half (its schema half shipped in rc-10, FR66); both picked entries exit at this candidate's closure.
+- rc-11 owns FR69–FR77.
+
+### Vehicle
+
+- Operator, 2026-12-08: nothing is published or tagged before 1.0.0. This is candidate rc-11 of the live release 0.8.2 on `feature/0.8.2`; `pyproject.toml` stays `0.8.2`; CHANGELOG entries go under `## [Unreleased]`; user-facing text names 1.0 as the version that carries the break.
+
+## Bug window review
+
+Prior candidate: rc-10, whose review judged five fixes KEEP. rc-10's window, `git log d52b6e5..193b515 -- specs/bugs` (rc-10's first SPEC commit to its last commit), prints nothing: no bug was registered, updated or resolved during rc-10, and no `fix(bugs)` or `refactor(bugs)` commit lies in that range. Open: `setuptools-ghsa-xmj3-open-on-master` (CRITICAL, default branch only; it closes at the 1.0.0 promote, rc-10 PLAN R4).
+
+Fixes on units this candidate touches (the ledger slice, read per the standing order), each judged against the overfitting patterns:
+
+| bug | fix | pattern hit | verdict | why |
+|---|---|---|---|---|
+| `fk-parent-args-validates` (archived) | `7c3566b`, task commit `fix(J9.T9)`, +41 in `common_validator.py` | a new branch | KEEP | its unit was deleted in rc-10; its surface, the nested fk `parent`, leaves with FR70; its regression row `lg_fk_parent_args` leaves under the removal map, its rule kept by `lg_args_key` |
+| `validator-non-string-kwarg-raises-typeerror` (archived) | `f6672ff` REBUILD, +2/−2 | none | KEEP | units deleted in rc-10; the rule lives in the engine's `str(name)` rendering; the row `fk_parent_non_string_name` leaves, its rule kept by `lg_non_string_name` |
+| `get-started-scaffold-shadows-package`, `get-started-race-overwrites-existing-target` (archived) | `16e8fc1`, `f969425` REBUILD (`cli.py` +6/−4) | none | KEEP | `generate` adds a subcommand beside them; its outputs are regenerable and overwritten (A4), so it shares no create path with `get-started`'s `xb` |
+| `speed-gate-fails-on-runner-noise` | `cd775e9` REBUILD (`benchmarks/speed.py` +5/−3) | none | KEEP | the estimator is untouched; only the `fk` row's construction changes (AC76.3) |
+
+No fix is judged REBUILD; no bug is proposed.
+
+## 1. Problem
+
+- An fk repeats its parent's `pk` spec and takes `parent_size` typed by hand; nothing ties `parent_size` to the rows the parent generated. Probe on the rc-10 tree (researcher): a parent of 1000 rows and a child of 5000 rows with `parent_size` 1200 give 853 orphan fks; with 800, 202 of 1000 parents have no child. The validator compares `parent_size` only with a permuted `domain` (`rand_engine/validators/spec_validator.py:342-348`).
+- No document declares tables and their sizes, so nothing can check a reference before generation.
+- No command writes data from a JSON spec: `rand-engine` has `list` and `get-started` only (`rand_engine/cli.py:27-34`).
+- rc-10's reviews left records for this candidate (intake 312-314, 318, 319, 321-328, 331); the `generate` command prints the error lines to terminal users, and codes freeze at 1.0.
+
+## 2. Measurable goals
+
+- 0 orphan fks on every documented path: the 853-orphan probe, re-run through a dataset, reads back 0 (AC70.5).
+- `rand_engine.__all__` keeps its five names (AC72.1); the code set has 18 members (AC75.14).
+- `git grep -nE 'parent_size|"parent":' -- README.md docs skills rand_engine/cases rand_engine/llms.txt evals` prints nothing outside the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
+- `python -m pytest -q -p no:cacheprovider tests/` passes; no test or assert is removed or skipped but the 13 corpus rows of the removal map (FR70).
+- Net hand-written source lines are reported at closure per directory (`git diff --numstat`); the as-is estimates about +180, the compiler, two `from_dataset` and `generate`, offset by `SUMMARIES` (−22), `_fk_rules` (−12) and the nested `parent` surface.
+
+### Wave ranking
+
+| wave | jobs (as-is §6, the PLAN's starting point, A11) | FRs |
+|---|---|---|
+| 1 — shared foundation | Job 1 validator record pass; Job 2 artifacts and catalog record pass | FR75 |
+| 2 — features | Job 3 the grammar switch: fk grammar, compiler, both generators, every runnable site (A10) | FR69, FR70, FR71, FR72, FR76 (sites) |
+| 3 — features | Job 4 `generate`; Job 5 dataset schema and types | FR73, FR74 |
+| 4 — promote-facing | Job 6 docs, migration and error pages; the reconcile | FR75 (323), FR76, FR77 |
+
+## 3. Non-goals
+
+The scope edge as the grill record states it: a scale-factor flag (after 1.0, ruling 17); composite keys, N:N pairs, nullable fk (backlog `nullable-fk`, rc-12); a sixth export; `apply` in JSON; any new runtime dependency; anything new on Spark beyond the same fk through `from_dataset`. Also out: any body change in `rand_engine/core/_keys.py` or a `gen_*` function (constitution invariant 12).
+
+## 4. Requirements
+
+Principle (agent default, unruled): referential integrity holds by construction on every documented path; a path that could give an orphan is refused or does not exist.
+
+Decisions:
+
+- **D1** (P1, agent default, unruled): a dataset is `{"tables": {<name>: {"rows": <int >= 1>, "columns": <column map>}}}`; any other key at the top or in a table is refused. Practice: SDV relationships, Snowfakery `reference:` and `count:`, dbldatagen caller sizes (URLs in the researchers' findings).
+- **D2** (main-thread ruling A6; "letters" read as ASCII, agent default, unruled): a table name is ASCII letters, digits, `_` and `-` only, judged by the dataset check, so a reference splits at its first `.` and `DIR/<table>.<ext>` stays inside `DIR`; the CLI adds no rule of its own.
+- **D3** (P2, agent default, unruled; its last sentence struck by main-thread ruling A1; its permuted-domain refusal moved to the table by main-thread ruling A2): an fk column is `{"method": "fk", "references": "<table>.<column>", "skew"?, "born_before"?}`; the compiler resolves it to the parent's `pk` spec and the parent table's `rows`; only `Keys.gen_fk` for the same key seed, column and parent does not move.
+- **D4** (P3, agent default, unruled, under the operator's words "the old fk form ... leaves"): `parent` is a rename whose fix names `references` (rc-10's mechanism), `parent_size` is an unknown parameter, and an fk column outside a dataset is `key_rule` with a fix naming `from_dataset`. One grammar, one decider.
+- **D5** (operator ruling 18; size: main-thread ruling A3): `DataGenerator.from_dataset` and `SparkGenerator.from_dataset`; a `from_dataset` generator yields its declared `rows` and `size(n)` raises, for parent and child alike.
+- **D6** (P5, agent default, unruled, as corrected by A1; asked at approval, §6 item 2): a table's generator is seeded from the dataset seed and the table's name; fk values change once, pk values do not.
+- **D7** (P6, agent default, unruled; with operator ruling 17 and main-thread rulings A4, A6, A7): the `generate` command of FR73.
+- **D8** (P7 as corrected by main-thread ruling A5): one schema file; `TableSpec` and `DatasetSpec` live in `rand_engine.randspec_types`, outside `__all__`.
+- **D9** (P8, agent default, unruled, under the entry's words "ADR 0005, amending ADR 0002's fk grammar, is proposed with its rc"): ADR 0005 as FR77 states; constitution invariant 4 is revised by this SPEC before the code.
+- **D10** (P9, agent default, unruled; codes: main-thread ruling A8, asked at approval, §6 item 3): the record pass of FR75.
+- **D11** (main-thread ruling A9): the removal map of FR70; the operator's approval of this SPEC is the order to remove its rows.
+- **D12** (main-thread ruling A10): the job that refuses the hand form migrates every runnable site before it merges, the eval task and the benchmark worker included.
+- **D13** (agent default, unruled): a dataset record's `path` mirrors the document from its root (`tables.<t>.rows`, `tables.<t>.columns.<c>.references`); `column` is the column's name in a column record and `None` in a document or table record, so rc-10's AC61.2 ("`column` is `None` only for `not_a_dict` and `empty_spec`") holds for a column map and widens for a dataset.
+- **D14** (agent default, unruled): two table names with one stream key are refused on both engines, since the table seed feeds Spark's key seed (`rand_engine/main/spark_generator.py:55-57`); two column names stay NumPy-only (rc-10 AC64.4 on Spark).
+
+### FR69 — The dataset document
+
+Operator's words (grill 2026-10-31, entry `dataset-spec-fk-references`): Q "Relações na gramática: hoje a fk repete a spec do pk pai e o parent_size é digitado à mão, sem nada que confira. Um parent_size maior que a tabela pai gera fk órfã, sem aviso; um menor deixa pais sem filhos. Como fica no contrato?" A "Spec de dataset (Recomendado)", summary "Confirmo tudo (Recomendado)"; outcome "a dataset spec declares tables and their sizes".
+
+- AC69.1 (unit, `tests/test_1_dataset.py`): a two-table document, a `pk` parent and an `fk` child, gets no record on either engine, and the document equals a deep copy taken before the check, `from_dataset` and generation (invariant 2).
+- AC69.2 (unit, same file), each exactly one record with this code and path and `column` `None`: not a dict → `not_a_dict` at `""`; no `tables` → `missing_param` at `tables`; `tables` not a dict → `wrong_type` at `tables`; `tables` empty → `empty_spec` at `tables`; another top-level key `k` → `unknown_param` at `k`; a table not a dict → `wrong_type` at `tables.<t>`; a table key other than `rows`, `columns` → `unknown_param` at `tables.<t>.<key>`; no `rows` or no `columns` → `missing_param` at `tables.<t>.rows` or `tables.<t>.columns`; `rows` not an int (a bool included) → `wrong_type`, below 1 → `out_of_domain`, at `tables.<t>.rows`; `columns` empty → `empty_spec` at `tables.<t>.columns`.
+- AC69.3 (unit, same file; A6): table names `orders`, `Order_2`, `order-items` are accepted; ``, `a.b`, `..`, `a/b`, `a\b`, `a:b`, `a b`, `pedidos_ç` are `out_of_domain` at `tables.<name>`; a name that is not text is `wrong_type` there.
+- AC69.4 (unit, same file; D13): every rule of `check(spec, engine)` applies to each table's columns; a column record keeps its `column` and `code`, its `path` prefixed by `tables.<t>.columns.` (an integer `max` below `min` in `orders.amount` → `out_of_domain` at `tables.orders.columns.amount.max`).
+- AC69.5 (unit, same file; A2): a table whose `rows` exceed the `domain` of one of its own permuted `pk` columns is `key_rule` at `tables.<t>.columns.<c>.domain`, referenced or not; `rows` equal to the domain is accepted and its fk child generates.
+- AC69.6 (unit, same file; D14): two table names with one stream key (`stream_key`, the crc32 of the name's UTF-8 bytes; `plumless` and `buckeroo`) are `stream_collision` at `tables.<second>` on both engines.
+- AC69.7 (unit, same file; A7): one function decides a dataset: a dict whose `tables` value is a dict and whose `tables.method` is not text. A column map with a column named `tables` is not a dataset; a dataset with a table named `method` is one.
+
+### FR70 — An fk references `table.column`; the hand form leaves
+
+Operator's words: the 2026-10-31 outcome "an fk points to 'table.column'; a compiler fills parent and parent_size and checks the reference and the size; the stateless key authority is unchanged (keys computed from definitions, seed and row index); the old fk form (the parent pk spec repeated, parent_size typed by hand) leaves"; ruling 18 (2026-12-08), Q "A forma antiga de fk (repetir o pk do pai e digitar parent_size, que hoje gera fk órfã sem aviso) sai, como você decidiu em 31/10; a fk passa a apontar para 'tabela.coluna'." A "from_dataset (Recommended)".
+
+- AC70.1 (unit, `tests/test_1_catalog.py`): the catalog's `fk` parameters are exactly `references` (text, required), `skew` and `born_before`; `parent` is a rename to `references`; `parent_size` is no parameter.
+- AC70.2 (unit, `tests/test_1_dataset.py`): `references` naming no table, or a column its table lacks, or a column that is not a `pk`, is `key_rule` at `tables.<t>.columns.<c>.references`; a `references` that is not text is `wrong_type` at that path.
+- AC70.3 (unit, the corpus, `tests/test_1_spec_validator.py`; D4): the hand form `{"method": "fk", "parent": {...}, "parent_size": 9}` in a constructor spec gets exactly `renamed` at `c.parent` (`fix` names `references`), `missing_param` at `c.references`, `unknown_param` at `c.parent_size` and `key_rule` at `c` (`fix` names `from_dataset`), on NumPy and on Spark.
+- AC70.4 (unit, the corpus): an fk with `references` given to `DataGenerator(...)` or `SparkGenerator(...)` is `key_rule` at `c`, `fix` naming `from_dataset`; the 0.8 fk in the `kwargs` form (row `rl_legacy_kwargs_on_a_0_8_fk`, kept in its 0.8 spelling) gets `legacy_kwargs` at `o.kwargs` and that `key_rule` at `o`.
+- AC70.5 (integration, `tests/test_8_consistency.py`, read back from Parquet in `tmp_path`): the researcher's probe through a dataset (`customers` 1000 rows, `pk` start 1; `orders` 5000 rows, an fk referencing `customers.customer_id`), seed 1 and seed `None`: every order fk is in the customer pk set (0 orphans; the 0.8 hand form with `parent_size` 1200 gave 853) and the customer file holds exactly 1000 rows; on Spark, the collected `SparkGenerator.from_dataset` frames give 0 orphans.
+- AC70.6 (unit, `tests/test_8_consistency.py`; A1): the `Keys.gen_fk` heads and seed-mixing pins (`:327-342`) pass with assert lines and literals unchanged; every other fk assert of the file moves through a two-table dataset with its assert line unchanged, the literal of AC71.3 apart.
+- AC70.7 (no test; a grep and a diff): `_fk_rules` and the name-keyed nested `parent` branches of `call_args` and `_flat` are gone from `rand_engine/validators/`; `git diff 193b515 -- rand_engine/core/_keys.py` is empty.
+
+#### The removal map (main-thread ruling A9)
+
+The 13 corpus rows that state a rule of the hand form's `parent` and `parent_size` leave with that form. **The operator's approval of this SPEC is the order to remove them.** The other 32 fk rows are re-expressed with `references` and a dataset context, asserts unchanged (`rl_legacy_kwargs_on_a_0_8_fk` stays in its 0.8 spelling, AC70.4).
+
+| row (`tests/fixtures/`) | the rule it stated | where the rule lives after the change, or why it no longer exists |
+|---|---|---|
+| `au_fk_parent_text` (wrong :83) | `parent` as text → `wrong_type` at `o.parent` | inverted: the reference is text; a non-text `references` is `wrong_type` (AC70.2); `parent` is `renamed` (AC70.3) |
+| `lg_fk_parent_args` (wrong :126, bug `fk-parent-args-validates`) | the nested parent's `args` → `renamed` | nothing nests under an fk; the parent `pk` is a table column, where `lg_args_key` (:134) holds the rule |
+| `rl_fk_parent_not_pk` (wrong :178) | a parent that is not a `pk` → `key_rule` | a reference to a non-`pk` column → `key_rule` (AC70.2) |
+| `rl_fk_parent_size_zero` (wrong :181) | `parent_size` 0 → `out_of_domain` | `rows` below 1 → `out_of_domain` (AC69.2) |
+| `fk_parent_without_method` (wrong :330) | `parent: {}` → `key_rule` | a table column without `method` is `missing_method` (`fx_missing_method`, :41); a reference to a non-`pk` → AC70.2 |
+| `fk_parent_with_apply` (wrong :331) | `apply` on the nested parent → `unknown_param` | `apply` on a table's `pk` → `rl_apply_on_pk` (:214), `unknown_param` on both engines (AC75.14) |
+| `fk_parent_step_zero` (wrong :332) | `step` 0 on the nested parent → `key_rule` | `rl_pk_step_zero` (:176) on the table's `pk` |
+| `fk_parent_with_cols` (wrong :333) | `cols` on the nested parent → `unknown_param` | no longer exists: the refusal was for a column nested under an fk; a table's `pk` takes `cols` as every column does (`rl_two_names_on_pk`, :227) |
+| `fk_parent_extra_name` (wrong :334) | an unknown name in the nested parent → `unknown_param` | `dm_pk_param` (:546) on the table's `pk` |
+| `fk_parent_non_string_name` (wrong :335) | a non-text name in the nested parent → `unknown_param` | `lg_non_string_name` (:153) on any column |
+| `fk_parent_size_beyond_the_parent_domain` (wrong :336) | `parent_size` above a permuted parent's `domain` → `out_of_domain` | a table's `rows` above its permuted `pk`'s `domain` → `key_rule` (AC69.5) |
+| `fk_parent_size_bool` (wrong :342) | `parent_size` `True` → `wrong_type` | `rows` `True` → `wrong_type` (AC69.2) |
+| `fk_parent_as_big_as_its_domain` (right :157) | `parent_size` equal to the domain is accepted | `rows` equal to the domain is accepted (AC69.5) |
+
+### FR71 — A table's seed: the dataset seed and the table's name
+
+Operator's words: none for this mechanism. It sits under the 2026-10-31 outcome "the stateless key authority is unchanged (keys computed from definitions, seed and row index)"; D6 is asked at approval.
+
+What: a `from_dataset` table is seeded with `table_seed(seed, table) = int.from_bytes(SeedSequence([SeedSequence(seed).entropy, crc32(table UTF-8)]).generate_state(4).tobytes(), "little")` (as-is §3c); inside the table ADR 0004's per-column contract holds unchanged, and the key seed is `SeedSequence(<table seed>).generate_state(1)` as today. What moves, once: every fk value of a dataset table differs from the 0.8 hand form for the same seed (probe, seed 7: `[677, 622, 611, 437, ...]` becomes `[450, 187, 831, 362, ...]`); an ordinary column of a dataset table differs from the same spec given to `DataGenerator(spec, seed)`. What does not move: `pk` values; `Keys.gen_fk` for the same key seed, column and parent; every value of `DataGenerator(spec, seed)` and `SparkGenerator(...)` on a column map; unseeded output.
+
+- AC71.1 (unit, `tests/test_1_dataset.py`): `table_seed` for three (seed, table) pairs equals an oracle built in the test from `numpy.random.SeedSequence` and `zlib.crc32` alone.
+- AC71.2 (unit, `tests/test_8_consistency.py`): two tables with the same column names and seed: their ordinary columns differ, their `pk` columns are equal; two child tables with the same fk column name and reference hold different fk sequences.
+- AC71.3 (unit, same file; a `test(...)` commit naming main-thread ruling A1 and stating why): `test_fk_without_event_time_keeps_its_pinned_values` (`:280-281`, today `[694, 724, 271, 36, 653, 152]`, hand form, seed 5, column `c`) is re-pinned through table `orders` from the oracle `Keys.gen_fk(6, parent={"method": "pk", "kwargs": {"start": 0}}, parent_size=1000, key_seed=<SeedSequence(<table seed>).generate_state(1)[0]>, column="c")`; the as-is probe gave `[588, 980, 923, 156, 82, 874]`.
+- AC71.4 (unit, `tests/test_2_data_generator.py`): `GOLDEN_SHA256` and every seeded literal of a column map pass unchanged.
+- AC71.5 (unit, `tests/test_3_spark_generator.py`): for one dataset and seed, the key columns of `SparkGenerator.from_dataset` equal `DataGenerator.from_dataset`'s, for 1 and 4 partitions.
+
+Constitution invariant 4, revised by this SPEC (the wording lands in `specs/constitution.md` at the reconcile, AC77.1): "Seeded generation is reproducible. In `DataGenerator`, each column draws from its own streams, derived from the seed and the column's key, so adding, removing or reordering other columns leaves its values unchanged, and for the methods ADR 0004 names its values, nulls and anomalies do not depend on how rows are split into batches. A table of a dataset is seeded from the dataset seed and the table's name, so two tables share no stream. A `pk` value depends on its parameters and the row index only, never on the seed; an `fk` value on its parameters, the referenced `pk` column and its table's rows, the seed, its own table's name, its column name and the row index. Any change to seed behaviour revises this contract in an approved SPEC first."
+
+### FR72 — `from_dataset` on both generators
+
+Operator's words (ruling 18, 2026-12-08): Q "Como o Python deve usar um spec de dataset na 1.0? ..." A "from_dataset (Recommended)": `DataGenerator.from_dataset(doc, "orders", seed=1)` and the same on SparkGenerator; no new export, the public surface stays five names.
+
+- AC72.1 (integration, `tests/integrations/test_public_api.py`): `DataGenerator.from_dataset(dataset, table, seed=None)` and `SparkGenerator.from_dataset(spark, F, dataset, table, seed=None)` are classmethods; `rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]`; the constructors' signatures are unchanged.
+- AC72.2 (unit, `tests/test_2_data_generator.py`, `tests/test_3_spark_generator.py`; A3): a `from_dataset` generator yields exactly its table's `rows` from `get_df` and from `write...save` read back; `size(n)` raises `RandEngineError` on a referenced parent and on a child, on both generators.
+- AC72.3 (unit, same files): a refused document raises `SpecValidationError` carrying FR69/FR70's records before any row is generated; a table the document lacks raises `RandEngineError`.
+
+### FR73 — `rand-engine generate`
+
+Operator's words (grill 2026-10-24): "JSON Schema + `generate` (Recomendado)"; outcome "`rand-engine generate spec.json --rows N --format parquet --out DIR --seed S` writes data from a JSON spec, stdlib only"; 2026-10-31: "the generate CLI writes the whole dataset"; ruling 17 (2026-12-08): Q "No rc-11 o comando `rand-engine generate` passa a aceitar um spec de dataset, que declara as linhas de cada tabela. O que `--rows N` deve fazer quando o arquivo é um dataset?" A "Recusar com erro (Recommended)": `--rows` is for a single-table spec only.
+
+Command: `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed S] [--rows N]`; `parquet` is the default; `json` is JSON lines. Exit codes: 0 written; 1 a refused spec, an unreadable or non-JSON file, a write error; 2 usage. All ACs: integration, `tests/test_9_cli.py`, in-process `main` in `tmp_path`.
+
+- AC73.1: a dataset writes `DIR/<table>.<ext>` per table and nothing else, each read back with the table's `rows`; stdout lists each written path, one per line; exit 0; for `parquet`, `csv` and `json`.
+- AC73.2: each file reads back equal to `from_dataset(doc, table, seed).get_df()`; two runs with one seed give byte-identical `csv` and `json` files and equal Parquet read-backs.
+- AC73.3 (ruling 17): a dataset with `--rows` exits 2 and writes nothing.
+- AC73.4: a column map with `--rows N` writes `DIR/<file stem>.<ext>` of N rows, equal to `DataGenerator(doc, seed).size(N).get_df()` (no table name in its seed); without `--rows` it exits 2.
+- AC73.5: a refused document exits 1 and writes no file (the whole document is checked before the first byte); stderr holds one line per record of `str(SpecValidationError)` and no `Traceback`; an fk in a column map is refused so.
+- AC73.6: an unreadable file or one that is not JSON exits 1, stderr one line starting `error:`, no `Traceback`; a `--format` outside the three, or a missing `--out`, exits 2.
+- AC73.7 (A6): a dataset whose table name holds `..`, `/` or `\` exits 1 on the `out_of_domain` record and creates no file inside or outside `DIR`.
+- AC73.8 (A4): existing `DIR/<table>.<ext>` files are overwritten; a re-run's files equal the first run's.
+- AC73.9 (A7): a dataset with a table named `method` is written as a dataset; a column map with a column named `tables` takes the column-map path.
+- AC73.10: `generate` reads no stdin, imports only the stdlib and `rand_engine` (`test_cli_imports_only_stdlib_and_rand_engine` holds), and `pyproject.toml`'s runtime dependencies are unchanged; the `list` and `get-started` pins hold unchanged.
+
+### FR74 — The dataset in the schema and the types, one file
+
+Operator's words: "JSON Schema + `generate` (Recomendado)". D8 (A5).
+
+- AC74.1 (unit, the drift test in `tests/test_docs.py`): `rand_engine/randspec.schema.json` and `rand_engine/randspec_types.py` equal `scripts/catalog_artifacts.py`'s output; the schema root is `if` the dataset test, `then` the dataset root, `else` the column-map root, in one file.
+- AC74.2 (unit, `jsonschema`): over the documents of AC69.2-AC69.3 and AC70.2 whose defect data can express, the schema's verdict equals the dataset check's, and the schema's `if` agrees with the dataset test (AC69.7) on every document of the list.
+- AC74.3 (unit, same test): the schema's `fk` has `references` (string), `skew` and `born_before`, and neither `parent` nor `parent_size`.
+- AC74.4 (integration, `tests/integrations/test_public_api.py`): `from rand_engine.randspec_types import DatasetSpec, TableSpec` works; `TableSpec`'s keys are `rows` and `columns`; neither name is in `rand_engine.__all__`.
+
+### FR75 — The record pass (codes freeze at 1.0)
+
+Operator's words: none; the items are the intake records the main thread marked for this candidate. D10.
+
+- AC75.1 (331, the first task; unit, `tests/test_docs.py:1105`): `test_generated_tables_and_card_list_every_method_once_with_the_catalog_parameters` asserts the `Column fields` cell (`cols` exactly when the method's `cols_required`) and the `llms.txt` card's parameter names against the catalog; a generator printing `—` in that cell turns it red.
+- AC75.2 (312; unit, the corpus): Spark `digit_string` `length` 19 and 16 each give exactly one record, `out_of_domain` at `<c>.length`; `length` 15 gives none on Spark, 16 none on NumPy.
+- AC75.3 (313; unit and a grep): every `cols` corpus row keeps its records; `spec_validator.py` holds no `name != "cols"`.
+- AC75.4 (314; unit): a Spark spec of two columns whose `cols` name one output gets the `unknown_param` record at each `<c>.cols` and no `duplicate_output`.
+- AC75.5 (318; unit, `tests/test_1_spec_errors.py`): for every record the corpus raises, its line of `str(error)` holds the record's `path` exactly once.
+- AC75.6 (319; unit, same file): for an integer with `min` above `max`, a `cols_count` and a permuted `pk` `domain` 0, the record's `fix` does not contain its `message`.
+- AC75.7 (321; unit, a `tmp_path` copy of `rand_engine/` and `scripts/`): with `randspec_types.py` absent, or not compiling, the script regenerates it and `--check` then exits 0.
+- AC75.8 (324; unit, `jsonschema`): `{"c": {"min": 1}}` gives exactly one schema error.
+- AC75.9 (325; unit and a grep): one `Param` field marks a parameter that holds columns, read by `call_args`, the schema script and `_flat`; none of the three matches `parent`, `parts` or `templates` by name; the schema's `compose` `parts` items stay the column.
+- AC75.10 (326; no test, a grep): `_expressible` in `tests/test_docs.py` calls the validator's `_type_ok`.
+- AC75.11 (327; unit): a target file without its marker block makes write mode and `--check` exit 1, printing the path.
+- AC75.12 (328; a grep and the drift test): `SUMMARIES` is gone from `rand_engine/validators/catalog.py`; each method's summary is an argument of its `_m(...)`; the generated artifacts do not change.
+- AC75.13 (323; no test, a probe in the commit body): `docs/compatibility.md` and `CHANGELOG.md` say "a constant's value" is the same as in 0.8 (seed 42 with `null_rate`: `archive/feature/0.8.1` gives `[7, None, 7, 7, 7]`, this tree `[7, None, 7, None, 7]`, intake 323).
+- AC75.14 (322, main-thread ruling A8; unit, `tests/test_1_spec_errors.py`, `tests/test_1_spec_validator.py`): the one codes constant holds exactly `not_a_dict, empty_spec, missing_method, unknown_method, unknown_key, unknown_param, renamed, legacy_kwargs, missing_param, wrong_type, out_of_domain, cols_required, cols_count, duplicate_output, key_rule, apply_invalid, cannot_generate, stream_collision`. Three changes from rc-10's 17: (a) `stream_collision` is new: two column names with one stream key on NumPy (row `rl_crc32_equal_names`, was `key_rule`) and two table names (AC69.6); (b) a modifier a column cannot carry is `unknown_param` on both engines: `null_rate`, `anomaly_rate`, `anomaly_values` on `pk`, `fk` or a correlated column, `apply` on `pk` (rows `au_null_rate_on_fk`, `rl_apply_on_pk`, `rl_anomaly_values_on_fk`, the modifier rows at :411; NumPy was `key_rule`); (c) `key_rule` keeps only the `pk` and `fk` value rules and the reference rules (AC69.5, AC70.2-AC70.4). `docs/errors.md` lists the 18 with their triggers; `CHANGELOG.md` says 18.
+
+### FR76 — Docs, starters, skill, eval and benchmark on the dataset form
+
+Operator's words: the 2026-10-31 outcome "the old fk form ... leaves"; every docs sentence about 0.8 or 1.0 is written after a probe on that tree (rc-10 main-thread ruling M32).
+
+- AC76.1 (unit, `test_doc_python_blocks_execute_in_order` and `tests/test_9_cli.py:183-198`): every runnable fk block of `README.md`, `docs/4_CONSTRAINTS.md`, `docs/5_RECIPES.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md` and the `lake` starter declares a dataset and uses `from_dataset`; the `lake` check (`tests/test_9_cli.py:134-145`) still reads back Parquet in which every order finds its customer.
+- AC76.2 (A10; integration, `tests/integrations/test_eval_tasks.py`): `evals/tasks/pk-fk-constraints` (instruction, checker, reference solve) asks for and grades the dataset form.
+- AC76.3 (A10; unit, `tests/test_benchmarks.py`): the `fk` benchmark row builds its child through `from_dataset` on the head tree; the PLAN states how a base tree without `from_dataset` is measured; the two `fk` result rows of `docs/benchmarks.json` stay.
+- AC76.4 (no test; a read): `README.md` and `docs/getting-started.md` document `generate`; `docs/compatibility.md` "Move from 0.8 to 1.0" gains the fk rewrite, the `--rows` rule and FR75's code changes; `CHANGELOG.md` `[Unreleased]` names each FR of this candidate in one bullet.
+- AC76.5 (no test; each commit body carries its probe command and output: a sentence about 0.8 probed on `archive/feature/0.8.1`, one about 1.0 on this tree), the rc-10 sentences this candidate makes false, each rewritten:
+  - `docs/compatibility.md:140-142` and `CHANGELOG.md:16` ("`pk` and `fk` values and `constant` ... the same as in 0.8"): `pk` values and a constant's value are the same; fk values differ (both trees).
+  - `docs/4_CONSTRAINTS.md:7` ("an `fk` value is a function of its parent's `pk` definition, the generator seed and the row index"): restated as invariant 4 revised (this tree).
+  - `docs/4_CONSTRAINTS.md:63-68` (the `parent` and `parent_size` rows, "The child must use the parent's exact `pk` parameters"): gone; the page teaches `references` (this tree).
+  - `docs/errors.md:93-95,105` and `docs/compatibility.md:130` (the `key_rule` triggers): narrowed per AC75.14 (this tree).
+  - `docs/errors.md:63-64` (two output lines): re-recorded after AC75.5 (this tree).
+  - `CHANGELOG.md:36` ("A non-string kwarg name or fk parent key is refused"): the `parent` key no longer exists (this tree).
+  - `CHANGELOG.md:25` ("one of 17"): 18 (this tree).
+  - Still true, no edit: `docs/compatibility.md:62`, `docs/explanation.md:36`.
+
+### FR77 — Closure
+
+- AC77.1 (no test; a diff read): `specs/constitution.md` invariant 4 reads FR71's revised wording.
+- AC77.2 (no test; a read of `specs/ADRs/decisions.jsonl`): ADR 0005, proposed by `dd-sw-engineer-sr` in the PLAN stage (`docs(adr): propose`), records the dataset document, the fk reference and the per-table seed, `amends` 0002, and corrects two sentences of accepted records: ADR 0002's consequence "Spark has no keys until a parity release" (intake 330; the catalog gives `pk` and `fk` both engines) and ADR 0004's context "an fk value on its parameters, the seed, its column name and the row index ...; both do not move" (as-is §4). Its `measured_by` names the tests of AC69.5, AC70.2-AC70.5 and AC71.1-AC71.3; the operator rules it at this closure.
+- AC77.3 (336; a read): ADR 0004's `measured_by` is repaired in place (`chore(adrs): repair`) to name `tests/test_2_data_generator.py::test_non_str_spec_key_streams_differ_from_its_text_key` and the bool column-name refusal (`spec_validator.py:521`).
+- AC77.4 (337; a read): the memory pass states what the inventory test checks after AC75.1 (`documentation.md:50`).
+- AC77.5 (closure memory pass, `pe`): `release.py memory` records the pass; atoms `pk-fk-constraints`, `data-generator`, `spark-generator`, `rand-spec-grammar`, `public-api`, `get-started-cli`, `templates-and-examples`, `documentation`, `benchmarks`, `agent-eval` and `ARCHITECTURE.md` (`validators/dataset.py`) are reconciled from the diff; backlog exits `dataset-spec-fk-references` and `randspec-json-schema-generate-cli` as delivered to 0.8.2.
+
+## Replaces
+
+- The `fk` parameters `parent` (a repeated nested `pk` spec) and `parent_size` (typed by hand) → `references: "table.column"` resolved by the compiler (catalog `fk` entry, `call_args`, `_nested`; REBUILD). Consumers: every fk site of as-is §4, `FkSpec`, the schema's fk branch.
+- An fk in a spec given to `DataGenerator(...)` or `SparkGenerator(...)` → refused; an fk exists only in a dataset table built by `from_dataset` (REBUILD).
+- `_fk_rules`, its `CHECKS` entry and the `_flat` parent branch, judging `parent_size` only against a permuted domain → the reference rule and the table's rows against its own permuted domain (REBUILD).
+- The per-method `SUMMARIES` dict beside the catalog → `summary=` in each catalog entry (DELETE).
+- The `lake` starter's hand fk and two generators → a dataset and two `from_dataset` calls (REBUILD).
+- `docs/4_CONSTRAINTS.md` teaching the hand form → the page rebuilt around a dataset (REBUILD).
+- The `pk-fk-constraints` eval task asking for the hand form → task, checker and reference solve on the dataset form (REBUILD).
+- The 13 corpus rows of the removal map → the rules' homes the map names (REBUILD of the corpus).
+
+## 5. Constraints and risks
+
+| risk | control |
+|---|---|
+| The grammar switch cannot be staged: `verify:` runs every runnable doc block | one switch job migrates every runnable site before its merge (A10, as rc-10's Job 5) |
+| fk literals re-pinned from the code under test | AC71.3's oracle composes the pinned `Keys.gen_fk` with NumPy primitives |
+| `catalog_artifacts.py` calls `check` on each method's example, so an fk example refused outside a dataset prints `refused` in the Spark table (as-is §0 item 5) | the fk example carries its dataset context; the drift tests catch the rest |
+| The benchmark worker builds the `fk` row in a base tree without `from_dataset` (`benchmarks/speed.py:111-114`) | the PLAN states the per-tree construction (AC76.3) |
+| A table named `CON`, `NUL` or `AUX` passes A6's alphabet and names a device on Windows | open to the main thread (handoff); A6 holds until ruled |
+| An int-named `pk` column cannot be referenced from JSON (JSON keys are text) | stated in the docs; a Python dataset may use text names only for referenced columns |
+| A huge `rows` in a JSON file is the caller's memory, as `size(10**12)` is today (CWE-400, INFO) | none; documented |
+| A stream of a dataset table emits microbatches of `rows` rows, its `pk` running past `rows` | no orphan arises: a child references only the parent's first `rows` keys |
+| `setuptools-ghsa-xmj3-open-on-master` (CRITICAL) stays open on the default branch | closes at the 1.0.0 promote; owner: the main thread |
+
+## 6. Asked of the operator at approval
+
+One call, four items (the grill record's last paragraph):
+
+1. Approve SPEC and PLAN; the SPEC carries the removal map of A9 (FR70), whose approval is the order to remove its 13 rows.
+2. A1: fk values change once — every fk value of a dataset table differs from the 0.8 hand form for the same seed; `pk` values do not move (FR71).
+3. A8: the code set — 18 codes, `stream_collision` added, modifiers `unknown_param` on both engines, `key_rule` narrowed (AC75.14); rc-10's SPEC fixed 17.
+4. rc-10's AC65.3 as delivered: `RandSpec` beside `dict` in `DataGenerator`'s annotation, not in place of it (rc-10 main-thread ruling M36; intake 333).
