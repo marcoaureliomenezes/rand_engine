@@ -20,7 +20,7 @@ from rand_engine.validators.catalog import (
 CODES = (
     "not_a_dict", "empty_spec", "missing_method", "unknown_method", "unknown_key", "unknown_param", "renamed",
     "legacy_kwargs", "missing_param", "wrong_type", "out_of_domain", "cols_required", "cols_count",
-    "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
+    "duplicate_output", "key_rule", "apply_invalid", "cannot_generate", "stream_collision",
 )
 BOUNDS = (("min", "at least", operator.lt), ("max", "at most", operator.gt), ("gt", "greater than", operator.le))
 OPS = {"<=": operator.le, "<": operator.lt}
@@ -416,10 +416,10 @@ def _named(node, method, path, add, top):
 
 
 def _excluded(node, method, path, add, top):
-    """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a pk."""
-    for name in SPARK_REFUSED if top and method.kind != "ordinary" else ():
-        if name in node and name != "cols" and (name != "apply" or node["method"] == "pk"):
-            _bad(add, path, name, f"{node['method']} takes no {name}", "key_rule")
+    """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a pk: each is unknown_param there."""
+    for name in ("null_rate", "anomaly_rate", "anomaly_values", "apply") if top and method.kind != "ordinary" else ():
+        if name in node and (name != "apply" or node["method"] == "pk"):
+            _bad(add, path, name, f"{node['method']} takes no {name}", "unknown_param")
 
 
 def _fields(node, method, path, add, top):
@@ -467,7 +467,7 @@ def stream_key(key):
 def _frame(column, node, add, streams, names, engine):
     """Frame rules of one column: its stream key (NumPy only, Spark has no per-column stream) and each output name must be new."""
     if (s := stream_key(column)) in streams and engine == "numpy":
-        add(str(column), "key_rule", f"the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
+        add(str(column), "stream_collision", f"the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
     streams.setdefault(s, column)
     named = engine == "numpy" and isinstance(node, dict) and "cols" in node  # Spark reads no cols
     cols = node["cols"] if named else [column] if isinstance(node, dict) else []
