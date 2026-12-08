@@ -801,3 +801,27 @@ def test_gen_constant_draws_nothing(value):
   before = rng.bit_generator.state
   NPCore.gen_constant(5, value, rng=rng)
   assert rng.bit_generator.state == before
+
+
+def _sha(values):
+  return hashlib.sha256(np.asarray(values).tobytes()).hexdigest()
+
+
+@pytest.mark.parametrize("call, expected_hash", [
+  (lambda rng: NPCore.gen_ints(1000, 0, 1000, "int32", rng=rng), "c18f905e36ef6fcebce39e102fc2035681704e01007c56c922801e02a33bc60c"),
+  (lambda rng: NPCore.gen_booleans(1000, 0.3, rng=rng), "99ff144e3a7a708ad72749bf7e187ede1b00a4321bafd324fc02abdb48a23c3f"),
+  (lambda rng: NPCore.gen_unix_timestamps(1000, "2020-01-01", "2021-01-01", rng=rng), "b20d427300ad15f14136a2987d088f9c15329f488ab364d6d4017ac19f9b76ad"),
+])
+def test_gen_numeric_injected_rng_golden(call, expected_hash):
+  assert _sha(call(np.random.default_rng(42))) == expected_hash
+
+
+def test_gen_distincts_prop_injected_rng_golden():
+  values = NPCore.gen_distincts_prop(1000, {"a": 3, "b": 1, "c": 6}, rng=np.random.default_rng(42))
+  joined = ",".join(values.to_pylist())
+  assert hashlib.sha256(joined.encode()).hexdigest() == "e1e09648d1ff69523df5fa659b0a186fd61de1533cf8d4de88f4579d594d0d53"
+
+
+def test_gen_constant_injected_rng_values():
+  assert NPCore.gen_constant(3, "x", rng=np.random.default_rng(42)).to_pylist() == ["x", "x", "x"]
+  assert NPCore.gen_constant(3, 7, rng=np.random.default_rng(42)).tolist() == [7, 7, 7]
