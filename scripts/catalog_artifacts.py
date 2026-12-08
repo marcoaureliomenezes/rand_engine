@@ -44,11 +44,18 @@ def _fields(params) -> dict:
   return {**fields, **({"required": required} if required else {})}
 
 
+def _accepts(method, **keys) -> bool:
+  """Whether the library takes the method's example with `keys` added."""
+  return not check({"c": {**method.example, **keys}}, "numpy")
+
+
 def schema() -> str:
-  """The draft 2020-12 grammar of a NumPy spec; `apply` is absent because JSON holds no callable, so it is refused as an unknown key."""
+  """The draft 2020-12 grammar of a NumPy spec; `apply` holds no callable in JSON, so only the empty list is declared, where the library takes `apply`."""
   branches = []
   for name, method in METHOD_CATALOG.items():
     then = _fields(method.params)
+    if _accepts(method, apply=[]):
+      then["properties"]["apply"] = {"type": "array", "maxItems": 0}
     if method.cols_required:
       then["required"] = ["cols", *then.get("required", [])]
     branches.append({"if": {"properties": {"method": {"const": name}}}, "then": then})
