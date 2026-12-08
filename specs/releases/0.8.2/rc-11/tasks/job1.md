@@ -4,7 +4,7 @@ Wave 1; waits on —. Tasks run in series (one file, `spec_validator.py`, carrie
 
 | task | who | AC | `W:` | outcome | waits on |
 |---|---|---|---|---|---|
-| J1.T1 | sr | AC75.5, AC75.6 | `tests/test_1_spec_errors.py` | RED 318 (path once in `str(error)`), 319 (fix is not the message) | — |
+| J1.T1 | sr | AC75.5, AC75.6 | `tests/test_1_spec_errors.py` | RED 318 (path once in `str(error)`), 319 (for every record the wrong corpus raises, the same records AC75.5 walks, `fix` is not the message and does not contain it) | — |
 | J1.T2 | jr | AC75.5, AC75.6 | `rand_engine/validators/spec_validator.py` | drop the `{path}: ` prefix at the 23 sites; `_bad` takes an action fix; owner `tests/test_1_spec_errors.py` | J1.T1 |
 | J1.T3 | sr | AC75.2, AC75.4 | `tests/test_1_spec_validator.py`, `tests/fixtures/f1_corpus_wrong.py` | RED 312 (Spark `digit_string` length 19 and 16, one record each), 314 (`cols` on Spark) | J1.T2 |
 | J1.T4 | jr | AC75.2, AC75.4 | `rand_engine/validators/spec_validator.py` | `_spark` overlay, plain-limit branch deleted; `cols` read on NumPy only; owner `tests/test_1_spec_validator.py` | J1.T3 |
