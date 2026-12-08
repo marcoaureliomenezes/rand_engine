@@ -15,7 +15,7 @@ These rules govern everything under `tests/`; slop: `dd-code-review` SLOP.md and
 - Relations are asserted on the output read back (frame, file, stream records), never on the run alone.
 - A default test generates at most 10^4 rows; a larger one carries `@pytest.mark.stress`, deselected by default and run only in the CI `benchmarks` job.
 - No benchmark or timing assert in the default suite; speed is measured only by `benchmarks/speed.py` in CI.
-- Golden seeded outputs (`test_2_data_generator.py`) change only deliberately: the commit that changes generation output rewrites the golden in the same commit, its body stating why.
+- Golden seeded outputs (`test_2_data_generator.py`) change only deliberately: the job merge that changes generation output carries the rewritten golden, in a `test(...)` commit whose body states why.
 - A fix adds a new case; it never rewrites an old assert.
 - Mock only boundaries; writer tests write under `tmp_path`.
 
