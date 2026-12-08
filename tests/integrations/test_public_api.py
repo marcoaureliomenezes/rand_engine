@@ -37,7 +37,7 @@ class TestPublicAPI:
     
     def test_datagenerator_in_all(self):
         """
-        Example 2: Check that __all__ contains public API: DataGenerator, SparkGenerator, and RandSpecs.
+        Example 2: Check that __all__ contains public API: DataGenerator, SparkGenerator, RandSpecs and SpecValidationError.
         
         __all__ defines the public API of a module.
         """
@@ -47,7 +47,8 @@ class TestPublicAPI:
         assert "DataGenerator" in rand_engine.__all__
         assert "SparkGenerator" in rand_engine.__all__
         assert "RandSpecs" in rand_engine.__all__
-        assert len(rand_engine.__all__) == 3
+        assert "SpecValidationError" in rand_engine.__all__
+        assert len(rand_engine.__all__) == 4
         print(f"\n✓ rand_engine.__all__ = {rand_engine.__all__}")
     
     
@@ -124,8 +125,8 @@ class TestPublicAPI:
         # Simple spec to test instantiation
         spec = {
             "id": {
-                "method": "integers",
-                "kwargs": {"min": 1, "max": 100}
+                "method": "integer",
+                "min": 1, "max": 100
             }
         }
         
@@ -355,10 +356,10 @@ def test_every_shipped_module_imports():
         importlib.import_module(".".join(("rand_engine", *path.relative_to(root).with_suffix("").parts)))
 
 
-def test_public_export_surface_remains_exactly_three_names():
+def test_public_export_surface_remains_exactly_four_names():
     import rand_engine
 
-    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs"]
+    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError"]
 
 
 def test_ordinary_import_neither_requires_nor_imports_faker():
@@ -375,7 +376,7 @@ def import_without_faker(name, globals=None, locals=None, fromlist=(), level=0):
 
 builtins.__import__ = import_without_faker
 import rand_engine
-assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs"]
+assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError"]
 assert not any(name == "faker" or name.startswith("faker.") for name in sys.modules)
 """
     env = os.environ.copy()
@@ -438,19 +439,18 @@ def test_wheel_requires_only_open_floors_of_the_three_core_dependencies(built_wh
     assert core == ["numpy (>=1.26)", "pandas (>=2.2,<4)", "pyarrow (>=19.0.0)"]
 
 
-def test_wheel_documentation_url_is_the_docs_site_named_by_the_error_footer(built_wheel):
-    from rand_engine.validators.common_validator import CommonValidator
+def test_wheel_documentation_url_is_the_docs_site_and_a_bad_method_is_one_record(built_wheel):
+    from rand_engine import DataGenerator
     from rand_engine.validators.exceptions import SpecValidationError
 
-    with ZipFile(built_wheel) as wheel:
-        metadata_path = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
-        metadata = BytesParser().parsebytes(wheel.read(metadata_path))
     with pytest.raises(SpecValidationError) as exc_info:
-        CommonValidator.validate_spark_and_raise({"age": {"method": "invalid_method", "kwargs": {}}})
+        DataGenerator({"age": {"method": "invalid_method"}})
 
     docs = "https://marcoaureliomenezes.github.io/rand_engine/"
-    assert "Documentation, " + docs in metadata.get_all("Project-URL", [])
-    assert "Documentation: " + docs in str(exc_info.value)
+    assert "Documentation, " + docs in _wheel_metadata(built_wheel).get_all("Project-URL", [])
+    assert [(e["column"], e["path"], e["code"]) for e in exc_info.value.errors] == [
+        ("age", "age.method", "unknown_method"),
+    ]
 
 
 def _wheel_metadata(wheel_path):
@@ -511,20 +511,20 @@ def test_legacy_column_keys_are_refused_at_validation(legacy):
     from rand_engine.validators.exceptions import SpecValidationError
 
     with pytest.raises(SpecValidationError):
-        DataGenerator({"a": {"method": "integers", "kwargs": {"min": 0, "max": 3}, **legacy}})
+        DataGenerator({"a": {"method": "integer", "min": 0, "max": 3, **legacy}})
 
 
-@pytest.mark.parametrize("column, remedy", [
-    ({"method": "poisson", "kwargs": {"lam": 2}}, "method 'poisson' is NumPy engine only"),
-    ({"method": "integers", "kwargs": {"min": 0, "max": 3}, "null_rate": 0.1}, "modifier 'null_rate' is NumPy engine only"),
+@pytest.mark.parametrize("column, path, code", [
+    ({"method": "poisson", "mean": 2}, "x.method", "unknown_method"),
+    ({"method": "integer", "min": 0, "max": 3, "null_rate": 0.1}, "x.null_rate", "unknown_param"),
 ])
-def test_spark_refuses_new_methods_and_modifiers_naming_datagenerator(column, remedy):
+def test_spark_refuses_numpy_only_methods_and_modifiers_with_one_record(column, path, code):
     from rand_engine import SparkGenerator
     from rand_engine.validators.exceptions import SpecValidationError
 
     with pytest.raises(SpecValidationError) as error:
         SparkGenerator(None, None, {"x": column})
-    assert remedy in str(error.value) and "Use DataGenerator" in str(error.value)
+    assert [(e["column"], e["path"], e["code"]) for e in error.value.errors] == [("x", path, code)]
 
 
 def test_version_falls_back_when_distribution_is_not_installed(monkeypatch):
