@@ -3,10 +3,9 @@ import math
 import operator
 import re
 import zlib
-from datetime import datetime
-from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
 from difflib import get_close_matches
 
+from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, float_decimals_supported, float_lattice_bounds
 from rand_engine.validators.catalog import (
     COLUMN_KEYS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, Param, is_declared_scalar,
 )
@@ -19,7 +18,6 @@ CODES = (
 COLUMN_KEY_TYPES = {"cols": list, "null_rate": NUMBER, "anomaly_rate": NUMBER, "anomaly_values": list}
 MODIFIER_RATES = tuple(Param(name, NUMBER, False, min=0, max=1) for name in ("null_rate", "anomaly_rate"))
 BOUNDS = (("min", "at least", operator.lt), ("max", "at most", operator.gt), ("gt", "greater than", operator.le))
-DATE_DIRECTIVES = ("%Y", "%m", "%d", "%H", "%M", "%S", "%f")
 OPS = {"<=": operator.le, "<": operator.lt}
 
 
@@ -154,25 +152,12 @@ def _int_type_range(node, method, path, add):
 
 def _float_lattice(node, method, path, add):
     a = _args(node, method, "min", "max", "decimals")
-    if a is None or abs(a["decimals"]) > 308:
-        return
-    low, high = Decimal(str(a["min"])), Decimal(str(a["max"]))
-    if not (low.is_finite() and high.is_finite()):
-        return
-    if not math.isfinite(float(high - low)):
-        _bad(add, path, "max", "the span between min and max overflows float64")
-    else:
-        edge = lambda x, r: int(x.scaleb(a["decimals"], Context(prec=400)).to_integral_value(r))
-        if edge(low, ROUND_CEILING) > edge(high, ROUND_FLOOR):
-            _bad(add, path, "max", f"no value between min and max at decimals={a['decimals']}")
-
-
-def _parse_date(value, date_format):
-    for fmt in (date_format, "%Y-%m-%d"):
-        try:
-            return datetime.strptime(value, fmt)
-        except ValueError:
-            pass
+    if a is None or not float_decimals_supported(a["decimals"]) or not all(math.isfinite(a[n]) for n in ("min", "max")):
+        return  # another rule's record
+    try:
+        float_lattice_bounds(a["min"], a["max"], a["decimals"])
+    except ValueError as error:
+        _bad(add, path, "max", str(error))
 
 
 def _date_bounds(node, method, path, add):
@@ -181,13 +166,15 @@ def _date_bounds(node, method, path, add):
         return
     bounds = []
     for name in ("start", "end"):
-        d = _parse_date(a[name], a["date_format"])
-        if d is None:
+        try:
+            d = _parse_date_bound(a[name], a["date_format"])
+        except ValueError:
             _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r} nor as '%Y-%m-%d'")
-        elif d.tzinfo:
-            _bad(add, path, name, f"{a[name]!r} must not carry a timezone")
         else:
-            bounds.append(d)
+            if d.tzinfo:
+                _bad(add, path, name, f"{a[name]!r} must not carry a timezone")
+            else:
+                bounds.append(d)
     if len(bounds) == 2 and bounds[0] >= bounds[1]:
         _bad(add, path, "end", f"must be after start {a['start']!r}")
 
