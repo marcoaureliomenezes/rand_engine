@@ -45,7 +45,8 @@ class Method:
 
     `kind` is "ordinary", "correlated" (takes no null_rate or anomaly_rate) or "key" (a pk or fk: the same; a pk takes no apply);
     `spark` holds `defaults`, `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
-    `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`.
+    `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`;
+    `summary` is the one-line description the docs tables and the grammar card print.
     """
     gen: Callable
     params: tuple[Param, ...]
@@ -57,6 +58,7 @@ class Method:
     checks: tuple[str, ...] = ()
     kind: str = "ordinary"
     cols_required: bool = False
+    summary: str = ""
 
 
 # the modifier keys with their types and bounds; `method` and `apply` are judged by the engine
@@ -118,8 +120,33 @@ def _key_out(column):
     return (pa.string() if column.get("format") is not None else pa.int64(),)
 
 
+SUMMARIES = {
+    "integer": "ints in range",
+    "digit_string": "zero-padded digit string",
+    "float": "uniform floats",
+    "normal": "normal floats",
+    "boolean": "bools",
+    "choice": "uniform pick from a list",
+    "weighted_choice": "weighted pick from a dict",
+    "epoch_seconds": "epoch seconds",
+    "date_text": "date strings",
+    "uuid4": "uuid strings",
+    "exponential": "skewed positive floats",
+    "lognormal": "heavy-tailed floats",
+    "poisson": "counts",
+    "zipf": "rank-skewed ints",
+    "constant": "the same scalar in every row",
+    "choice_map": "correlated key/value columns",
+    "weighted_choice_map": "weighted correlated pair",
+    "choice_levels": "correlated columns, one per level",
+    "compose": "strings built from parts",
+    "pk": "unique keys",
+    "fk": "references to parent keys",
+}
+
+
 def _m(name, gen, params, out, example, engines, **rest):
-    return name, Method(gen, tuple(params), out, {"method": name, **example}, engines, **rest)
+    return name, Method(gen, tuple(params), out, {"method": name, **example}, engines, summary=SUMMARIES[name], **rest)
 
 
 _INT_TYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")

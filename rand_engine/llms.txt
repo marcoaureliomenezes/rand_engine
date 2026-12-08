@@ -47,27 +47,27 @@
 ## Grammar
 
 <!-- catalog:grammar:begin -->
-integer: requires min, max; optional int_type (default int32)
-float: requires min, max; optional decimals (default 2)
-normal: requires mean, std; optional decimals (default 2)
-boolean: optional true_rate (default 0.5)
-digit_string: requires length
-epoch_seconds: requires start, end; optional date_format (default %Y-%m-%d)
-exponential: optional scale (default 1.0), decimals (default 2)
-lognormal: optional mean (default 0.0), std (default 1.0), decimals (default 2)
-poisson: optional mean (default 1.0)
-zipf: optional exponent (default 2.0)
-constant: requires value
-uuid4: no parameters
-choice: requires values
-weighted_choice: requires weights
-date_text: requires start, end; optional date_format (default %Y-%m-%d)
-choice_map: requires map; requires cols
-weighted_choice_map: requires map; requires cols
-choice_levels: requires map; requires cols
-compose: requires parts; optional pattern (default x.x.x-x), slot (default x)
-pk: optional style (default sequence), start (default 0), step (default 1), domain (default 0), key (default 0), format
-fk: requires parent, parent_size; optional skew (default 0.0), born_before
+integer: ints in range; requires min (int), max (int); optional int_type (text, default int32)
+float: uniform floats; requires min (number), max (number); optional decimals (int, -308 to 308, default 2)
+normal: normal floats; requires mean (number), std (number, at least 0); optional decimals (int, -308 to 308, default 2)
+boolean: bools; optional true_rate (number, 0 to 1, default 0.5)
+digit_string: zero-padded digit string; requires length (int, 1 to 18)
+epoch_seconds: epoch seconds; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+exponential: skewed positive floats; optional scale (number, above 0, default 1.0), decimals (int, 0 to 308, default 2)
+lognormal: heavy-tailed floats; optional mean (number, default 0.0), std (number, at least 0, default 1.0), decimals (int, 0 to 308, default 2)
+poisson: counts; optional mean (number, 0 to 1000000, default 1.0)
+zipf: rank-skewed ints; optional exponent (number, above 1, default 2.0)
+constant: the same scalar in every row; requires value (any)
+uuid4: uuid strings
+choice: uniform pick from a list; requires values (list)
+weighted_choice: weighted pick from a dict; requires weights (dict)
+date_text: date strings; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+choice_map: correlated key/value columns; requires map (dict); requires cols
+weighted_choice_map: weighted correlated pair; requires map (dict); requires cols
+choice_levels: correlated columns, one per level; requires map (dict); requires cols
+compose: strings built from parts; requires parts (list); optional pattern (text, default x.x.x-x), slot (text, default x)
+pk: unique keys; optional style (text, default sequence), start (int, default 0), step (int, default 1), domain (int, default 0), key (int, default 0), format (text)
+fk: references to parent keys; requires parent (dict), parent_size (int, at least 1); optional skew (number, at least 0, default 0.0), born_before (dict)
 column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 <!-- catalog:grammar:end -->
 

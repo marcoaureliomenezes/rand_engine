@@ -72,27 +72,27 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 <!-- catalog:skill-methods:begin -->
 | Method | Required parameters | Optional parameters | Column fields | Produces | Spark |
 | --- | --- | --- | --- | --- | --- |
-| `integer` | `min`, `max` | `int_type` (default int32) | — | int32 | yes |
-| `float` | `min`, `max` | `decimals` (default 2) | — | double | yes |
-| `normal` | `mean`, `std` | `decimals` (default 2) | — | double | yes |
-| `boolean` | — | `true_rate` (default 0.5) | — | bool | yes |
-| `digit_string` | `length` | — | — | string | yes |
-| `epoch_seconds` | `start`, `end` | `date_format` (default %Y-%m-%d) | — | int64 | yes |
-| `exponential` | — | `scale` (default 1.0), `decimals` (default 2) | — | double | refused |
-| `lognormal` | — | `mean` (default 0.0), `std` (default 1.0), `decimals` (default 2) | — | double | refused |
-| `poisson` | — | `mean` (default 1.0) | — | int64 | refused |
-| `zipf` | — | `exponent` (default 2.0) | — | int64 | refused |
-| `constant` | `value` | — | — | null | refused |
-| `uuid4` | — | — | — | string | yes |
-| `choice` | `values` | — | — | string | yes |
-| `weighted_choice` | `weights` | — | — | string | yes |
-| `date_text` | `start`, `end` | `date_format` (default %Y-%m-%d) | — | string | yes |
-| `choice_map` | `map` | — | `cols` | string, string | refused |
-| `weighted_choice_map` | `map` | — | `cols` | string, string | refused |
-| `choice_levels` | `map` | — | `cols` | string, string, string | refused |
-| `compose` | `parts` | `pattern` (default x.x.x-x), `slot` (default x) | — | string | refused |
-| `pk` | — | `style` (default sequence), `start` (default 0), `step` (default 1), `domain` (default 0), `key` (default 0), `format` | — | int64 | yes |
-| `fk` | `parent`, `parent_size` | `skew` (default 0.0), `born_before` | — | int64 | yes |
+| `integer` | `min` (int), `max` (int) | `int_type` (text, default `int32`) | — | ints in range | yes |
+| `float` | `min` (number), `max` (number) | `decimals` (int, -308 to 308, default `2`) | — | uniform floats | yes |
+| `normal` | `mean` (number), `std` (number, at least 0) | `decimals` (int, -308 to 308, default `2`) | — | normal floats | yes |
+| `boolean` | — | `true_rate` (number, 0 to 1, default `0.5`) | — | bools | yes |
+| `digit_string` | `length` (int, 1 to 18) | — | — | zero-padded digit string | yes |
+| `epoch_seconds` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — | epoch seconds | yes |
+| `exponential` | — | `scale` (number, above 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — | skewed positive floats | refused |
+| `lognormal` | — | `mean` (number, default `0.0`), `std` (number, at least 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — | heavy-tailed floats | refused |
+| `poisson` | — | `mean` (number, 0 to 1000000, default `1.0`) | — | counts | refused |
+| `zipf` | — | `exponent` (number, above 1, default `2.0`) | — | rank-skewed ints | refused |
+| `constant` | `value` (any) | — | — | the same scalar in every row | refused |
+| `uuid4` | — | — | — | uuid strings | yes |
+| `choice` | `values` (list) | — | — | uniform pick from a list | yes |
+| `weighted_choice` | `weights` (dict) | — | — | weighted pick from a dict | yes |
+| `date_text` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — | date strings | yes |
+| `choice_map` | `map` (dict) | — | `cols` | correlated key/value columns | refused |
+| `weighted_choice_map` | `map` (dict) | — | `cols` | weighted correlated pair | refused |
+| `choice_levels` | `map` (dict) | — | `cols` | correlated columns, one per level | refused |
+| `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — | strings built from parts | refused |
+| `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int, default `0`), `key` (int, default `0`), `format` (text) | — | unique keys | yes |
+| `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — | references to parent keys | yes |
 <!-- catalog:skill-methods:end -->
 
 **Column fields** are required keys beside the method's parameters. Only the three map methods require `cols`;

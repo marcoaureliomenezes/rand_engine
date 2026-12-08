@@ -82,21 +82,29 @@ def types() -> str:
   return "\n".join([*lines, "", "", f"RandSpec = Mapping[str | int, {' | '.join(names)}]", ""])
 
 
-def _cells(params) -> tuple[str, str]:
-  """The required and the optional parameters of a method as table cells; an optional one shows its default; `—` when empty."""
-  one = lambda p: f"`{p.name}`" + (f" (default {p.default})" if p.default is not None else "")
-  required, optional = [f"`{p.name}`" for p in params if p.required], [one(p) for p in params if not p.required]
-  return ", ".join(required) or "—", ", ".join(optional) or "—"
+WORDS = {int: "int", float: "number", str: "text", list: "list", dict: "dict", Mapping: "dict", object: "any"}
 
 
-def _row(name, method) -> list[str]:
-  """Method, required, optional, column fields: the cells the three tables share."""
-  return [f"`{name}`", *_cells(method.params), "`cols`" if method.cols_required else "—"]
+def _param(p: Param, tick: str = "`", enum: bool = True) -> str:
+  """One parameter as a cell entry: its name, then its type, declared bound, allowed values and default, as the catalog holds them."""
+  words = list(dict.fromkeys(WORDS[t] for t in (p.type if isinstance(p.type, tuple) else (p.type,))))
+  bound = (f"{p.min} to {p.max}" if None not in (p.min, p.max) else f"at least {p.min}" if p.min is not None
+           else f"at most {p.max}" if p.max is not None else f"above {p.gt}" if p.gt is not None else "")
+  facts = [", ".join(w for w in words if w != "int" or "number" not in words), bound,
+           f"one of {', '.join(map(str, p.enum))}" if enum and p.enum else "",
+           f"default {tick}{p.default}{tick}" if p.default is not None else ""]
+  return f"{tick}{p.name}{tick} ({', '.join(filter(None, facts))})"
 
 
-def _produces(method) -> str:
-  """The Arrow type of each column the method's example produces."""
-  return ", ".join(map(str, method.out(method.example)))
+def _cells(params, **kwargs) -> tuple[str, str]:
+  """The required and the optional parameters of a method as table cells; `—` when empty."""
+  cell = lambda required: ", ".join(_param(p, **kwargs) for p in params if p.required == required) or "—"
+  return cell(True), cell(False)
+
+
+def _row(name, method, **kwargs) -> list[str]:
+  """Method, required, optional, column fields: the cells the SKILL table and the DataGenerator table share."""
+  return [f"`{name}`", *_cells(method.params, **kwargs), "`cols`" if method.cols_required else "—"]
 
 
 def _spark(method) -> str:
@@ -119,16 +127,16 @@ def spark_methods() -> str:
 
 def skill_methods() -> str:
   return _table(["Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"],
-                [[*_row(n, m), _produces(m), _spark(m)] for n, m in METHOD_CATALOG.items()])
+                [[*_row(n, m, enum=False), m.summary, _spark(m)] for n, m in METHOD_CATALOG.items()])
 
 
 def grammar() -> str:
   """One plain-text card: each method with its parameters and the keys any column may carry."""
   lines = []
   for name, method in METHOD_CATALOG.items():
-    required, optional = (c.replace("`", "") for c in _cells(method.params))
+    required, optional = _cells(method.params, tick="", enum=False)
     parts = [f"requires {required}" * (required != "—"), f"optional {optional}" * (optional != "—"), "requires cols" * method.cols_required]
-    lines.append(f"{name}: " + ("; ".join(filter(None, parts)) or "no parameters"))
+    lines.append(f"{name}: {method.summary}" + "".join(f"; {p}" for p in filter(None, parts)))
   return "\n".join([*lines, "column keys: method, " + ", ".join(p.name for p in COLUMN_PARAMS) + ", apply"]) + "\n"
 
 

@@ -60,28 +60,33 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 <!-- catalog:methods:begin -->
 | Method | Required parameters | Optional parameters | Column fields |
 | --- | --- | --- | --- |
-| `integer` | `min`, `max` | `int_type` (default int32) | — |
-| `float` | `min`, `max` | `decimals` (default 2) | — |
-| `normal` | `mean`, `std` | `decimals` (default 2) | — |
-| `boolean` | — | `true_rate` (default 0.5) | — |
-| `digit_string` | `length` | — | — |
-| `epoch_seconds` | `start`, `end` | `date_format` (default %Y-%m-%d) | — |
-| `exponential` | — | `scale` (default 1.0), `decimals` (default 2) | — |
-| `lognormal` | — | `mean` (default 0.0), `std` (default 1.0), `decimals` (default 2) | — |
-| `poisson` | — | `mean` (default 1.0) | — |
-| `zipf` | — | `exponent` (default 2.0) | — |
-| `constant` | `value` | — | — |
+| `integer` | `min` (int), `max` (int) | `int_type` (text, one of int8, int16, int32, int64, uint8, uint16, uint32, uint64, default `int32`) | — |
+| `float` | `min` (number), `max` (number) | `decimals` (int, -308 to 308, default `2`) | — |
+| `normal` | `mean` (number), `std` (number, at least 0) | `decimals` (int, -308 to 308, default `2`) | — |
+| `boolean` | — | `true_rate` (number, 0 to 1, default `0.5`) | — |
+| `digit_string` | `length` (int, 1 to 18) | — | — |
+| `epoch_seconds` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — |
+| `exponential` | — | `scale` (number, above 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — |
+| `lognormal` | — | `mean` (number, default `0.0`), `std` (number, at least 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — |
+| `poisson` | — | `mean` (number, 0 to 1000000, default `1.0`) | — |
+| `zipf` | — | `exponent` (number, above 1, default `2.0`) | — |
+| `constant` | `value` (any) | — | — |
 | `uuid4` | — | — | — |
-| `choice` | `values` | — | — |
-| `weighted_choice` | `weights` | — | — |
-| `date_text` | `start`, `end` | `date_format` (default %Y-%m-%d) | — |
-| `choice_map` | `map` | — | `cols` |
-| `weighted_choice_map` | `map` | — | `cols` |
-| `choice_levels` | `map` | — | `cols` |
-| `compose` | `parts` | `pattern` (default x.x.x-x), `slot` (default x) | — |
-| `pk` | — | `style` (default sequence), `start` (default 0), `step` (default 1), `domain` (default 0), `key` (default 0), `format` | — |
-| `fk` | `parent`, `parent_size` | `skew` (default 0.0), `born_before` | — |
+| `choice` | `values` (list) | — | — |
+| `weighted_choice` | `weights` (dict) | — | — |
+| `date_text` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — |
+| `choice_map` | `map` (dict) | — | `cols` |
+| `weighted_choice_map` | `map` (dict) | — | `cols` |
+| `choice_levels` | `map` (dict) | — | `cols` |
+| `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — |
+| `pk` | — | `style` (text, one of sequence, permuted, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int, default `0`), `key` (int, default `0`), `format` (text) | — |
+| `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — |
 <!-- catalog:methods:end -->
+
+**Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
+methods require `cols`; the global optional modifiers are documented separately below.
+
+The `pk` and `fk` parameters are explained on the [keys page](4_CONSTRAINTS.md).
 
 A spec can be annotated with `RandSpec`, and the packaged JSON Schema checks the column grammar; the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
 
@@ -99,9 +104,6 @@ from importlib.resources import files
 grammar = json.loads((files("rand_engine") / "randspec.schema.json").read_text(encoding="utf-8"))
 print(grammar["$schema"])
 ```
-
-**Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
-methods require `cols`; the global optional modifiers are documented separately below.
 
 `date_text` and `epoch_seconds` parse `start` and `end` with `date_format`. A `date_text` value is a
 string drawn at whole-second resolution in UTC; its `date_format` may use only the directives
