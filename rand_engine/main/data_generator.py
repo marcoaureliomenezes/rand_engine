@@ -12,7 +12,7 @@ from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
 from rand_engine.validators.catalog import METHOD_CATALOG
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
-from rand_engine.validators.spec_validator import check, stream_key
+from rand_engine.validators.spec_validator import check, recorder, stream_key
 
 
 def resolve_size(size) -> int:
@@ -126,8 +126,7 @@ class DataGenerator:
         if not config.get("apply"):
           generator.apply_modifiers(frame, private)
       except Exception as error:
-        records.append({"column": str(column), "path": str(column), "code": "cannot_generate",
-                        "message": f"{type(error).__name__}: {error}".replace("\n", " "), "fix": None, "did_you_mean": None})
+        recorder(records, column)(str(column), "cannot_generate", f"{type(error).__name__}: {error}".replace("\n", " "), None)
     if records:
       raise SpecValidationError(records)
 
