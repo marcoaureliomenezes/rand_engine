@@ -8,10 +8,6 @@ on:
     paths:
       - 'evals/**'
       - '.github/workflows/eval.yml'
-  pull_request:
-    branches:
-      - development
-      - master
   workflow_dispatch:
     inputs:
       model:
@@ -66,7 +62,7 @@ jobs:
 
   trials:
     name: ${{ matrix.task }} on ${{ matrix.install }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # each job runs up to 3 trials of one task and leg, 2100 s each at most
     timeout-minutes: 120
     strategy:
