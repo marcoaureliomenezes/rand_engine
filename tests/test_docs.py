@@ -1104,18 +1104,34 @@ def _cell_names(cell: str) -> set[str]:
   return set(re.findall(r"(?:^|, )`(\w+)` \(", cell))
 
 
+def _card_params(line: str) -> tuple[set[str], set[str]]:
+  """The (required, optional) names a llms.txt card line lists after its description; parentheses hold no names."""
+  body = re.sub(r"\([^()]*\)", "", line.split(": ", 1)[1])
+  required, optional = set(), set()
+  for part in body.split("; "):
+    kind, _, items = part.partition(" ")
+    if kind in ("requires", "optional"):
+      (required if kind == "requires" else optional).update(item.strip() for item in items.split(","))
+  return required, optional
+
+
 def test_generated_tables_and_card_list_every_method_once_with_the_catalog_parameters():
-  """docs/1's table, SKILL.md's table and the llms.txt card name each catalog method exactly once, and each table row's required and optional names are the catalog's."""
+  """docs/1's table, SKILL.md's table and the llms.txt card name each catalog method exactly once; each table row's required, optional and column-fields cells, and each card's parameter names, are the catalog's."""
   from rand_engine.validators.catalog import METHOD_CATALOG
 
-  expected = {name: ({p.name for p in m.params if p.required}, {p.name for p in m.params if not p.required})
+  expected = {name: ({p.name for p in m.params if p.required}, {p.name for p in m.params if not p.required},
+                     "`cols`" if m.cols_required else "—")
               for name, m in METHOD_CATALOG.items()}
   for path, headers in ((DOCS / "1_DATA_GENERATOR.md", HUMAN_HEADERS), (SKILL, SKILL_HEADERS)):
     rows = _table_rows(path, headers)
     assert sorted(cells[0].strip("`") for cells in rows) == sorted(METHOD_CATALOG), path.name
-    assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2])) for cells in rows} == expected, path.name
-  card = [line.split(": ", 1)[0] for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines() if ": " in line]
-  assert sorted(name for name in card if name in METHOD_CATALOG) == sorted(METHOD_CATALOG)
+    assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2]), cells[3]) for cells in rows} == expected, path.name
+  cards = {line.split(": ", 1)[0]: line for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines()
+           if line.split(": ", 1)[0] in METHOD_CATALOG}
+  assert sorted(cards) == sorted(METHOD_CATALOG)
+  for name, line in cards.items():
+    required, optional, column_fields = expected[name]
+    assert _card_params(line) == (required | ({"cols"} if column_fields != "—" else set()), optional), name
 
 
 def test_skill_constant_and_pk_rows_state_only_what_the_library_accepts():
