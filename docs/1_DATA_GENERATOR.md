@@ -140,7 +140,7 @@ spec = {
     "rank": {"method": "zipf", "kwargs": {"a": 1.5}},
     "source": {"method": "constant", "kwargs": {"value": "web"}},
 }
-df = DataGenerator(spec, seed=1).size(1_000).get_df()
+df = DataGenerator(spec, seed=8).size(1_000).get_df()
 assert (df["wait_s"] > 0).all() and (df["rank"] >= 1).all()
 assert (df["source"] == "web").all()
 ```
