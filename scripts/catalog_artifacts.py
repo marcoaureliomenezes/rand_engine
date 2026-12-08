@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from rand_engine.validators.catalog import COLUMN_PARAMS, METHOD_CATALOG, Param  # noqa: E402
+from rand_engine.validators.spec_validator import check  # noqa: E402
 
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
 COLUMN = {"$ref": "#/$defs/column"}
@@ -81,8 +82,60 @@ def types() -> str:
   return "\n".join([*lines, "", "", f"RandSpec = Mapping[str | int, {' | '.join(names)}]", ""])
 
 
+def _cells(params) -> tuple[str, str]:
+  """The required and the optional parameters of a method as table cells; an optional one shows its default; `—` when empty."""
+  one = lambda p: f"`{p.name}`" + (f" (default {p.default})" if p.default is not None else "")
+  required, optional = [f"`{p.name}`" for p in params if p.required], [one(p) for p in params if not p.required]
+  return ", ".join(required) or "—", ", ".join(optional) or "—"
+
+
+def _row(name, method) -> list[str]:
+  """Method, required, optional, column fields: the cells the three tables share."""
+  return [f"`{name}`", *_cells(method.params), "`cols`" if method.cols_required else "—"]
+
+
+def _produces(method) -> str:
+  """The Arrow type of each column the method's example produces."""
+  return ", ".join(map(str, method.out(method.example)))
+
+
+def _spark(method) -> str:
+  """What Spark validation does with the method's example."""
+  return "refused" if check({"c": dict(method.example)}, "spark") else "yes"
+
+
+def _table(header: list[str], rows: list[list[str]]) -> str:
+  return "\n".join(f"| {' | '.join(r)} |" for r in (header, ["---"] * len(header), *rows)) + "\n"
+
+
+def methods() -> str:
+  return _table(["Method", "Required parameters", "Optional parameters", "Column fields"],
+                [_row(n, m) for n, m in METHOD_CATALOG.items()])
+
+
+def spark_methods() -> str:
+  return _table(["Method", "Spark"], [[f"`{n}`", _spark(m)] for n, m in METHOD_CATALOG.items()])
+
+
+def skill_methods() -> str:
+  return _table(["Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"],
+                [[*_row(n, m), _produces(m), _spark(m)] for n, m in METHOD_CATALOG.items()])
+
+
+def grammar() -> str:
+  """One plain-text card: each method with its parameters and the keys any column may carry."""
+  lines = []
+  for name, method in METHOD_CATALOG.items():
+    required, optional = (c.replace("`", "") for c in _cells(method.params))
+    parts = [f"requires {required}" * (required != "—"), f"optional {optional}" * (optional != "—"), "requires cols" * method.cols_required]
+    lines.append(f"{name}: " + ("; ".join(filter(None, parts)) or "no parameters"))
+  return "\n".join([*lines, "column keys: method, " + ", ".join(p.name for p in COLUMN_PARAMS) + ", apply"]) + "\n"
+
+
 # path -> (function returning the text, marker-block name or None for a file the generator owns whole)
-ARTIFACTS = {"rand_engine/randspec.schema.json": (schema, None), "rand_engine/randspec_types.py": (types, None)}
+ARTIFACTS = {"rand_engine/randspec.schema.json": (schema, None), "rand_engine/randspec_types.py": (types, None),
+             "docs/1_DATA_GENERATOR.md": (methods, "methods"), "docs/2_SPARK_GENERATOR.md": (spark_methods, "spark-methods"),
+             "skills/rand-engine/SKILL.md": (skill_methods, "skill-methods"), "rand_engine/llms.txt": (grammar, "grammar")}
 
 
 def expected(path: str, make, block: str | None) -> str | None:

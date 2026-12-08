@@ -1,6 +1,6 @@
 # rand-engine
 
-> Python + NumPy library that generates synthetic data from a declarative spec (a dict of column -> method + kwargs): pandas DataFrames, infinite dict streams, csv/json/parquet files, Spark DataFrames, and related tables through `pk`/`fk` key columns. Seeded per generator; Faker pools compose on top.
+> Python + NumPy library that generates synthetic data from a declarative spec (a dict of column -> method + parameters): pandas DataFrames, infinite dict streams, csv/json/parquet files, Spark DataFrames, and related tables through `pk`/`fk` key columns. Seeded per generator; Faker pools compose on top.
 
 ## Docs
 
@@ -9,7 +9,7 @@
 - [README](https://github.com/marcoaureliomenezes/rand_engine/blob/master/README.md): landing page with the need sentence, install, three printed examples, a which-tool table, five runnable starters, the Agent context starter and docs links
 - [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/): install and the first spec
 - [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, 0.7-to-0.8 actions and recovery paths
-- [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/): every method and its kwargs, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
+- [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/): every method and its parameters, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
 - [SparkGenerator](https://marcoaureliomenezes.github.io/rand_engine/2_SPARK_GENERATOR/): the same spec on Spark
 - [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/): `write`, `writeStream`, formats and accepted options
 - [Errors](https://marcoaureliomenezes.github.io/rand_engine/errors/): validation, generation and writer error classes with catch examples
@@ -43,6 +43,33 @@
 - [kafka case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/kafka.py.txt): the Kafka event-stream example
 - [databricks case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/databricks.py.txt): the Spark/Databricks notebook example
 - [faker case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/faker.py.txt): Faker pools through RandSpecs.faker_pool
+
+## Grammar
+
+<!-- catalog:grammar:begin -->
+integer: requires min, max; optional int_type (default int32)
+float: requires min, max; optional decimals (default 2)
+normal: requires mean, std; optional decimals (default 2)
+boolean: optional true_rate (default 0.5)
+digit_string: requires length
+epoch_seconds: requires start, end; optional date_format (default %Y-%m-%d)
+exponential: optional scale (default 1.0), decimals (default 2)
+lognormal: optional mean (default 0.0), std (default 1.0), decimals (default 2)
+poisson: optional mean (default 1.0)
+zipf: optional exponent (default 2.0)
+constant: requires value
+uuid4: no parameters
+choice: requires values
+weighted_choice: requires weights
+date_text: requires start, end; optional date_format (default %Y-%m-%d)
+choice_map: requires map; requires cols
+weighted_choice_map: requires map; requires cols
+choice_levels: requires map; requires cols
+compose: requires parts; optional pattern (default x.x.x-x), slot (default x)
+pk: optional style (default sequence), start (default 0), step (default 1), domain (default 0), key (default 0), format
+fk: requires parent, parent_size; optional skew (default 0.0), born_before
+column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
+<!-- catalog:grammar:end -->
 
 ## Optional
 

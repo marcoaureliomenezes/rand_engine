@@ -52,29 +52,31 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 The table records validation's current outcome for every RandSpec method. `yes` means Spark produces
 the column; `refused` means use `DataGenerator`.
 
+<!-- catalog:spark-methods:begin -->
 | Method | Spark |
-|---|---|
+| --- | --- |
 | `integer` | yes |
-| `digit_string` | yes |
 | `float` | yes |
 | `normal` | yes |
 | `boolean` | yes |
-| `choice` | yes |
-| `weighted_choice` | yes |
+| `digit_string` | yes |
 | `epoch_seconds` | yes |
-| `date_text` | yes |
-| `uuid4` | yes |
 | `exponential` | refused |
 | `lognormal` | refused |
 | `poisson` | refused |
 | `zipf` | refused |
 | `constant` | refused |
+| `uuid4` | yes |
+| `choice` | yes |
+| `weighted_choice` | yes |
+| `date_text` | yes |
 | `choice_map` | refused |
 | `weighted_choice_map` | refused |
 | `choice_levels` | refused |
 | `compose` | refused |
 | `pk` | yes |
 | `fk` | yes |
+<!-- catalog:spark-methods:end -->
 
 The accepted ordinary methods take the same parameters as [1_DATA_GENERATOR.md](1_DATA_GENERATOR.md).
 `pk` and `fk` use the same stateless definitions as `DataGenerator`; a Spark `seed` affects those
@@ -86,7 +88,7 @@ and null; `[1, 2.5]` gives doubles; `[1, "x"]` and `[True, "x"]` give text (`"1"
 Arrow off. Construction refuses, naming the column: container values, a pool
 with no inferable value, kinds Spark cannot merge in order (`[1, True]`, `[1, 2.5, "x"]`), date,
 timestamp or binary beside text, and integers outside int64 in a numeric pool.
-A column carrying `kwargs`, `args`, `splitable`, `sep` or `pk` as a key is also refused.
+A column carrying `cols`, `apply`, `null_rate`, `anomaly_rate` or `anomaly_values` is also refused (`unknown_param`; use `DataGenerator`).
 Spark accepts `digit_string` only through length 15, refuses `uint64`, and refuses integer domains
 whose inclusive width exceeds 2**53 because it uses an exact double carrier for those bounds.
 

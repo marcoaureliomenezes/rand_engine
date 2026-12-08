@@ -57,29 +57,48 @@ assert not gen.get_df().equals(gen.get_df())
 
 Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters sit beside `method`. Bounds of `integer` are inclusive. A method that generates text gives a `string[pyarrow]` column (`pd.ArrowDtype(pa.string())`) whose nulls are `pd.NA`; numeric, boolean and datetime columns keep their pandas dtype. An embedded transformer's output dtype is pandas' inference of what the transformer returns.
 
-| Method | Required kwargs | Optional kwargs | Column fields |
-|---|---|---|---|
-| `integer` | `min`, `max` | `int_type` (default `int32`) | — |
-| `digit_string` | `length` (integer 1…18) | — | — |
+<!-- catalog:methods:begin -->
+| Method | Required parameters | Optional parameters | Column fields |
+| --- | --- | --- | --- |
+| `integer` | `min`, `max` | `int_type` (default int32) | — |
 | `float` | `min`, `max` | `decimals` (default 2) | — |
 | `normal` | `mean`, `std` | `decimals` (default 2) | — |
 | `boolean` | — | `true_rate` (default 0.5) | — |
-| `choice` | `values` (list) | — | — |
-| `weighted_choice` | `weights` (dict value → integer weight) | — | — |
-| `epoch_seconds` | `start`, `end` | `date_format` (default `%Y-%m-%d`) | — |
-| `date_text` | `start`, `end` | `date_format` (default `%Y-%m-%d`) | — |
-| `uuid4` | — | — | — |
+| `digit_string` | `length` | — | — |
+| `epoch_seconds` | `start`, `end` | `date_format` (default %Y-%m-%d) | — |
 | `exponential` | — | `scale` (default 1.0), `decimals` (default 2) | — |
 | `lognormal` | — | `mean` (default 0.0), `std` (default 1.0), `decimals` (default 2) | — |
 | `poisson` | — | `mean` (default 1.0) | — |
 | `zipf` | — | `exponent` (default 2.0) | — |
-| `constant` | `value` (a scalar) | — | — |
-| `choice_map` | `map` (dict key → list of values) | — | `cols` (exactly 2 names) |
-| `weighted_choice_map` | `map` (dict key → `[[value, weight], ...]`) | — | `cols` (exactly 2 names) |
-| `choice_levels` | `map` (dict key → one list per level) | — | `cols` (levels + 1 names) |
-| `compose` | `parts` | `pattern` (default `x.x.x-x`), `slot` (default `x`) | — |
-| `pk` | — | `style`, `start`, `step`, `domain`, `key`, `format`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md) | — |
-| `fk` | `parent`, `parent_size` | `skew`, `born_before`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md) | — |
+| `constant` | `value` | — | — |
+| `uuid4` | — | — | — |
+| `choice` | `values` | — | — |
+| `weighted_choice` | `weights` | — | — |
+| `date_text` | `start`, `end` | `date_format` (default %Y-%m-%d) | — |
+| `choice_map` | `map` | — | `cols` |
+| `weighted_choice_map` | `map` | — | `cols` |
+| `choice_levels` | `map` | — | `cols` |
+| `compose` | `parts` | `pattern` (default x.x.x-x), `slot` (default x) | — |
+| `pk` | — | `style` (default sequence), `start` (default 0), `step` (default 1), `domain` (default 0), `key` (default 0), `format` | — |
+| `fk` | `parent`, `parent_size` | `skew` (default 0.0), `born_before` | — |
+<!-- catalog:methods:end -->
+
+A spec can be annotated with `RandSpec`, and the packaged JSON Schema checks the column grammar; the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
+
+```python
+from rand_engine import RandSpec
+
+typed: RandSpec = {"age": {"method": "integer", "min": 18, "max": 65}}
+assert DataGenerator(typed, seed=1).size(3).get_df().shape == (3, 1)
+```
+
+```python
+import json
+from importlib.resources import files
+
+grammar = json.loads((files("rand_engine") / "randspec.schema.json").read_text(encoding="utf-8"))
+print(grammar["$schema"])
+```
 
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
 methods require `cols`; the global optional modifiers are documented separately below.

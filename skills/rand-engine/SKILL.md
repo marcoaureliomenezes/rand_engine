@@ -69,34 +69,36 @@ assert DataGenerator(spec, seed=42).size(1_000).transformers([flag_adult]).get_d
 
 Every method below runs on `DataGenerator` (NumPy). The last column says whether `SparkGenerator` accepts it.
 
-| Method | Required kwargs | Optional kwargs | Column fields | Produces | Spark |
-|---|---|---|---|---|---|
-| `integer` | `min`, `max` | `int_type` | — | ints in range | yes |
-| `digit_string` | `length` | — | — | zero-padded digit string | yes |
-| `float` | `min`, `max` | `decimals` | — | uniform floats | yes |
-| `normal` | `mean`, `std` | `decimals` | — | normal floats | yes |
-| `boolean` | — | `true_rate` | — | bools | yes |
-| `choice` | `values` | — | — | uniform pick from a list | yes |
-| `weighted_choice` | `weights` | — | — | weighted pick from a dict | yes |
-| `epoch_seconds` | `start`, `end` | `date_format` | — | epoch seconds | yes |
-| `date_text` | `start`, `end` | `date_format` | — | date strings | yes |
-| `uuid4` | — | — | — | uuid strings | yes |
-| `exponential` | — | `scale`, `decimals` | — | skewed positive floats | refused |
-| `lognormal` | — | `mean`, `std`, `decimals` | — | heavy-tailed floats | refused |
-| `poisson` | — | `mean` | — | counts | refused |
-| `zipf` | — | `exponent` | — | rank-skewed ints | refused |
-| `constant` | `value` | — | — | the same scalar in every row | refused |
-| `choice_map` | `map` | — | `cols` | correlated key/value columns | refused |
-| `weighted_choice_map` | `map` | — | `cols` | weighted correlated pair | refused |
-| `choice_levels` | `map` | — | `cols` | correlated columns, one per level | refused |
-| `compose` | `parts` | `pattern`, `slot` | — | strings built from parts | refused |
-| `pk` | — | `style`, `start`, `step`, `domain`, `key`, `format` | — | unique keys | yes |
-| `fk` | `parent`, `parent_size` | `skew`, `born_before` | — | references to parent keys | yes |
+<!-- catalog:skill-methods:begin -->
+| Method | Required parameters | Optional parameters | Column fields | Produces | Spark |
+| --- | --- | --- | --- | --- | --- |
+| `integer` | `min`, `max` | `int_type` (default int32) | — | int32 | yes |
+| `float` | `min`, `max` | `decimals` (default 2) | — | double | yes |
+| `normal` | `mean`, `std` | `decimals` (default 2) | — | double | yes |
+| `boolean` | — | `true_rate` (default 0.5) | — | bool | yes |
+| `digit_string` | `length` | — | — | string | yes |
+| `epoch_seconds` | `start`, `end` | `date_format` (default %Y-%m-%d) | — | int64 | yes |
+| `exponential` | — | `scale` (default 1.0), `decimals` (default 2) | — | double | refused |
+| `lognormal` | — | `mean` (default 0.0), `std` (default 1.0), `decimals` (default 2) | — | double | refused |
+| `poisson` | — | `mean` (default 1.0) | — | int64 | refused |
+| `zipf` | — | `exponent` (default 2.0) | — | int64 | refused |
+| `constant` | `value` | — | — | null | refused |
+| `uuid4` | — | — | — | string | yes |
+| `choice` | `values` | — | — | string | yes |
+| `weighted_choice` | `weights` | — | — | string | yes |
+| `date_text` | `start`, `end` | `date_format` (default %Y-%m-%d) | — | string | yes |
+| `choice_map` | `map` | — | `cols` | string, string | refused |
+| `weighted_choice_map` | `map` | — | `cols` | string, string | refused |
+| `choice_levels` | `map` | — | `cols` | string, string, string | refused |
+| `compose` | `parts` | `pattern` (default x.x.x-x), `slot` (default x) | — | string | refused |
+| `pk` | — | `style` (default sequence), `start` (default 0), `step` (default 1), `domain` (default 0), `key` (default 0), `format` | — | int64 | yes |
+| `fk` | `parent`, `parent_size` | `skew` (default 0.0), `born_before` | — | int64 | yes |
+<!-- catalog:skill-methods:end -->
 
 **Column fields** are required keys beside the method's parameters. Only the three map methods require `cols`;
 `null_rate`, `anomaly_rate`, and `anomaly_values` are global NumPy-only modifiers.
 
-`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `null_rate` and `anomaly_rate` are NumPy only. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
+`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `cols`, `apply`, `null_rate`, `anomaly_rate` and `anomaly_values` are NumPy only; Spark refuses them. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
 
 ## Related tables: pk and fk
 
