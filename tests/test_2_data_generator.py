@@ -120,25 +120,25 @@ def test_create_df_with_all_methods(rand_spec_all_methods, size):
   assert df_data.shape[0] == size
   
   # Check NPCore methods
-  assert "id" in df_data.columns  # integers
-  assert "code" in df_data.columns  # int_zfilled
-  assert "price" in df_data.columns  # floats
-  assert "rating" in df_data.columns  # floats_normal
-  assert "category" in df_data.columns  # distincts
-  assert "tier" in df_data.columns  # distincts_prop
-  assert "created_at" in df_data.columns  # unix_timestamps
+  assert "id" in df_data.columns  # integer
+  assert "code" in df_data.columns  # digit_string
+  assert "price" in df_data.columns  # float
+  assert "rating" in df_data.columns  # normal
+  assert "category" in df_data.columns  # choice
+  assert "tier" in df_data.columns  # weighted_choice
+  assert "created_at" in df_data.columns  # epoch_seconds
   assert "uuid" in df_data.columns  # uuid4
-  assert "is_verified" in df_data.columns  # booleans
+  assert "is_verified" in df_data.columns  # boolean
   
   # Check PyCore correlated columns
-  assert "device" in df_data.columns  # distincts_map
-  assert "os" in df_data.columns  # distincts_map
-  assert "trade_type" in df_data.columns  # distincts_map_prop
-  assert "trade_side" in df_data.columns  # distincts_map_prop
-  assert "industry" in df_data.columns  # distincts_multi_map
-  assert "sub_industry" in df_data.columns  # distincts_multi_map
-  assert "company_size" in df_data.columns  # distincts_multi_map
-  assert "ip_address" in df_data.columns  # complex_distincts
+  assert "device" in df_data.columns  # choice_map
+  assert "os" in df_data.columns  # choice_map
+  assert "trade_type" in df_data.columns  # weighted_choice_map
+  assert "trade_side" in df_data.columns  # weighted_choice_map
+  assert "industry" in df_data.columns  # choice_levels
+  assert "sub_industry" in df_data.columns  # choice_levels
+  assert "company_size" in df_data.columns  # choice_levels
+  assert "ip_address" in df_data.columns  # compose
   
   # Validate data types and ranges
   assert df_data["id"].between(1, 1000000).all()
@@ -163,7 +163,7 @@ def test_create_df_with_multiple_transformers(rand_spec_with_transformers):
 
 def test_correlated_columns_distinct_map(rand_spec_with_related_columns):
   """
-  Test distincts_map creates valid parent-child relationships.
+  Test choice_map creates valid parent-child relationships.
   """
   size = 10**2
   df_data = DataGenerator(rand_spec_with_related_columns).size(size).get_df()
@@ -180,7 +180,7 @@ def test_correlated_columns_distinct_map(rand_spec_with_related_columns):
 
 def test_complex_distincts_ip_address(rand_spec_all_methods):
   """
-  Test complex_distincts generates valid IP addresses.
+  Test compose generates valid IP addresses.
   """
   size = 10**2
   df_data = DataGenerator(rand_spec_all_methods).size(size).get_df()

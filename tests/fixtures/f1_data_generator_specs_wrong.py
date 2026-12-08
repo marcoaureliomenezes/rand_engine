@@ -55,7 +55,7 @@ def wrong_spec_method_not_string():
 
 @pytest.fixture(scope="function")
 def wrong_spec_missing_required_param():
-    """Missing required parameter 'max' for integers method."""
+    """Missing required parameter 'max' for integer method."""
     return {
         "age": {
             "method": "integer",

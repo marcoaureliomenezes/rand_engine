@@ -298,7 +298,7 @@ class TestSparkGeneratorStatistics:
     """Test statistical properties of generated data."""
     
     def test_normal_distribution_statistics(self, spark_session, spark_functions):
-        """Test that floats_normal generates proper normal distribution."""
+        """Test that normal generates proper normal distribution."""
         metadata = {
             "value": {
                 "method": "normal",
@@ -341,7 +341,7 @@ class TestSparkGeneratorStatistics:
         assert 0.65 < true_ratio < 0.75
     
     def test_distinct_distribution(self, spark_session, spark_functions):
-        """Test that distincts are evenly distributed."""
+        """Test that choice columns are evenly distributed."""
         metadata = {
             "category": {
                 "method": "choice",
@@ -452,7 +452,7 @@ class TestSparkGeneratorDataQuality:
         assert distinct_count == 1000
     
     def test_int_zfilled_format_consistency(self, spark_session, spark_functions):
-        """Test that int_zfilled maintains consistent format."""
+        """Test that digit_string maintains consistent format."""
         metadata = {
             "code": {
                 "method": "digit_string",

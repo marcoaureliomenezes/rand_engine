@@ -11,7 +11,7 @@ def default_size():
 def rand_spec_with_kwargs():
     """
     Comprehensive spec using ONLY kwargs for all methods.
-    Tests: integers, floats, floats_normal, distincts, uuid4, booleans.
+    Tests: integer, float, normal, choice, uuid4, boolean.
     """
     return {
         "id": dict(method="uuid4"),
@@ -51,21 +51,21 @@ def rand_spec_with_related_columns():
     return {
         "id":        dict(method="digit_string", length=8),
         "age":       dict(method="integer", min=0, max=100),
-        # From simple_client_2 - distincts_map
+        # From simple_client_2 - choice_map
         "device_plat": dict(
                     method="choice_map", cols = ["device_type", "os_type"],
                     map={
                        "smartphone": ["android","iOS"], 
                        "desktop": ["linux", "windows"]
         }),
-        # From simple_client_3 - distincts_map_prop
+        # From simple_client_3 - weighted_choice_map
         "deriv_tip": dict(
                     method="weighted_choice_map", cols = ["op", "tip_op"],
                     map={
                        "OPC": [ ("C_OPC", 8), ("V_OPC", 2)], 
                        "SWP": [ ("C_SWP", 6), ("V_SWP", 4)]
         }),
-        # From simple_client_4 - distincts_multi_map
+        # From simple_client_4 - choice_levels
         "empresa": dict(
                     method="choice_levels", cols = ["setor", "sub_setor", "porte", "codigo_municipio"],
                     map={
@@ -179,45 +179,3 @@ def rand_engine_splitable_benchmark_baseline():
     "http_request": dict(method="choice", values=["GET /home", "GET /login", "POST /login", "GET /logout"]),
     "http_status": dict(method="choice", values=["200", "201", "400", "404", "500"]),
   }
-
-
-# @pytest.fixture(scope="function")
-# def rand_spec_case_wsl():
-#   metadata = {
-#     "ip_address": dict(
-#       method=Core.gen_complex_distincts,
-#       parms=dict(
-#         pattern="x.x.x.x",  replacement="x", 
-#         templates=[
-#           {"method": "distincts", "parms": dict(distincts=["172", "192", "10"])},
-#           {"method": Core.gen_ints, "parms": dict(min=0, max=255)},
-#           {"method": Core.gen_ints, "parms": dict(min=0, max=255)},
-#           {"method": Core.gen_ints, "parms": dict(min=0, max=128)}
-#         ]
-#       )),
-#     "identificador": dict(method="distincts", parms=dict(distincts=["-"])),
-#     "user": dict(method="distincts", parms=dict(distincts=["-"])),
-#     "datetime": dict(
-#       method=Core.gen_datetimes,
-#       parms=dict(start='2024-07-05', end='2024-07-06', format_in="%Y-%m-%d", format_out="%d/%b/%Y:%H:%M:%S")
-#     ),
-#     "http_version": dict(
-#       method="distincts",
-#       parms=dict(distincts=DistinctsUtils.handle_distincts_lvl_1({"HTTP/1.1": 7, "HTTP/1.0": 3}, 1))
-#     ),
-#     "campos_correlacionados_proporcionais": dict(
-#       method=       "distincts",
-#       splitable=    True,
-#       cols=         ["http_request", "http_status"],
-#       sep=          ";",
-#       parms=        dict(distincts=DistinctsUtils.handle_distincts_lvl_3({
-#                         "GET /home": [("200", 7),("400", 2), ("500", 1)],
-#                         "GET /login": [("200", 5),("400", 3), ("500", 1)],
-#                         "POST /login": [("201", 4),("404", 2), ("500", 1)],
-#                         "GET /logout": [("200", 3),("400", 1), ("400", 1)]
-#         }))
-#     ),
-#     "object_size": dict(method=Core.gen_ints, parms=dict(min=0, max=10000)),
-#   }
-#   return metadata
-
