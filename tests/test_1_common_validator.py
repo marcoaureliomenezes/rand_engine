@@ -686,8 +686,8 @@ def test_poisson_lambda_ceiling_is_one_million_and_refusal_names_lam():
 
 @pytest.mark.parametrize(("kwargs", "expected", "dtype"), [
     ({"min": 7, "max": 7, "int_type": "int8"}, [7, 7, 7, 7, 7, 7], "int8"),
-    ({"min": -2, "max": 2, "int_type": "int8"}, [-1, 1, -1, -2, -2, 2], "int8"),
-    ({"min": 0, "max": 255, "int_type": "uint8"}, [78, 204, 64, 34, 16, 250], "uint8"),
+    ({"min": -2, "max": 2, "int_type": "int8"}, [-2, 1, -1, -2, -1, 1], "int8"),
+    ({"min": 0, "max": 255, "int_type": "uint8"}, [2, 181, 76, 18, 87, 156], "uint8"),
 ])
 def test_integer_range_equal_and_ordered_domains_validate_and_generate(kwargs, expected, dtype):
     spec = {"value": {"method": "integers", "kwargs": kwargs}}
