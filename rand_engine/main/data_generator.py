@@ -1,6 +1,7 @@
 """Generate pandas DataFrames, dict streams and files from one RandSpec and one seed."""
 from functools import partial
 import numbers
+import zlib
 import time
 import pandas as pd
 import numpy as np
@@ -86,10 +87,19 @@ class DataGenerator:
     self.__refuse_ungeneratable(evaluated_spec)
 
     seed_sequence = np.random.SeedSequence(seed)
-    self._rng = np.random.default_rng(seed_sequence)
+    self._entropy = seed_sequence.entropy
+    self._column_streams: dict[str, list[np.random.Generator]] = {}
     self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
     self._transformers: List[Callable] = []
+
+
+  def _streams(self, key: str) -> list[np.random.Generator]:
+    """Return the spec key's four generators (values, null mask, anomaly mask, anomaly pick), created once and kept across calls."""
+    if key not in self._column_streams:
+      children = np.random.SeedSequence([self._entropy, zlib.crc32(key.encode())]).spawn(4)
+      self._column_streams[key] = [np.random.default_rng(child) for child in children]
+    return self._column_streams[key]
 
 
   def __evaluate_spec(self):
@@ -106,10 +116,11 @@ class DataGenerator:
     errors = []
     for column, config in evaluated_spec.items():
       generator = RandGenerator({column: config})
+      private = lambda _key: [np.random.default_rng(0) for _ in range(4)]
       try:
-        frame = generator.generate_first_level(1, np.random.default_rng(0), key_seed=0)
+        frame = generator.generate_first_level(1, private, key_seed=0)
         if not config.get("transformers"):
-          generator.apply_modifiers(frame, np.random.default_rng(0))
+          generator.apply_modifiers(frame, private)
       except Exception as error:
         errors.append(f"❌ Column '{column}': method '{config['method']}' cannot generate a row: {type(error).__name__}: {error}")
     if errors:
@@ -122,13 +133,13 @@ class DataGenerator:
     rand_generator = RandGenerator(evaluated_spec)
 
     def batch(size: int, offset: int = 0) -> pd.DataFrame:
-      frame = rand_generator.generate_first_level(size=size, rng=self._rng, key_seed=self._key_seed, offset=offset)
+      frame = rand_generator.generate_first_level(size=size, streams=self._streams, key_seed=self._key_seed, offset=offset)
       frame = rand_generator.apply_embedded_transformers(frame)
       frame = rand_generator.apply_global_transformers(frame, self._transformers)
       if not isinstance(frame, pd.DataFrame) or len(frame.index) != size:
         actual = len(frame.index) if isinstance(frame, pd.DataFrame) else "non-DataFrame"
         raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}")
-      return rand_generator.apply_modifiers(frame, self._rng)
+      return rand_generator.apply_modifiers(frame, self._streams)
 
     return partial(self._catalog_schema, evaluated_spec), batch
 

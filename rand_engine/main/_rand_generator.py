@@ -44,11 +44,11 @@ class RandGenerator:
     return values
 
 
-  def generate_first_level(self, size: int, rng: np.random.Generator, key_seed: int = 0, offset: int = 0):
+  def generate_first_level(self, size: int, streams: Callable[[str], list], key_seed: int = 0, offset: int = 0):
     dict_data = {}
     for k, v in self.random_spec.items():
       columns = v.get("cols", [k])
-      generator_method = self.map_methods(rng, offset, key_seed, k)[v["method"]]
+      generator_method = self.map_methods(streams(k)[0], offset, key_seed, k)[v["method"]]
       try:
         values = generator_method(size , **v.get("kwargs", {}))
         if len(columns) == 1: dict_data[columns[0]] = self._column(values)
@@ -135,7 +135,7 @@ class RandGenerator:
     return all(cls._scalar_preserves_dtype(value, series.dtype) for value in values)
 
 
-  def _modifier_targets(self) -> list[tuple[str, dict]]:
+  def _modifier_targets(self) -> list[tuple[str, str, dict]]:
     targets = []
     for spec_key, config in self.random_spec.items():
       anomaly_rate = config.get("anomaly_rate", 0)
@@ -143,12 +143,12 @@ class RandGenerator:
       if not anomaly_rate and not null_rate:
         continue
       aliases = config.get("cols")
-      targets.append((aliases[0] if aliases else spec_key, config))
+      targets.append((spec_key, aliases[0] if aliases else spec_key, config))
     return targets
 
 
-  def _validate_modifiers(self, df: pd.DataFrame, targets: list[tuple[str, dict]]):
-    for column, config in targets:
+  def _validate_modifiers(self, df: pd.DataFrame, targets: list[tuple[str, str, dict]]):
+    for _, column, config in targets:
       anomaly_rate = config.get("anomaly_rate", 0)
       if column not in df:
         raise RandEngineError(f"modifier column '{column}' is missing after transformers")
@@ -182,21 +182,22 @@ class RandGenerator:
     return pd.Series(values, index=series.index, name=series.name)
 
 
-  def apply_modifiers(self, df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+  def apply_modifiers(self, df: pd.DataFrame, streams: Callable[[str], list]) -> pd.DataFrame:
     targets = self._modifier_targets()
     self._validate_modifiers(df, targets)
-    for column, config in targets:
+    for key, column, config in targets:
+      _, null_stream, anomaly_stream, pick_stream = streams(key)
       anomaly_rate = config.get("anomaly_rate", 0)
       null_rate = config.get("null_rate", 0)
       series = df[column]
       if anomaly_rate:
-        hits = np.flatnonzero(rng.random(len(series)) < anomaly_rate)
+        hits = np.flatnonzero(anomaly_stream.random(len(series)) < anomaly_rate)
         pool = self._coerce_anomaly_values(series, np.asarray(config["anomaly_values"], dtype=object))
-        chosen = pool[rng.choice(len(pool), size=len(hits))]
+        chosen = pool[pick_stream.choice(len(pool), size=len(hits))]
         df[column] = series  # pandas copies here: the iloc write below lands in this private copy
         df.iloc[hits, df.columns.get_loc(column)] = chosen
         series = df[column]
       if null_rate:
-        null_mask = rng.random(len(series)) < null_rate
+        null_mask = null_stream.random(len(series)) < null_rate
         df[column] = self._assign_nulls(series, null_mask)
     return df
