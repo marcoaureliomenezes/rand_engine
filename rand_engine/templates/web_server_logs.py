@@ -30,46 +30,44 @@ class WebServerLogs(IRandomSpec):
   def metadata(self):
     return {
       "ip_address": dict(
-        method="complex_distincts",
-        kwargs=dict(
-          pattern="x.x.x.x",
-          replacement="x", 
-          templates=[
-            {"method": "distincts", "kwargs": dict(distincts=["172", "192", "10"])},
-            {"method": "integers", "kwargs": dict(min=0, max=255)},
-            {"method": "integers", "kwargs": dict(min=0, max=255)},
-            {"method": "integers", "kwargs": dict(min=0, max=128)}
-          ]
-        )
+        method="compose",
+        pattern="x.x.x.x",
+        slot="x", 
+        parts=[
+          {"method": "choice", "values": ["172", "192", "10"]},
+          {"method": "integer", "min": 0, "max": 255},
+          {"method": "integer", "min": 0, "max": 255},
+          {"method": "integer", "min": 0, "max": 128}
+        ]
       ),
       "identificador": dict(
-        method="distincts",
-        kwargs=dict(distincts=["-"])
+        method="choice",
+        values=["-"]
       ),
       "user": dict(
-        method="distincts",
-        kwargs=dict(distincts=["-"])
+        method="choice",
+        values=["-"]
       ),
       "datetime": dict(
-        method="unix_timestamps",
-        kwargs=dict(start='2024-07-05', end='2024-07-06', date_format="%Y-%m-%d"),
-        transformers=[lambda ts: dt.fromtimestamp(ts, timezone.utc).strftime("%d/%b/%Y:%H:%M:%S")]
+        method="epoch_seconds",
+        start='2024-07-05', end='2024-07-06', date_format="%Y-%m-%d",
+        apply=[lambda ts: dt.fromtimestamp(ts, timezone.utc).strftime("%d/%b/%Y:%H:%M:%S")]
       ),
       "http_version": dict(
-        method="distincts_prop",
-        kwargs=dict(distincts={"HTTP/1.1": 7, "HTTP/1.0": 3})
+        method="weighted_choice",
+        weights={"HTTP/1.1": 7, "HTTP/1.0": 3}
       ),
       "request_status": dict(
-        method="distincts_map_prop",
+        method="weighted_choice_map",
         cols=["http_request", "http_status"],
-        kwargs=dict(distincts={
+        map={
           "GET /home": [("200", 7), ("400", 2), ("500", 1)],
           "GET /login": [("200", 5), ("400", 3), ("500", 1)],
           "POST /login": [("201", 4), ("404", 2), ("500", 1)],
           "GET /logout": [("200", 3), ("400", 1), ("500", 1)]
-        })
+        }
       ),
-      "object_size": dict(method="integers", kwargs=dict(min=0, max=10000)),
+      "object_size": dict(method="integer", min=0, max=10000),
     }
 
 

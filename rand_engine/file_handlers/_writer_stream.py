@@ -18,7 +18,7 @@ class FileStreamWriter(FileWriter):
   Examples
   --------
   >>> from rand_engine import DataGenerator
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
   >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3) is stream
   True
@@ -46,7 +46,7 @@ class FileStreamWriter(FileWriter):
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
     >>> stream.trigger(frequency=0.5) is stream
     True
@@ -57,10 +57,10 @@ class FileStreamWriter(FileWriter):
 
   def __handle_filenames(self, path: str, ext: str) -> Generator:
     while True:
-      yield f"{path}/part-{str(uuid.uuid4())}.{ext}"
+      yield os.path.join(path, f"part-{uuid.uuid4()}.{ext}")
 
   def __writer(self, dataframe, file_gen, write_options):
-    return self.writer_method[self.write_format](dataframe, next(file_gen), write_options, ("timeout",))
+    return FileHandler.to_file(self.write_format, dataframe, next(file_gen), write_options, ("timeout",))
 
 
   def start(self, path):
@@ -79,14 +79,16 @@ class FileStreamWriter(FileWriter):
     Raises
     ------
     RandEngineError
-        If ``size`` was not set.
+        If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
+        If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
+        If a csv or parquet column mixes types.
 
     Examples
     --------
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> target = os.path.join(tempfile.mkdtemp(), "ages")
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
     >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3).start(target)
@@ -96,8 +98,7 @@ class FileStreamWriter(FileWriter):
     """
     if self.write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save")
-    base_path, file_name_cleaned, ext = FileHandler.handle_path(path, self.write_format, self.write_options)
-    path = f"{base_path}/{file_name_cleaned}"
+    path, ext = FileHandler.handle_path(path, self.write_format, self.write_options)
     size = self.size_def()
     dataframe, offset = self.microbatch_def(size, 0), size
     write_options = dict(self.write_options)
@@ -108,7 +109,7 @@ class FileStreamWriter(FileWriter):
     if self.write_mode == "overwrite":
       if os.path.exists(path):
         for f in os.listdir(path):
-          os.remove(os.path.join(path, f))
+          self._remove(os.path.join(path, f))
     start_time = time.time()
     while True:
       write()

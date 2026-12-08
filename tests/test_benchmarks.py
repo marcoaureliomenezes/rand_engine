@@ -7,18 +7,18 @@ import pytest
 
 import benchmarks.speed as speed
 from benchmarks.speed import baseline, check_tree, compare, parse_reply, plan_keys, run, Worker
-from rand_engine.validators.method_specs import METHOD_CATALOG, NUMPY
+from rand_engine.validators.catalog import METHOD_CATALOG
 
 BASE = [
-  {"method": "integers", "rows": 10**6, "get_df_s": 1.0},
+  {"method": "integer", "rows": 10**6, "get_df_s": 1.0},
   {"sink": "csv", "rows": 10**6, "sink_s": 2.0},
 ]
 
 
 @pytest.mark.parametrize("head, failed", [
-  ([{"method": "integers", "rows": 10**6, "get_df_s": 1.29}], []),
-  ([{"method": "integers", "rows": 10**6, "get_df_s": 1.3}], []),
-  ([{"method": "integers", "rows": 10**6, "get_df_s": 1.31}], [("integers", 10**6)]),
+  ([{"method": "integer", "rows": 10**6, "get_df_s": 1.29}], []),
+  ([{"method": "integer", "rows": 10**6, "get_df_s": 1.3}], []),
+  ([{"method": "integer", "rows": 10**6, "get_df_s": 1.31}], [("integer", 10**6)]),
   ([{"sink": "csv", "rows": 10**6, "sink_s": 2.58}], []),
   ([{"sink": "csv", "rows": 10**6, "sink_s": 2.62}], [("csv", 10**6)]),
 ])
@@ -32,10 +32,10 @@ def test_compare_reports_row_the_base_lacks_without_failing():
 
 
 def test_compare_gates_ab_records_on_their_own_base_times():
-  records = [{"method": "integers", "rows": 10, "get_df_s": 1.31, "base_get_df_s": 1.0},
+  records = [{"method": "integer", "rows": 10, "get_df_s": 1.31, "base_get_df_s": 1.0},
              {"sink": "csv", "rows": 10, "sink_s": 1.29, "base_sink_s": 1.0},
              {"method": "uuid4", "rows": 10, "get_df_s": 5.0}]
-  assert compare(records, baseline(records)) == ([("integers", 10)], [("uuid4", 10)])
+  assert compare(records, baseline(records)) == ([("integer", 10)], [("uuid4", 10)])
 
 
 def test_existing_same_method_regression_limit_remains_1_3():
@@ -43,14 +43,14 @@ def test_existing_same_method_regression_limit_remains_1_3():
 
 
 def test_benchmark_inventory_covers_every_numpy_catalog_method():
-  expected = {name for name, spec in METHOD_CATALOG.items() if NUMPY in spec.engines}
+  expected = {name for name, spec in METHOD_CATALOG.items() if "numpy" in spec.engines}
   assert set(speed.SAMPLE_KWARGS) == expected
 
 
 def test_method_siblings_are_the_fair_sampling_peers():
   assert speed.METHOD_SIBLINGS == {
-    "poisson": "floats_normal", "zipf": "floats_normal",
-    "exponential": "floats_normal", "lognormal": "floats_normal"}
+    "poisson": "normal", "zipf": "normal",
+    "exponential": "normal", "lognormal": "normal"}
 
 
 @pytest.mark.parametrize("method", ["poisson", "zipf", "exponential", "lognormal"])
@@ -64,7 +64,7 @@ def test_sibling_limit_passes_at_exactly_1_5_and_fails_just_over(method):
 
 def test_official_run_exits_non_zero_naming_the_method_over_its_sibling(tmp_path):
   class SiblingWorker:
-    keys = ("integers", "floats_normal", "distincts_prop", "exponential", "poisson")
+    keys = ("integer", "normal", "weighted_choice", "exponential", "poisson")
     returncode = None
 
     def ask(self, request):
@@ -83,9 +83,9 @@ def test_official_run_exits_non_zero_naming_the_method_over_its_sibling(tmp_path
 
 def test_modifier_benchmark_inventory_is_literal():
   assert getattr(speed, "MODIFIERS", None) == {
-    "null_rate": {"method": "integers", "null_rate": 0.1},
+    "null_rate": {"method": "integer", "null_rate": 0.1},
     "anomaly_rate": {
-      "method": "integers",
+      "method": "integer",
       "anomaly_rate": 0.1,
       "anomaly_values": [-1],
     },
@@ -94,11 +94,11 @@ def test_modifier_benchmark_inventory_is_literal():
 
 
 def mod_records(null_s, anomaly_s):
-  # overhead = modified - unmodified integers (2.0 s); limit = factor * 2.0: null 3.5, anomaly 5.0, exact in binary
+  # overhead = modified - unmodified integer (2.0 s); limit = factor * 2.0: null 3.5, anomaly 5.0, exact in binary
   return [
-    {"method": "integers", "rows": 10**4, "get_df_s": 2.0},
-    {"modifier": "null_rate", "method": "integers", "rows": 10**4, "get_df_s": null_s},
-    {"modifier": "anomaly_rate", "method": "integers", "rows": 10**4, "get_df_s": anomaly_s},
+    {"method": "integer", "rows": 10**4, "get_df_s": 2.0},
+    {"modifier": "null_rate", "method": "integer", "rows": 10**4, "get_df_s": null_s},
+    {"modifier": "anomaly_rate", "method": "integer", "rows": 10**4, "get_df_s": anomaly_s},
   ]
 
 
@@ -110,7 +110,7 @@ def test_modifier_overhead_passes_at_its_limit_times_the_unmodified_column_and_f
 
 def test_official_run_exits_non_zero_naming_the_modifier_over_the_unmodified_column(tmp_path):
   class ModifierWorker:
-    keys = ("integers",)
+    keys = ("integer",)
     returncode = None
 
     def ask(self, request):
@@ -148,13 +148,13 @@ def test_check_tree_accepts_a_relative_expected_tree(tmp_path, monkeypatch):
 
 
 def test_plan_keys_marks_base_only_deleted_and_head_only_added():
-  assert plan_keys(["integers", "uuid4"], ["integers", "uuid4"], ["integers", "gone"]) == (
-    ["integers", "uuid4"], {"gone": "deleted in head", "uuid4": "added in head"})
+  assert plan_keys(["integer", "uuid4"], ["integer", "uuid4"], ["integer", "gone"]) == (
+    ["integer", "uuid4"], {"gone": "deleted in head", "uuid4": "added in head"})
 
 
 def test_plan_keys_exits_naming_a_head_method_sample_kwargs_lacks():
   with pytest.raises(SystemExit) as e:
-    plan_keys(["integers"], ["integers", "new_method"], ["integers"])
+    plan_keys(["integer"], ["integer", "new_method"], ["integer"])
   assert e.value.code == "SAMPLE_KWARGS lacks map_methods keys: ['new_method']"
 
 
@@ -170,19 +170,35 @@ def test_parse_reply_treats_unparseable_or_unechoed_lines_as_death(line, reply):
 
 
 class Fake:
-  """An in-process worker: logs every request, answers s = 1.0 (head 1.2, 1.2, 3.0 per row), extras {core_s, peak_mib}."""
+  """An in-process worker: logs every request, answers s from bases (base) or heads (head), extras {core_s, peak_mib}."""
 
-  def __init__(self, name, log, keys=("integers",), fail=None, returncode=None):
-    self.name, self.log, self.keys, self.fail, self.returncode = name, log, keys, fail or {}, returncode
+  def __init__(self, name, log, keys=("integer",), fail=None, returncode=None, heads=(1.2, 1.2, 3.0), bases=(1.0, 1.0, 1.0)):
+    self.name, self.log, self.keys, self.fail, self.returncode, self.heads, self.bases = name, log, keys, fail or {}, returncode, heads, bases
 
   def ask(self, req):
     if "modifier" not in req: self.log.append((self.name, req))
     if (len(self.log), self.name) in self.fail: return self.fail[(len(self.log), self.name)]
     if "extra" in req: return {**req, "core_s": 0.5, "peak_mib": 2.0}
-    return {**req, "s": 1.0 if self.name == "B" else [1.2, 1.2, 3.0][sum(n == "H" and r == req for n, r in self.log) % 3]}
+    side, times = ("B", self.bases) if self.name == "B" else ("H", self.heads)
+    return {**req, "s": times[sum(n == side and r == req for n, r in self.log) % 3]}
 
   def reason(self):
     return "MemoryError: boom"
+
+
+@pytest.mark.parametrize("bases, heads, failure", [
+  ((1.0, 1.0, 1.0), (1.0, 1.5, 1.5), None),
+  ((1.0, 1.0, 1.0), (1.4, 1.5, 1.6), "over 1.3x base: [('integer', 10)]"),
+  ((1.0, 3.0, 3.0), (1.4, 1.5, 1.6), "over 1.3x base: [('integer', 10)]"),
+])
+def test_run_judges_a_row_by_its_quickest_base_and_head_samples(tmp_path, monkeypatch, bases, heads, failure):
+  log = []
+  monkeypatch.setattr("benchmarks.speed.SINKS", ())
+  monkeypatch.setattr("benchmarks.speed.MODIFIERS", {})
+  if failure is None: ab(log, Fake("B", log, bases=bases), Fake("H", log, heads=heads), out=tmp_path)
+  else:
+    with pytest.raises(SystemExit) as e: ab(log, Fake("B", log, bases=bases), Fake("H", log, heads=heads), out=tmp_path)
+    assert e.value.code == failure
 
 
 def ab(log, base=None, head=None, error=None, out=None, sizes=(10,)):
@@ -201,27 +217,35 @@ def shas(monkeypatch):
 def test_run_alternates_six_timed_calls_per_row_then_head_extras_after_the_last_row(tmp_path):
   log = []
   report, md = ab(log, Fake("B", log), out=tmp_path)
-  m, c = {"row": "integers", "rows": 10}, {"row": "csv", "rows": 10}
+  m, c = {"row": "integer", "rows": 10}, {"row": "csv", "rows": 10}
   assert log[:12] == [("B", m), ("H", m), ("B", m), ("H", m), ("B", m), ("H", m),
                       ("H", c), ("B", c), ("H", c), ("B", c), ("H", c), ("B", c)]
-  assert len(log) == 5 * 6 + 1 and log[30] == ("H", {"extra": "integers", "rows": 10})
+  assert len(log) == 5 * 6 + 1 and log[30] == ("H", {"extra": "integer", "rows": 10})
   assert report["commit"] == "h1" and report["base_commit"] == "b1"
-  assert report["records"][0] == {"method": "integers", "rows": 10, "get_df_s": 1.2, "rows_per_us": 10 / 1.8e6,
+  assert report["records"][0] == {"method": "integer", "rows": 10, "get_df_s": 1.2, "rows_per_us": 10 / 1.8e6,
                                   "base_get_df_s": 1.0, "core_s": 0.5, "peak_mib": 2.0}
   assert report["records"][1] == {"sink": "csv", "rows": 10, "sink_s": 1.2, "rows_per_us": 10 / 1.8e6, "base_sink_s": 1.0}
   assert "base rows 5/5\n" in md
 
 
+def test_rendered_report_starts_with_front_matter_holding_a_50_to_160_character_description(tmp_path):
+  _, md = ab([], Fake("B", []), out=tmp_path)
+  head, sep, _ = md.removeprefix("---\n").partition("\n---\n")
+  assert md.startswith("---\ndescription: ") and sep
+  description = head.removeprefix("description: ").strip("\"'")
+  assert "\n" not in head and 50 <= len(description) <= 160
+
+
 def test_run_times_a_head_only_key_after_every_shared_row_with_no_base_request(tmp_path, monkeypatch):
   log = []
   monkeypatch.setattr("benchmarks.speed.SINKS", ())
-  report, md = ab(log, Fake("B", log, keys=("integers", "booleans")), Fake("H", log, keys=("integers", "uuid4", "booleans")),
+  report, md = ab(log, Fake("B", log, keys=("integer", "boolean")), Fake("H", log, keys=("integer", "uuid4", "boolean")),
                   out=tmp_path)
-  i, b, u = ({"row": k, "rows": 10} for k in ("integers", "booleans", "uuid4"))
+  i, b, u = ({"row": k, "rows": 10} for k in ("integer", "boolean", "uuid4"))
   assert log == [("B", i), ("H", i), ("B", i), ("H", i), ("B", i), ("H", i),
                  ("H", b), ("B", b), ("H", b), ("B", b), ("H", b), ("B", b),
                  ("H", u), ("H", u), ("H", u),
-                 ("H", {"extra": "integers", "rows": 10}), ("H", {"extra": "booleans", "rows": 10}),
+                 ("H", {"extra": "integer", "rows": 10}), ("H", {"extra": "boolean", "rows": 10}),
                  ("H", {"extra": "uuid4", "rows": 10})]
   assert "base_get_df_s" not in report["records"][2] and report["records"][2]["core_s"] == 0.5
   assert "- `uuid4`: added in head\n" in md
@@ -229,10 +253,10 @@ def test_run_times_a_head_only_key_after_every_shared_row_with_no_base_request(t
 
 def test_base_error_reply_leaves_that_row_absent_and_the_next_row_alternating(tmp_path):
   log = []
-  report, md = ab(log, Fake("B", log, fail={(1, "B"): {"row": "integers", "rows": 10, "error": "ValueError: x"}}), out=tmp_path)
+  report, md = ab(log, Fake("B", log, fail={(1, "B"): {"row": "integer", "rows": 10, "error": "ValueError: x"}}), out=tmp_path)
   assert [s for s, _ in log[:11]] == ["B", "H", "H", "H", "H", "B", "H", "B", "H", "B", "B"]
   assert "base_get_df_s" not in report["records"][0] and report["records"][1]["base_sink_s"] == 1.0
-  assert "base rows 4/5\n- `integers`: base raised ValueError: x\n" in md
+  assert "base rows 4/5\n- `integer`: base raised ValueError: x\n" in md
 
 
 def test_base_eof_leaves_every_remaining_row_absent_with_base_pass_failed(tmp_path):
@@ -248,7 +272,7 @@ def test_no_base_tree_renders_every_row_absent(tmp_path):
   report, md = ab(log, None, error="no base tree for commit ''", out=tmp_path, sizes=(10, 20))
   assert {s for s, _ in log} == {"H"}
   assert [(r.get("method") or r["sink"], r["rows"]) for r in report["records"]] == [
-    ("integers", 10), ("integers", 20), ("csv", 10), ("parquet", 10), ("json", 10), ("stream_dict", 10)]
+    ("integer", 10), ("integer", 20), ("csv", 10), ("parquet", 10), ("json", 10), ("stream_dict", 10)]
   assert "base rows 0/6 · base pass failed: no base tree for commit ''\n" in md
 
 
@@ -261,7 +285,7 @@ def test_base_returncode_3_exits_3_after_writing_the_table(tmp_path):
 
 
 @pytest.mark.parametrize("head", [{"fail": {(2, "H"): None}}, {"keys": None}, {"keys": None, "returncode": 1},
-                                  {"fail": {(2, "H"): {"row": "integers", "rows": 10, "error": "ValueError: x"}}}])
+                                  {"fail": {(2, "H"): {"row": "integer", "rows": 10, "error": "ValueError: x"}}}])
 def test_head_error_or_eof_exits_non_zero(tmp_path, head):
   log = []
   with pytest.raises(SystemExit) as e:
@@ -303,8 +327,8 @@ def test_worker_hung_past_the_cap_is_killed_at_the_cap(tmp_path, monkeypatch):
   assert time.monotonic() - t < 10
 
 
-TERMINAL_HEAD = "d577ed0297e4e31760f118a26401a661421026b7"
-TERMINAL_BASE = "cb47f70cd3a4c52225c16d2fe8fe1945adbe31bf"
+TERMINAL_HEAD = "7d7f77278a9f86cfd8da395680b31ac7d5bc6211"
+TERMINAL_BASE = "46ce1b1508406b7f071d45f5ad0d7c606106d116"
 
 
 @pytest.fixture(scope="module")

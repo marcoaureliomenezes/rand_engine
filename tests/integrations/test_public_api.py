@@ -7,6 +7,7 @@ and that internal modules are properly hidden from external users.
 Run these tests after installing the package: pip install -e .
 """
 
+import json
 from email.parser import BytesParser
 import os
 from pathlib import Path
@@ -15,6 +16,8 @@ import sys
 from zipfile import ZipFile
 
 import pytest
+
+from tests.conftest import load_by_path
 
 
 class TestPublicAPI:
@@ -34,7 +37,7 @@ class TestPublicAPI:
     
     def test_datagenerator_in_all(self):
         """
-        Example 2: Check that __all__ contains public API: DataGenerator, SparkGenerator, and RandSpecs.
+        Example 2: Check that __all__ contains public API: DataGenerator, SparkGenerator, RandSpecs and SpecValidationError.
         
         __all__ defines the public API of a module.
         """
@@ -44,7 +47,8 @@ class TestPublicAPI:
         assert "DataGenerator" in rand_engine.__all__
         assert "SparkGenerator" in rand_engine.__all__
         assert "RandSpecs" in rand_engine.__all__
-        assert len(rand_engine.__all__) == 3
+        assert "SpecValidationError" in rand_engine.__all__
+        assert len(rand_engine.__all__) == 5
         print(f"\n✓ rand_engine.__all__ = {rand_engine.__all__}")
     
     
@@ -121,8 +125,8 @@ class TestPublicAPI:
         # Simple spec to test instantiation
         spec = {
             "id": {
-                "method": "integers",
-                "kwargs": {"min": 1, "max": 100}
+                "method": "integer",
+                "min": 1, "max": 100
             }
         }
         
@@ -352,10 +356,76 @@ def test_every_shipped_module_imports():
         importlib.import_module(".".join(("rand_engine", *path.relative_to(root).with_suffix("").parts)))
 
 
-def test_public_export_surface_remains_exactly_three_names():
+def test_public_export_surface_is_exactly_five_names():
     import rand_engine
 
-    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs"]
+    assert sorted(rand_engine.__all__) == ["DataGenerator", "RandSpec", "RandSpecs", "SparkGenerator", "SpecValidationError"]
+
+
+def test_randspec_is_importable_from_the_package():
+    from rand_engine import RandSpec
+
+    assert RandSpec is not None
+
+
+def test_each_method_has_one_typeddict_of_its_catalog_parameters_plus_the_column_keys():
+    import typing
+
+    from rand_engine import randspec_types
+    from rand_engine.validators.catalog import COLUMN_KEYS, METHOD_CATALOG
+
+    typed = {}
+    for cls in vars(randspec_types).values():
+        if typing.is_typeddict(cls):
+            hints = typing.get_type_hints(cls)
+            if typing.get_origin(hints.get("method")) is typing.Literal:
+                typed[typing.get_args(hints["method"])] = set(hints)
+    assert typed == {
+        (name,): {p.name for p in entry.params} | set(COLUMN_KEYS) for name, entry in METHOD_CATALOG.items()
+    }
+
+
+def test_randspec_maps_a_column_name_to_the_union_of_the_method_typeddicts():
+    import typing
+    from collections.abc import Mapping
+
+    from rand_engine import RandSpec, randspec_types
+
+    args = typing.get_args(RandSpec)
+    assert typing.get_origin(RandSpec) is Mapping
+    assert args[0] is typing.Any
+    assert set(typing.get_args(args[1])) == {c for c in vars(randspec_types).values() if typing.is_typeddict(c) and
+                                             typing.get_origin(typing.get_type_hints(c).get("method")) is typing.Literal}
+
+
+def test_no_method_typeddict_hint_is_a_parametrized_dict():
+    import typing
+
+    from rand_engine import randspec_types
+
+    hints = {(cls.__name__, key): hint for cls in vars(randspec_types).values() if typing.is_typeddict(cls)
+             for key, hint in typing.get_type_hints(cls).items()}
+    assert [key for key, hint in hints.items() if typing.get_origin(hint) is dict] == []
+
+
+def test_data_generator_accepts_a_plain_dict_beside_randspec():
+    import typing
+
+    from rand_engine import DataGenerator
+
+    assert dict in typing.get_args(typing.get_type_hints(DataGenerator.__init__)["random_spec"])
+
+
+def test_importing_the_package_loads_nothing_beyond_the_three_runtime_dependencies():
+    code = (
+        "import sys, json; import numpy, pandas, pyarrow; "
+        "before = {m.split('.')[0] for m in sys.modules}; import rand_engine; "
+        "print(json.dumps(sorted({m.split('.')[0] for m in sys.modules} - before - sys.stdlib_module_names)))"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE_")}
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ["rand_engine"]
 
 
 def test_ordinary_import_neither_requires_nor_imports_faker():
@@ -372,7 +442,7 @@ def import_without_faker(name, globals=None, locals=None, fromlist=(), level=0):
 
 builtins.__import__ = import_without_faker
 import rand_engine
-assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs"]
+assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]
 assert not any(name == "faker" or name.startswith("faker.") for name in sys.modules)
 """
     env = os.environ.copy()
@@ -435,19 +505,18 @@ def test_wheel_requires_only_open_floors_of_the_three_core_dependencies(built_wh
     assert core == ["numpy (>=1.26)", "pandas (>=2.2,<4)", "pyarrow (>=19.0.0)"]
 
 
-def test_wheel_documentation_url_is_the_docs_site_named_by_the_error_footer(built_wheel):
-    from rand_engine.validators.common_validator import CommonValidator
+def test_wheel_documentation_url_is_the_docs_site_and_a_bad_method_is_one_record(built_wheel):
+    from rand_engine import DataGenerator
     from rand_engine.validators.exceptions import SpecValidationError
 
-    with ZipFile(built_wheel) as wheel:
-        metadata_path = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
-        metadata = BytesParser().parsebytes(wheel.read(metadata_path))
     with pytest.raises(SpecValidationError) as exc_info:
-        CommonValidator.validate_spark_and_raise({"age": {"method": "invalid_method", "kwargs": {}}})
+        DataGenerator({"age": {"method": "invalid_method"}})
 
     docs = "https://marcoaureliomenezes.github.io/rand_engine/"
-    assert "Documentation, " + docs in metadata.get_all("Project-URL", [])
-    assert "Documentation: " + docs in str(exc_info.value)
+    assert "Documentation, " + docs in _wheel_metadata(built_wheel).get_all("Project-URL", [])
+    assert [(e["column"], e["path"], e["code"]) for e in exc_info.value.errors] == [
+        ("age", "age.method", "unknown_method"),
+    ]
 
 
 def _wheel_metadata(wheel_path):
@@ -462,13 +531,29 @@ def test_package_docstring_first_line_is_the_wheel_summary(built_wheel):
     assert rand_engine.__doc__.splitlines()[0] == _wheel_metadata(built_wheel)["Summary"]
 
 
-def test_wheel_keywords_are_the_fourteen_search_terms(built_wheel):
+def test_wheel_project_urls_carry_the_llms_txt_and_the_agent_skill(built_wheel):
+    urls = _wheel_metadata(built_wheel).get_all("Project-URL", [])
+
+    site = "https://marcoaureliomenezes.github.io/rand_engine/"
+    repo = "https://github.com/marcoaureliomenezes/rand_engine"
+    assert sorted(urls) == sorted([
+        "Homepage, " + repo,
+        "Repository, " + repo,
+        "Documentation, " + site,
+        "Issues, " + repo + "/issues",
+        "Changelog, " + repo + "/blob/master/CHANGELOG.md",
+        "llms.txt, " + site + "llms.txt",
+        "Agent skill, " + site + "skills/rand-engine/SKILL.md",
+    ])
+
+
+def test_wheel_keywords_are_the_seventeen_search_terms(built_wheel):
     keywords = _wheel_metadata(built_wheel)["Keywords"].split(",")
 
     assert sorted(keywords) == [
-        "data-engineering", "data-generator", "fake-data", "faker", "kafka", "mock-data",
-        "numpy", "pandas", "parquet", "pyspark", "random-data", "spark", "synthetic-data",
-        "test-data",
+        "data-engineering", "data-generation", "data-generator", "fake-data", "faker", "kafka",
+        "mock-data", "numpy", "pandas", "parquet", "pyspark", "python", "random-data", "spark",
+        "synthetic-data", "test-data", "test-fixtures",
     ]
 
 
@@ -478,6 +563,8 @@ def test_wheel_advertises_typed_and_exactly_the_tested_python_set(built_wheel):
     prefix = "Programming Language :: Python :: 3."
 
     assert "Typing :: Typed" in classifiers
+    assert "Topic :: Software Development :: Testing :: Mocking" in classifiers
+    assert "Topic :: Software Development :: Libraries :: Python Modules" in classifiers
     assert sorted(c for c in classifiers if c.startswith(prefix)) == [
         prefix + "11", prefix + "12", prefix + "13", prefix + "14",
     ]
@@ -490,20 +577,22 @@ def test_legacy_column_keys_are_refused_at_validation(legacy):
     from rand_engine.validators.exceptions import SpecValidationError
 
     with pytest.raises(SpecValidationError):
-        DataGenerator({"a": {"method": "integers", "kwargs": {"min": 0, "max": 3}, **legacy}})
+        DataGenerator({"a": {"method": "integer", "min": 0, "max": 3, **legacy}})
 
 
-@pytest.mark.parametrize("column, remedy", [
-    ({"method": "poisson", "kwargs": {"lam": 2}}, "method 'poisson' is NumPy engine only"),
-    ({"method": "integers", "kwargs": {"min": 0, "max": 3}, "null_rate": 0.1}, "modifier 'null_rate' is NumPy engine only"),
+@pytest.mark.parametrize("column, path, code", [
+    ({"method": "poisson", "mean": 2}, "x.method", "unknown_method"),
+    ({"method": "integer", "min": 0, "max": 3, "null_rate": 0.1}, "x.null_rate", "unknown_param"),
+    ({"method": "integer", "min": 0, "max": 3, "apply": "str"}, "x.apply", "unknown_param"),
 ])
-def test_spark_refuses_new_methods_and_modifiers_naming_datagenerator(column, remedy):
+def test_spark_refuses_numpy_only_methods_and_modifiers_with_one_record(column, path, code):
     from rand_engine import SparkGenerator
     from rand_engine.validators.exceptions import SpecValidationError
 
     with pytest.raises(SpecValidationError) as error:
         SparkGenerator(None, None, {"x": column})
-    assert remedy in str(error.value) and "Use DataGenerator" in str(error.value)
+    assert [(e["column"], e["path"], e["code"]) for e in error.value.errors] == [("x", path, code)]
+    assert "DataGenerator" in error.value.errors[0]["fix"]
 
 
 def test_version_falls_back_when_distribution_is_not_installed(monkeypatch):
@@ -529,11 +618,48 @@ def test_wheel_ships_py_typed(built_wheel):
         assert "rand_engine/py.typed" in wheel.namelist()
 
 
+def test_installed_wheel_reads_the_schema_through_importlib_resources(built_wheel, tmp_path):
+    with ZipFile(built_wheel) as wheel:
+        wheel.extractall(tmp_path)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE_")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONPATH"] = str(tmp_path)
+    code = "import importlib.resources as r, json; print(json.dumps(json.loads((r.files('rand_engine') / 'randspec.schema.json').read_text('utf-8'))))"
+    result = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    tracked = json.loads((Path(__file__).parents[2] / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8"))
+    assert json.loads(result.stdout) == tracked
+    assert tracked["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+
+
+def test_wheel_ships_llms_txt_equal_to_the_tracked_file(built_wheel):
+    tracked = Path(__file__).parents[2] / "rand_engine" / "llms.txt"
+    with ZipFile(built_wheel) as wheel:
+        assert "rand_engine/llms.txt" in wheel.namelist()
+        assert wheel.read("rand_engine/llms.txt") == tracked.read_bytes()
+
+
 def test_wheel_holds_only_the_rand_engine_package(built_wheel):
     with ZipFile(built_wheel) as wheel:
         names = [n for n in wheel.namelist() if ".dist-info/" not in n]
     assert [n for n in names if not n.startswith("rand_engine/")] == []
     assert [n for n in names if "skills/" in n] == []
+
+
+def test_no_workflow_but_eval_yml_names_the_evals_folder():
+    workflows = Path(__file__).parents[2] / ".github" / "workflows"
+    assert [
+        w.name for w in workflows.glob("*") if w.name != "eval.yml" and "evals/" in w.read_text(encoding="utf-8")
+    ] == []
+
+
+def test_evals_folder_holds_no_file_pytest_collects():
+    evals = Path(__file__).parents[2] / "evals"
+    collected = [
+        p.name for p in evals.rglob("*")
+        if p.is_file() and (p.name in ("conftest.py",) or p.match("test_*.py") or p.match("*_test.py"))
+    ]
+    assert collected == []
 
 
 @pytest.mark.parametrize("sub", ["main", "file_handlers", "core", "utils"])
@@ -555,7 +681,7 @@ def test_extracted_wheel_reports_the_pyproject_version(built_wheel, tmp_path):
         text=True,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "0.8.1"
+    assert result.stdout.strip() == "0.8.2"
 
 
 def test_wheel_declares_the_rand_engine_console_script(built_wheel):
@@ -630,3 +756,404 @@ def test_extracted_wheel_module_cli_writes_agent_context(built_wheel, tmp_path):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s"])
+
+
+USAGE_TOOLS = "Bash,Read,Write,Edit,Glob,Grep"
+# the init `tools` of CLI 2.1.316 recorded with `--allowedTools` alone: every built-in tool
+DEFAULT_INIT_TOOLS = [
+    "Task", "Bash", "CronCreate", "CronDelete", "CronList", "DesignSync", "Edit", "EnterWorktree", "ExitWorktree",
+    "Glob", "Grep", "ListAgents", "Monitor", "NotebookEdit", "PushNotification", "Read", "RemoteTrigger",
+    "ReportFindings", "ScheduleWakeup", "SendMessage", "SendToProject", "SendToProjectContext", "TaskStop",
+    "ToolSearch", "WebFetch", "WebSearch", "Workflow", "Write"]
+
+
+def _load_run():
+    return load_by_path("eval_run", Path(__file__).parents[2] / "evals" / "run.py")
+
+
+def _prepare(monkeypatch, tmp_path, rnd="usage", init=None, check_out="", requirements=(), events=None, check_rc=0,
+             result=None):
+    """Build a fixture task with every subprocess faked; return (run module, args, calls, out)."""
+    import types
+
+    run = _load_run()
+    repo = tmp_path / "repo"
+    task_dir = repo / "evals" / "tasks" / "t"
+    (task_dir / "tests").mkdir(parents=True)
+    reqs = f"requirements = {json.dumps(list(requirements))}\n"
+    (task_dir / "task.toml").write_text(
+        f'[task]\nround = "{rnd}"\n[agent]\ntimeout_sec = 5.0\n[verifier]\ntimeout_sec = 5.0\n'
+        f"[environment]\ninstall_rand_engine = false\n{reqs}", encoding="utf-8")
+    (task_dir / "instruction.md").write_text("do it", encoding="utf-8")
+    (task_dir / "tests" / "check.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(run, "HERE", repo / "evals")
+    monkeypatch.setattr(run, "REPO", repo)
+    calls = []
+
+    def fake(cmd, **kw):
+        calls.append((cmd, kw))
+        out = ""
+        if cmd[0] == "claude":
+            tools = cmd[cmd.index("--tools") + 1].split(",") if "--tools" in cmd else DEFAULT_INIT_TOOLS
+            stream = events or [{"type": "system", "subtype": "init", "model": "m", "permissionMode": "default",
+                                 "tools": tools, **(init or {})},
+                                {"type": "result", "usage": {"input_tokens": 10, "cache_creation_input_tokens": 5,
+                                                             "cache_read_input_tokens": 20, "output_tokens": 7},
+                                 "total_cost_usd": 0.5, **(result or {})}]
+            out = "\n".join(json.dumps(e) for e in stream) + "\n"
+        elif str(cmd[-1]).endswith("check.py"):
+            out = check_out
+        code = check_rc if str(cmd[-1]).endswith("check.py") else 0
+        return subprocess.CompletedProcess(cmd, code, stdout=out, stderr="")
+
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "placeholder")
+    monkeypatch.setattr(run.subprocess, "run", fake)
+    monkeypatch.setattr(run.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "w"))
+    (tmp_path / "w").mkdir()
+    out = tmp_path / "out"
+    args = types.SimpleNamespace(rand_engine="rand-engine", model="m", leg="pypi", k=3, out=out)
+    return run, args, calls, out
+
+
+def _trial(monkeypatch, tmp_path, *a, **kw):
+    """Run one trial of a fixture task through `run_trial`; return (result, calls, out)."""
+    run, args, calls, out = _prepare(monkeypatch, tmp_path, *a, **kw)
+    return run.run_trial("t", 2, args), calls, out
+
+
+def _claude(calls):
+    return [c for c in calls if c[0][0] == "claude"][0]
+
+
+def _flag(cmd, name):
+    return cmd[cmd.index(name) + 1]
+
+
+def test_eval_usage_round_runs_sandboxed_without_web_tools(monkeypatch, tmp_path):
+    res, calls, _ = _trial(monkeypatch, tmp_path, "usage")
+    cmd = _claude(calls)[0]
+    assert "error" not in res
+    assert _flag(cmd, "--setting-sources") == ""
+    assert _flag(cmd, "--tools") == USAGE_TOOLS
+    assert _flag(cmd, "--allowedTools") == USAGE_TOOLS
+    assert _flag(cmd, "--disallowedTools") == "WebSearch,WebFetch"
+    sandbox = json.loads(_flag(cmd, "--settings"))["sandbox"]
+    assert sandbox["enabled"] is True
+    assert sandbox["failIfUnavailable"] is True
+    assert sandbox["allowUnsandboxedCommands"] is False
+    assert not sandbox.get("network", {}).get("allowedDomains")
+    assert any(d in ("/", str(Path.home())) for d in sandbox["filesystem"]["denyRead"])
+
+
+@pytest.mark.parametrize("rnd", ["usage", "canary"])
+def test_eval_sandboxed_rounds_deny_read_glob_grep_under_home(monkeypatch, tmp_path, rnd):
+    _, calls, _ = _trial(monkeypatch, tmp_path, rnd)
+    settings = json.loads(_flag(_claude(calls)[0], "--settings"))
+    assert settings["permissions"]["deny"] == ["Read(~/**)", "Glob(~/**)", "Grep(~/**)"]
+
+
+def test_eval_discovery_round_keeps_web_tools_and_no_settings(monkeypatch, tmp_path):
+    res, calls, _ = _trial(monkeypatch, tmp_path, "discovery")
+    cmd = _claude(calls)[0]
+    assert "error" not in res
+    assert _flag(cmd, "--setting-sources") == ""
+    assert "--settings" not in cmd
+    assert _flag(cmd, "--tools") == f"{USAGE_TOOLS},WebSearch,WebFetch"
+    assert {"WebSearch", "WebFetch"} <= set(_flag(cmd, "--allowedTools").split(","))
+    assert "--disallowedTools" not in cmd
+
+
+@pytest.mark.parametrize("init", [{"permissionMode": "acceptEdits"}, {"tools": ["Bash", "WebFetch"]}])
+def test_eval_assert_isolated_raises_on_a_mode_or_tools_mismatch(monkeypatch, tmp_path, init):
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", init=init)
+    assert res["error"].startswith("RuntimeError: ")
+
+
+def test_eval_assert_isolated_rejects_the_default_tool_list_and_accepts_the_round_set():
+    run = _load_run()
+    tools = USAGE_TOOLS.split(",")
+    with pytest.raises(RuntimeError, match="isolation violated"):
+        run.assert_isolated({"permissionMode": "default", "tools": DEFAULT_INIT_TOOLS}, "default", tools)
+    run.assert_isolated({"permissionMode": "default", "tools": tools}, "default", tools)
+
+
+def test_eval_trial_keeps_the_transcript_and_hands_the_check_its_env(monkeypatch, tmp_path):
+    res, calls, out = _trial(monkeypatch, tmp_path, "usage", check_out="probe:x\nRESULT {}\n")
+    transcript = out / "t-pypi-2" / "transcript.jsonl"
+    env = [kw["env"] for cmd, kw in calls if str(cmd[-1]).endswith("check.py")][0]
+    assert env["RAND_EVAL_TRANSCRIPT"] == str(transcript)
+    assert env["RAND_EVAL_TOKENS"] == "42"
+    assert env["PYTHONPATH"] == str(tmp_path / "repo" / "evals")
+    assert json.loads(transcript.read_text(encoding="utf-8").splitlines()[-1])["type"] == "result"
+
+
+def test_eval_trial_json_merges_the_check_result_line(monkeypatch, tmp_path):
+    stdout = 'probe:x\nRESULT {"layer": 2, "surfaces": ["a"]}\n'
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", check_out=stdout)
+    assert (res["leg"], res["round"], res["k"], res["trial"]) == ("pypi", "usage", 3, 2)
+    assert (res["layer"], res["surfaces"]) == (2, ["a"])
+    assert res["check_output"] == stdout
+
+
+def test_eval_check_result_cannot_overwrite_runner_keys(monkeypatch, tmp_path):
+    stdout = ('RESULT {"task": "x", "trial": 9, "leg": "w", "round": "r", "k": 99, "model": "z", "input_tokens": 1,'
+              ' "output_tokens": 1, "cost_usd": 1, "passed": null, "check_output": "y", "layer": 2}\n')
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", check_out=stdout)
+    assert (res["task"], res["trial"], res["leg"], res["round"], res["k"], res["model"]) == (
+        "t", 2, "pypi", "usage", 3, "m")
+    assert (res["input_tokens"], res["output_tokens"], res["cost_usd"]) == (35, 7, 0.5)
+    assert (res["passed"], res["check_output"], res["layer"]) == (True, stdout, 2)
+
+
+def test_eval_malformed_result_line_keeps_check_output_records_an_error_and_marks_not_passed(monkeypatch, tmp_path):
+    stdout = "why it failed\nRESULT {not json\n"
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", check_out=stdout)
+    assert res["check_output"] == stdout
+    assert res["error"].startswith("ValueError: ")
+    assert res["passed"] is False
+
+
+def test_eval_trial_json_holds_the_final_message_and_the_first_failure_line(monkeypatch, tmp_path):
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", check_out="no rows written\nsecond line\n", check_rc=1,
+                       result={"result": "I wrote the file"})
+    assert res["passed"] is False
+    assert res["final_message"] == "I wrote the file"
+    assert res["first_failure"] == "no rows written"
+
+
+def test_eval_failing_check_with_a_malformed_result_line_keeps_its_first_failure(monkeypatch, tmp_path):
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", check_out="why it failed\nRESULT {not json\n", check_rc=1)
+    assert res["first_failure"] == "why it failed"
+    assert res["error"].startswith("ValueError: ")
+
+
+def test_eval_stream_with_no_result_event_raises_an_error_naming_the_missing_result_event(monkeypatch, tmp_path):
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", events=[{"type": "assistant"}])
+    assert res["error"] == "RuntimeError: no result event in the agent stream"
+
+
+@pytest.mark.parametrize("key, value, literal", [("errors", ["boom"], "boom"),
+                                                  ("startup_failure_reason", "no token", "no token")])
+def test_eval_stream_with_no_init_event_raises_an_error_carrying_the_result_reason_and_no_stop_iteration(
+        monkeypatch, tmp_path, key, value, literal):
+    res, _, _ = _trial(monkeypatch, tmp_path, "usage", events=[{"type": "result", "is_error": True, key: value}])
+    assert "StopIteration" not in res["error"]
+    assert literal in res["error"]
+
+
+def test_eval_main_writes_the_trial_json_as_utf8(monkeypatch, tmp_path):
+    run, _, _, out = _prepare(monkeypatch, tmp_path, result={"result": "caf\u00e9"})
+    monkeypatch.setattr(sys, "argv", ["run.py", "--task", "t", "--k", "1", "--leg", "pypi", "--model", "m",
+                                      "--out", str(out)])
+    with pytest.raises(SystemExit):
+        run.main()
+    assert "caf\u00e9".encode("utf-8") in (out / "t-pypi-1.json").read_bytes()
+
+
+def test_eval_discovery_trial_records_passed_null(monkeypatch, tmp_path):
+    res, _, _ = _trial(monkeypatch, tmp_path, "discovery", check_out='RESULT {"adopted": true, "surface": "s"}\n')
+    assert res["passed"] is None
+    assert (res["adopted"], res["surface"]) == (True, "s")
+
+
+def test_eval_trial_installs_task_requirements_before_the_agent(monkeypatch, tmp_path):
+    _, calls, _ = _trial(monkeypatch, tmp_path, "usage", requirements=["pkg-x>=1"])
+    cmds = [c for c, _ in calls]
+    pip = [i for i, c in enumerate(cmds) if "pip" in c and "install" in c and "pkg-x>=1" in c]
+    assert pip and pip[0] < [i for i, c in enumerate(cmds) if c[0] == "claude"][0]
+
+
+def test_eval_runs_claude_with_the_subprocess_env_scrub(monkeypatch, tmp_path):
+    _, calls, _ = _trial(monkeypatch, tmp_path)
+    env = _claude(calls)[1]["env"]
+    assert env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "placeholder"
+    others = [kw["env"] for cmd, kw in calls if cmd[0] != "claude"]
+    assert len(others) >= 2  # venv, check
+    assert all("CLAUDE_CODE_OAUTH_TOKEN" not in e for e in others)
+
+
+def test_eval_workflow_pins_the_scrub_cli_and_runs_under_bubblewrap():
+    text = _job("trials")
+    assert "@anthropic-ai/claude-code@2.1.316" in text
+    assert text.index("apt-get install -y bubblewrap socat") < text.index("python evals/run.py")
+    lift = "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0"
+    assert text.index(lift) < text.index("python evals/run.py")
+
+
+def test_eval_trials_step_refuses_a_k_outside_one_to_three_before_the_eval():
+    text = _job("trials")
+    guard = 'if [ "$K" -gt 3 ] 2>/dev/null || ! [ "$K" -ge 1 ] 2>/dev/null; then'
+    assert guard in text, "the trials job lacks the fail-closed guard on K"
+    assert text.index(guard) < text.index("python evals/run.py")
+
+
+def _k_guard_run(k):
+    guard = next(
+        line.strip() for line in _job("trials").splitlines() if line.strip().startswith('if [ "$K"')
+    )
+    return subprocess.run(["bash", "-c", guard], env={**os.environ, "K": k}, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the trials job runs on ubuntu; bash is not the POSIX shell on Windows")
+@pytest.mark.parametrize("k", ["4", "0", "-1", "abc", "", "2.5"], ids=["k4", "k0", "k-1", "kabc", "kempty", "k2.5"])
+def test_eval_trials_k_guard_refuses_an_integer_outside_one_to_three(k):
+    run = _k_guard_run(k)
+    assert run.returncode == 1, run.stderr
+    assert run.stderr == f"k={k}: k must be an integer from 1 to 3 (the job timeout fits k up to 3)\n"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the trials job runs on ubuntu; bash is not the POSIX shell on Windows")
+def test_eval_trials_k_guard_accepts_three():
+    run = _k_guard_run("3")
+    assert run.returncode == 0, run.stderr
+    assert run.stderr == ""
+
+
+def test_eval_trials_apt_get_update_runs_before_the_install():
+    text = _job("trials")
+    assert "apt-get update" in text, "no apt-get update in the trials job"
+    assert text.index("apt-get update") < text.index("apt-get install -y bubblewrap")
+
+
+def test_eval_trials_sysctl_lift_is_guarded_by_its_key():
+    text = _job("trials")
+    key = "kernel.apparmor_restrict_unprivileged_userns"
+    guards = [text.find(g) for g in (f"sysctl -n {key}", f"/proc/sys/{key.replace('.', '/')}")]
+    assert max(guards) >= 0, "the sysctl lift has no guard on the key existing"
+    assert min(g for g in guards if g >= 0) < text.index(f"sysctl -w {key}=0")
+
+
+def _workflow():
+    """Return (text, {job key: block text}, {trigger key: block text}) of the eval workflow, split by indentation."""
+    import re
+
+    text = (Path(__file__).parents[2] / ".github" / "workflows" / "eval.yml").read_text(encoding="utf-8")
+    on, jobs = text.split("\non:\n")[1].split("\njobs:\n")[0], text.split("\njobs:\n")[1]
+    pieces = lambda s, pat: {m[1]: m[2] for m in re.findall(pat, s, re.S)}  # noqa: E731
+    triggers = pieces(on, r"(^|\n)  (\w+):\n(.*?)(?=\n  \w+:|\Z)")
+    blocks = pieces(jobs, r"(^|\n)  ([\w-]+):\n(.*?)(?=\n  [\w-]+:\n|\Z)")
+    return text, blocks, triggers
+
+
+def _job(key):
+    blocks = _workflow()[1]
+    assert key in blocks, f"no job {key!r} in {sorted(blocks)}"
+    return blocks[key]
+
+
+def _gate():
+    block = next((b for b in _workflow()[1].values() if "name: Agent eval gate" in b), None)
+    assert block is not None, "no job named 'Agent eval gate'"
+    return block
+
+
+def test_eval_workflow_push_trigger_keeps_the_eval_paths_and_adds_the_rc_branches():
+    push = _workflow()[2]["push"]
+    for line in ("'feature/**'", "'wt/*/rc-*/wt-rc'", "'evals/**'"):
+        assert line in push
+    assert push.index("branches:") < push.index("paths:")
+
+
+def test_eval_workflow_has_no_pull_request_trigger_and_cancels_superseded_runs():
+    assert "pull_request" not in _workflow()[2]
+    import re
+
+    assert re.search(r"^concurrency:\n  group: .*github\.ref.*\n  cancel-in-progress: true$", _workflow()[0], re.M), (
+        "no top-level concurrency group on github.ref that cancels in progress")
+
+
+def test_eval_workflow_trials_job_runs_on_the_image_its_sandbox_step_was_written_for():
+    assert "    runs-on: ubuntu-24.04\n" in _job("trials")
+
+
+def test_eval_workflow_gate_job_always_runs_after_selfcheck_and_trials():
+    gate = _gate()
+    assert "if: always()" in gate
+    needs = __import__("re").split(r"\n    \w", gate.split("needs:")[1])[0]
+    assert "selfcheck" in needs and "trials" in needs
+
+
+def test_eval_workflow_matrix_is_not_the_five_leg_include_and_has_no_job_summary_step():
+    text = _workflow()[0]
+    assert "- {task: e1-cold-discovery, install: pypi}" not in text
+    assert "Job summary" not in text
+
+
+def test_eval_workflow_timeout_comment_states_one_task_and_leg_per_job():
+    trials = _job("trials")
+    assert "each job runs up to 3 trials of one task and leg, 2100 s each at most" in trials
+
+
+def test_eval_workflow_scans_for_the_token_before_the_upload():
+    trials = _job("trials")
+    scan = trials.index('grep -rqF -- "$CLAUDE_CODE_OAUTH_TOKEN"')
+    assert scan < trials.index("actions/upload-artifact")
+
+
+def test_eval_workflow_calibrates_before_the_verdict_step():
+    gate = _gate()
+    calibrate = gate.index("gate.py --calibrate")
+    verdict = gate.index("gate.py", calibrate + 1)
+    assert calibrate < verdict
+
+
+def _steps(block):
+    return ["- name:" + t for t in block.split("\n      - name:")[1:]]
+
+
+def test_eval_workflow_verdict_step_is_the_plain_gate_call():
+    verdicts = [x for x in _steps(_gate()) if "gate.py" in x and "--calibrate" not in x]
+    assert len(verdicts) == 1
+    assert "||" not in verdicts[0]
+
+
+def test_eval_workflow_gate_fails_last_when_the_selfcheck_is_not_green():
+    steps = _steps(_gate())
+    verdict = next(i for i, x in enumerate(steps) if "gate.py" in x and "--calibrate" not in x)
+    last = steps[-1]
+    assert len(steps) - 1 > verdict
+    assert "needs.selfcheck.result != 'success'" in last
+    assert "exit 1" in last
+
+
+def test_eval_workflow_scan_step_always_runs_deletes_the_out_dir_and_fails_on_a_hit():
+    scan = next(x for x in _steps(_job("trials")) if "grep -rqF" in x)
+    assert "if: always()" in scan
+    assert 'rm -rf "$OUT"' in scan
+    assert "exit 1" in scan
+
+
+def test_eval_workflow_scan_counts_a_hit_only_for_a_non_empty_token():
+    scan = next(x for x in _steps(_job("trials")) if "grep -rqF" in x)
+    assert '-n "$CLAUDE_CODE_OAUTH_TOKEN"' in scan
+
+
+def test_eval_workflow_selfcheck_runs_against_the_built_wheel():
+    check = _job("selfcheck")
+    assert "python evals/selfcheck.py --rand-engine" in check
+    assert "dist/*.whl" in check
+
+
+def test_every_eval_workflow_checkout_sets_persist_credentials_false():
+    steps = _workflow()[0].split("uses: actions/checkout@")[1:]
+    assert len(steps) == 3
+    assert [s for s in steps if "persist-credentials: false" not in s.split("\n\n")[0]] == []
+
+
+FLAT_AGE = {"age": {"method": "integer", "min": 18, "max": 80}}
+
+
+def test_a_flat_column_generates_on_data_generator():
+    from rand_engine import DataGenerator
+
+    df = DataGenerator(FLAT_AGE, seed=1).size(50).get_df()
+    assert list(df.columns) == ["age"] and len(df) == 50 and df["age"].between(18, 80).all()
+
+
+def test_a_flat_column_generates_on_spark_generator(spark_session, spark_functions):
+    from rand_engine import SparkGenerator
+
+    df = SparkGenerator(spark_session, spark_functions, FLAT_AGE, seed=1).size(50).get_df()
+    ages = [row["age"] for row in df.collect()]
+    assert len(ages) == 50 and all(18 <= a <= 80 for a in ages)

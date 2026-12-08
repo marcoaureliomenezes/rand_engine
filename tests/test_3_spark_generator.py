@@ -6,11 +6,15 @@ These tests validate end-to-end workflow: metadata → DataFrame generation.
 
 Note: PySpark is a test-only dependency.
 """
+import datetime
+
+import pandas as pd
 import pytest
 from rand_engine import DataGenerator
 from rand_engine.main.spark_generator import SparkGenerator
-from rand_engine.validators.advanced_validator import AdvancedValidator
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
+from rand_engine.validators.spec_validator import check
+from tests.conftest import ARROW_CONF
 
 
 class TestSparkGeneratorBasic:
@@ -31,13 +35,13 @@ class TestSparkGeneratorBasic:
         methods = generator.map_methods()
         
         # Check all expected methods exist
-        assert "integers" in methods
-        assert "int_zfilled" in methods
-        assert "floats" in methods
-        assert "floats_normal" in methods
-        assert "distincts" in methods
-        assert "booleans" in methods
-        assert "dates" in methods
+        assert "integer" in methods
+        assert "digit_string" in methods
+        assert "float" in methods
+        assert "normal" in methods
+        assert "choice" in methods
+        assert "boolean" in methods
+        assert "date_text" in methods
         assert "uuid4" in methods
     
     def test_size_method(self, spark_session, spark_functions, spark_metadata_simple):
@@ -53,8 +57,31 @@ class TestSparkGeneratorBasic:
         """get_df() without .size(n) raises RandEngineError naming .size(n)."""
         generator = SparkGenerator(spark_session, spark_functions, spark_metadata_simple)
 
-        with pytest.raises(RandEngineError, match=r"\.size\(n\)"):
+        with pytest.raises(RandEngineError) as error:
             generator.get_df()
+
+        assert str(error.value) == "No size set: call .size(n) with an int or a callable returning one."
+
+    @pytest.mark.parametrize("make", [lambda v: v, lambda v: (lambda: v)], ids=["value", "callable"])
+    @pytest.mark.parametrize("bad, message", [
+        (-5, "size must be a non-negative integer, got -5"),
+        (2.5, "size must be a non-negative integer, got 2.5"),
+        ("3", "size must be a non-negative integer, got '3'"),
+        (True, "size must be a non-negative integer, got True"),
+    ])
+    def test_get_df_bad_size_refused(self, spark_session, spark_functions, spark_metadata_simple, bad, message, make):
+        generator = SparkGenerator(spark_session, spark_functions, spark_metadata_simple).size(make(bad))
+
+        with pytest.raises(RandEngineError) as error:
+            generator.get_df()
+
+        assert str(error.value) == message
+
+    def test_get_df_numpy_integer_size_is_accepted(self, spark_session, spark_functions, spark_metadata_simple):
+        import numpy as np
+        generator = SparkGenerator(spark_session, spark_functions, spark_metadata_simple)
+
+        assert generator.size(np.int64(3)).get_df().count() == 3
 
     def test_get_df_simple(self, spark_session, spark_functions, spark_metadata_simple):
         """Test get_df() with simple metadata."""
@@ -187,6 +214,37 @@ class TestSparkGeneratorAllTypes:
             assert isinstance(row["date_col"], str)
 
 
+def _epoch_seconds(value, date_format):
+    return int(value)
+
+
+def _formatted_seconds(value, date_format):
+    return (datetime.datetime.strptime(value, date_format) - datetime.datetime(1970, 1, 1)) // datetime.timedelta(seconds=1)
+
+
+@pytest.mark.parametrize("method,start,end,date_format,low,high,decode", [
+    ("epoch_seconds", "2020-01-01", "2021-01-01", "%d/%m/%Y", 1577836800, 1609459200, _epoch_seconds),
+    ("date_text", "2020-01-01", "2021-01-01", "%d/%m/%Y", 1577836800, 1609459200, _formatted_seconds),
+    ("epoch_seconds", "0999-12-31", "1000-06-30", "%d/%m/%Y", -30610310400, -30594672000, _epoch_seconds),
+    ("date_text", "0999-12-31", "1000-06-30", "%d/%m/%Y", -30610310400, -30594672000, _formatted_seconds),
+    ("epoch_seconds", "0999-12-31", "1000-06-30", "%Y-%m-%d", -30610310400, -30594672000, _epoch_seconds),
+    ("date_text", "0999-12-31", "1000-06-30", "%Y-%m-%d", -30610310400, -30594672000, _formatted_seconds),
+    ("epoch_seconds", "2020-01-01 UTC", "2021-01-01 UTC", "%Y-%m-%d %Z", 1577836800, 1609459200, _epoch_seconds),
+    ("epoch_seconds", "2020-01-01", "2021-01-01", "%m/%d", 1577836800, 1609459200, _epoch_seconds),
+    ("epoch_seconds", "1950-01-01", "2050-01-01", "%d/%m/%y", -631152000, 2524608000, _epoch_seconds),
+    ("date_text", "2020-01-01", "2020-01-02", "%H:%M", -2208988800, -2208902400, _formatted_seconds),
+])
+def test_spark_date_bounds_generate_within_the_numpy_bounds(spark_session, spark_functions, method, start, end, date_format, low, high, decode):
+    """Spark and NumPy generate inside the literal epoch span their date bounds denote, in any date_format."""
+    spec = {"d": {"method": method, "start": start, "end": end, "date_format": date_format}}
+
+    expected = [decode(v, date_format) for v in DataGenerator(spec, seed=1).size(200).get_df()["d"]]
+    actual = [decode(r["d"], date_format) for r in SparkGenerator(spark_session, spark_functions, spec).size(200).get_df().collect()]
+
+    assert len(actual) == 200 and len(set(actual)) > 1
+    assert all(low <= v < high for v in expected) and all(low <= v < high for v in actual)
+
+
 class TestSparkGeneratorDifferentSizes:
     """Test SparkGenerator with different dataset sizes."""
     
@@ -240,11 +298,11 @@ class TestSparkGeneratorStatistics:
     """Test statistical properties of generated data."""
     
     def test_normal_distribution_statistics(self, spark_session, spark_functions):
-        """Test that floats_normal generates proper normal distribution."""
+        """Test that normal generates proper normal distribution."""
         metadata = {
             "value": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 100.0, "std": 15.0, "decimals": 2}
+                "method": "normal",
+                "mean": 100.0, "std": 15.0, "decimals": 2
             }
         }
         
@@ -266,8 +324,8 @@ class TestSparkGeneratorStatistics:
         """Test that boolean generation respects probability."""
         metadata = {
             "flag": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.7}
+                "method": "boolean",
+                "true_rate": 0.7
             }
         }
         
@@ -283,11 +341,11 @@ class TestSparkGeneratorStatistics:
         assert 0.65 < true_ratio < 0.75
     
     def test_distinct_distribution(self, spark_session, spark_functions):
-        """Test that distincts are evenly distributed."""
+        """Test that choice columns are evenly distributed."""
         metadata = {
             "category": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["A", "B", "C", "D", "E"]}
+                "method": "choice",
+                "values": ["A", "B", "C", "D", "E"]
             }
         }
         
@@ -317,14 +375,14 @@ class TestSparkGeneratorEdgeCases:
         with pytest.raises(SpecValidationError) as exc_info:
             SparkGenerator(spark_session, spark_functions, {})
         
-        assert "cannot be empty" in str(exc_info.value).lower() or "empty" in str(exc_info.value).lower()
+        assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("empty_spec", "")]
     
     def test_single_column_metadata(self, spark_session, spark_functions):
         """Test with single column metadata."""
         metadata = {
             "value": {
-                "method": "integers",
-                "kwargs": {"min": 1, "max": 100}
+                "method": "integer",
+                "min": 1, "max": 100
             }
         }
         
@@ -350,8 +408,7 @@ class TestSparkGeneratorEdgeCases:
         
         metadata = {
             "value": {
-                "method": "invalid_method",
-                "kwargs": {}
+                "method": "invalid_method"
             }
         }
         
@@ -359,7 +416,7 @@ class TestSparkGeneratorEdgeCases:
         with pytest.raises(SpecValidationError) as exc_info:
             generator = SparkGenerator(spark_session, spark_functions, metadata)
         
-        assert "method" in str(exc_info.value).lower() or "invalid" in str(exc_info.value).lower()
+        assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("unknown_method", "value.method")]
 
 
 class TestSparkGeneratorDataQuality:
@@ -381,8 +438,7 @@ class TestSparkGeneratorDataQuality:
         """Test that UUIDs are unique."""
         metadata = {
             "uuid": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             }
         }
         
@@ -396,11 +452,11 @@ class TestSparkGeneratorDataQuality:
         assert distinct_count == 1000
     
     def test_int_zfilled_format_consistency(self, spark_session, spark_functions):
-        """Test that int_zfilled maintains consistent format."""
+        """Test that digit_string maintains consistent format."""
         metadata = {
             "code": {
-                "method": "int_zfilled",
-                "kwargs": {"length": 6}
+                "method": "digit_string",
+                "length": 6
             }
         }
         
@@ -420,16 +476,15 @@ class TestSparkIntegerWidthRefusedAtConstruction:
     def test_max_2_53_raises_collected_spec_error(self, spark_session, spark_functions):
         from rand_engine.validators.exceptions import SpecValidationError
 
-        metadata = {"value": {"method": "integers", "kwargs": {"min": 0, "max": 2**53}}}
+        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53}}
         with pytest.raises(SpecValidationError) as exc_info:
             SparkGenerator(spark_session, spark_functions, metadata)
-        assert "'value'" in str(exc_info.value)
-        assert "2**53" in str(exc_info.value)
+        assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("out_of_domain", "value.max")]
 
 
 class TestSparkIntegerWidthExactly2Pow53:
     def test_values_stay_within_bounds(self, spark_session, spark_functions):
-        metadata = {"value": {"method": "integers", "kwargs": {"min": 0, "max": 2**53 - 1}}}
+        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53 - 1}}
         df = SparkGenerator(spark_session, spark_functions, metadata).size(200).get_df()
         values = [row["value"] for row in df.collect()]
         assert (len(values), min(values) >= 0, max(values) <= 2**53 - 1) == (200, True, True)
@@ -437,49 +492,43 @@ class TestSparkIntegerWidthExactly2Pow53:
 
 def _key_parity_spec():
     return {
-        "id": {"method": "pk", "kwargs": {"style": "sequence", "start": 41, "step": 3}},
-        "kind": {"method": "distincts", "kwargs": {"distincts": ["account"]}},
+        "id": {"method": "pk", "style": "sequence", "start": 41, "step": 3},
+        "kind": {"method": "choice", "values": ["account"]},
         "__rand_engine_source_index": {
             "method": "pk",
-            "kwargs": {"style": "sequence", "start": -20, "step": 2},
+            "style": "sequence", "start": -20, "step": 2,
         },
         "permuted_id": {
             "method": "pk",
-            "kwargs": {"style": "permuted", "domain": 64, "start": 1000, "key": 9},
+            "style": "permuted", "domain": 64, "start": 1000, "key": 9,
         },
         "formatted_id": {
             "method": "pk",
-            "kwargs": {"style": "sequence", "start": 12, "step": 2, "format": "ORD-{:04d}"},
+            "style": "sequence", "start": 12, "step": 2, "format": "ORD-{:04d}",
         },
         "uniform_parent": {
             "method": "fk",
-            "kwargs": {
-                "parent": {"method": "pk", "kwargs": {"style": "sequence", "start": 700, "step": 5}},
-                "parent_size": 9,
-            },
+            "parent": {"method": "pk", "style": "sequence", "start": 700, "step": 5},
+            "parent_size": 9,
         },
         "skewed_parent": {
             "method": "fk",
-            "kwargs": {
-                "parent": {
-                    "method": "pk",
-                    "kwargs": {"style": "permuted", "domain": 9, "start": 900, "key": 2, "format": "P-{:04d}"},
-                },
-                "parent_size": 9,
-                "skew": 1.2,
+            "parent": {
+                "method": "pk",
+                "style": "permuted", "domain": 9, "start": 900, "key": 2, "format": "P-{:04d}",
             },
+            "parent_size": 9,
+            "skew": 1.2,
         },
         "eligible_parent": {
             "method": "fk",
-            "kwargs": {
-                "parent": {"method": "pk", "kwargs": {"style": "sequence", "start": 4, "step": 2}},
-                "parent_size": 9,
-                "born_before": {
-                    "parent_start": 0,
-                    "parent_rate": 1,
-                    "child_start": 0,
-                    "child_rate": 2,
-                },
+            "parent": {"method": "pk", "style": "sequence", "start": 4, "step": 2},
+            "parent_size": 9,
+            "born_before": {
+                "parent_start": 0,
+                "parent_rate": 1,
+                "child_start": 0,
+                "child_rate": 2,
             },
         },
     }
@@ -508,83 +557,74 @@ def test_spark_key_vectors_match_pandas_across_noncontiguous_partition_batches(
     assert dataframe.orderBy("id").toPandas().to_dict("records") == expected
 
 
+FK_RECORDS = [
+    ("out_of_domain", "parent_id.parent_size"),
+    ("wrong_type", "parent_id.born_before.child_rate"),
+    ("out_of_domain", "parent_id.parent.style"),
+]
+
+
 @pytest.mark.parametrize(
-    ("ordinary_column", "ordinary_messages"),
+    ("ordinary_column", "expected"),
     [
-        (None, ()),
-        (
-            {"method": "integers", "kwargs": {"min": 1}},
-            ("method 'integers' requires parameter 'max'",),
-        ),
+        (None, FK_RECORDS),
+        ({"method": "integer", "min": 1}, FK_RECORDS + [("missing_param", "age.max")]),
     ],
 )
 def test_spark_key_validation_reuses_the_pandas_key_semantics(
-    spark_session, spark_functions, ordinary_column, ordinary_messages
+    spark_session, spark_functions, ordinary_column, expected
 ):
-    """Malformed key and ordinary columns report every issue before Spark runs."""
+    """Malformed key and ordinary columns report every issue before Spark runs, as the NumPy engine does."""
     spec = {
         "parent_id": {
             "method": "fk",
-            "kwargs": {
-                "parent": {"method": "pk", "kwargs": {"style": "not-a-style"}},
-                "parent_size": 0,
-                "born_before": {
-                    "parent_start": 0,
-                    "parent_rate": 1,
-                    "child_start": 0,
-                    "child_rate": False,
-                },
+            "parent": {"method": "pk", "style": "not-a-style"},
+            "parent_size": 0,
+            "born_before": {
+                "parent_start": 0,
+                "parent_rate": 1,
+                "child_start": 0,
+                "child_rate": False,
             },
         },
     }
     if ordinary_column is not None:
         spec["age"] = ordinary_column
-    pandas_errors = AdvancedValidator.validate(spec)
 
-    assert pandas_errors
     with pytest.raises(SpecValidationError) as exc_info:
         SparkGenerator(spark_session, spark_functions, spec, seed=123)
 
-    error_text = str(exc_info.value)
-    assert "SPARKGENERATOR SPEC VALIDATION ERROR" in error_text
-    for message in (
-        "pk 'style' is unknown",
-        "'parent_size' must be an integer >= 1",
-        "born_before.child_rate",
-        *ordinary_messages,
-    ):
-        assert message in error_text
-        assert any(message in error for error in pandas_errors)
+    assert [(e["code"], e["path"]) for e in check(spec, "numpy")] == expected
+    assert [(e["code"], e["path"]) for e in exc_info.value.errors] == expected
 
 
 def test_spark_key_validation_keeps_the_existing_top_level_shape_error(spark_session, spark_functions):
     """Selecting key columns never bypasses full Spark RandSpec intake validation."""
-    with pytest.raises(SpecValidationError, match="Spec must be a dictionary"):
+    with pytest.raises(SpecValidationError) as exc_info:
         SparkGenerator(spark_session, spark_functions, ["not", "a", "RandSpec"], seed=123)
+    assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("not_a_dict", "")]
 
 
 @pytest.mark.parametrize(
-    ("column", "problem"),
+    ("column", "expected"),
     [
-        ({"method": "pk", "args": [1], "kwargs": {}}, "args"),
-        ({"method": "pk", "kwargs": {}, "null_rate": 0.25}, "null_rate"),
+        ({"method": "pk", "args": [1]}, ("renamed", "account_id.args")),
+        ({"method": "pk", "null_rate": 0.25}, ("unknown_param", "account_id.null_rate")),
     ],
 )
 def test_spark_key_validation_reports_each_generic_key_problem_once(
-    spark_session, spark_functions, column, problem
+    spark_session, spark_functions, column, expected
 ):
-    """A generic key error has one column diagnostic from Spark validation."""
+    """A generic key error has one record from Spark validation."""
     with pytest.raises(SpecValidationError) as exc_info:
         SparkGenerator(spark_session, spark_functions, {"account_id": column}, seed=123)
 
-    error_text = str(exc_info.value)
-    assert error_text.count("❌ Column 'account_id'") == 1
-    assert problem in error_text
+    assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [expected]
 
 
 def test_spark_key_zero_size_keeps_the_requested_schema(spark_session, spark_functions):
     """A zero-row key frame is valid and does not expose an implementation index."""
-    spec = {"account_id": {"method": "pk", "kwargs": {"start": 9, "step": 4}}}
+    spec = {"account_id": {"method": "pk", "start": 9, "step": 4}}
 
     dataframe = SparkGenerator(spark_session, spark_functions, spec, seed=123).size(0).get_df()
 
@@ -592,49 +632,57 @@ def test_spark_key_zero_size_keeps_the_requested_schema(spark_session, spark_fun
     assert dataframe.count() == 0
 
 
-def test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error(spark_session, spark_functions):
-    """A known empty eligibility range fails with its FK column before executor wrapping."""
-    spec = {
-        "parent_id": {
-            "method": "fk",
-            "kwargs": {
-                "parent": {"method": "pk", "kwargs": {"start": 1}},
-                "parent_size": 3,
-                "born_before": {
-                    "parent_start": 10,
-                    "parent_rate": 1,
-                    "child_start": 0,
-                    "child_rate": 1,
-                },
-            },
+LATE_PARENT_SPEC = {
+    "parent_id": {
+        "method": "fk",
+        "parent": {"method": "pk", "start": 1},
+        "parent_size": 3,
+        "born_before": {
+            "parent_start": 10,
+            "parent_rate": 1,
+            "child_start": 0,
+            "child_rate": 1,
         },
-    }
+    },
+}
 
-    with pytest.raises(RandEngineError, match="parent_id"):
-        SparkGenerator(spark_session, spark_functions, spec, seed=123).size(1).get_df()
+
+@pytest.mark.parametrize("make", [lambda v: v, lambda v: (lambda: v)], ids=["int", "callable"])
+def test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error(spark_session, spark_functions, make):
+    """A known empty eligibility range fails with its FK column before executor wrapping."""
+    generator = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(make(1))
+
+    with pytest.raises(RandEngineError) as error:
+        generator.get_df()
+
+    assert str(error.value) == "fk column 'parent_id' has a child with no eligible parent"
+
+
+def test_spark_zero_callable_size_yields_an_empty_frame_keeping_the_fk_column(spark_session, spark_functions):
+    dataframe = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(lambda: 0).get_df()
+
+    assert dataframe.count() == 0
+    assert dataframe.columns == ["parent_id"]
 
 
 def test_spark_seed_only_extends_key_generation(spark_session, spark_functions):
     """An explicit key seed leaves the existing native ordinary path usable."""
-    spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    spec = {"age": {"method": "integer", "min": 18, "max": 80}}
 
     values = SparkGenerator(spark_session, spark_functions, spec, seed=123).size(20).get_df().toPandas()["age"]
 
     assert values.between(18, 80).all()
 
 
-ARROW_CONF = "spark.sql.execution.arrow.pyspark.enabled"
 NULLED_TEXT_SPEC = {
-    "name": {"method": "distincts", "kwargs": {"distincts": ["a", "b"]}, "null_rate": 0.5},
+    "name": {"method": "choice", "values": ["a", "b"], "null_rate": 0.5},
 }
 
 
 @pytest.fixture
-def arrow_conf(spark_session):
-    """Toggle Spark's Arrow option for one test and restore it."""
-    old = spark_session.conf.get(ARROW_CONF, "false")
-    yield lambda on: spark_session.conf.set(ARROW_CONF, "true" if on else "false")
-    spark_session.conf.set(ARROW_CONF, old)
+def arrow_conf(arrow_conf_restored):
+    """Toggle Spark's Arrow option for one test; the restore is conftest's."""
+    return lambda on: arrow_conf_restored.conf.set(ARROW_CONF, "true" if on else "false")
 
 
 def test_spark_arrow_on_converts_pd_na_text_to_sql_nulls(spark_session, arrow_conf):
@@ -653,7 +701,7 @@ def test_spark_arrow_on_converts_pd_na_text_to_sql_nulls(spark_session, arrow_co
 def test_spark_arrow_off_converts_text_without_nulls(spark_session, arrow_conf):
     """Arrow off: a frame with no text nulls converts as before Arrow text."""
     arrow_conf(False)
-    spec = {"name": {"method": "distincts", "kwargs": {"distincts": ["a", "b"]}}}
+    spec = {"name": {"method": "choice", "values": ["a", "b"]}}
     pdf = DataGenerator(spec, seed=1).size(50).get_df()
 
     sdf = spark_session.createDataFrame(pdf)
@@ -671,3 +719,59 @@ def test_spark_arrow_off_pd_na_text_raises_cannot_merge_type(spark_session, arro
 
     with pytest.raises(PySparkTypeError, match=r"CANNOT_MERGE_TYPE.*StringType.*StructType"):
         spark_session.createDataFrame(pdf)
+
+
+def _pool_column(spark_session, spark_functions, pool, name="c"):
+    spec = {name: {"method": "choice", "values": pool}}
+    df = SparkGenerator(spark_session, spark_functions, spec).size(400).get_df()
+    return df.dtypes, {repr(row[name]) for row in df.collect()}
+
+
+@pytest.mark.parametrize("pool, dtype, expected", [
+    ([1, 2.5], "double", {"1.0", "2.5"}),
+    ([1, "x"], "string", {"'1'", "'x'"}),
+    ([True, "x"], "string", {"'true'", "'x'"}),
+    (["x", 1, 2.5], "string", {"'x'", "'1'", "'2.5'"}),
+], ids=["int-and-float", "int-and-text", "bool-and-text", "text-then-numbers"])
+def test_spark_generates_mixed_type_pools_as_on_0_8_1(spark_session, spark_functions, pool, dtype, expected):
+    """The pools the docs name; repr tells 1 from 1.0 and '1' from 1, dtypes is Spark's own type."""
+    dtypes, values = _pool_column(spark_session, spark_functions, pool)
+    assert dtypes == [("c", dtype)]
+    assert values == expected
+
+
+@pytest.mark.parametrize("arrow, expected", [
+    (True, {"1.0", "2.0", "None"}),
+    (False, {"1.0", "2.0", "nan"}),
+], ids=["arrow-on-null", "arrow-off-nan"])
+def test_spark_int_pool_with_none_is_double_with_each_arrow_setting_result(spark_session, spark_functions, arrow_conf, arrow, expected):
+    """pandas turns [1, 2, None] into float64 NaN; Arrow on reads NaN as null, Arrow off keeps NaN."""
+    arrow_conf(arrow)
+    dtypes, values = _pool_column(spark_session, spark_functions, [1, 2, None])
+    assert dtypes == [("c", "double")]
+    assert values == expected
+
+
+@pytest.mark.parametrize("pool", [
+    [[1, 2], 3],
+    [None],
+    [1, True],
+    [1, 2.5, "x"],
+    ["x", datetime.date(2020, 1, 1)],
+    ["x", datetime.datetime(2020, 1, 1)],
+    ["x", b"y"],
+    [2**70, 1],
+], ids=["container", "no-inferable-value", "bool-after-int", "two-kinds-before-text", "date-beside-text", "timestamp-beside-text", "binary-beside-text", "beyond-int64"])
+def test_spark_refuses_unwritable_pool_at_construction_naming_the_column(spark_session, spark_functions, pool):
+    spec = {"pool_col": {"method": "choice", "values": pool}}
+    with pytest.raises(SpecValidationError) as exc_info:
+        SparkGenerator(spark_session, spark_functions, spec)
+    assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("out_of_domain", "pool_col.values")]
+
+
+@pytest.mark.parametrize("infer_string", [False, True], ids=["infer-string-off", "infer-string-on"])
+def test_spark_text_pool_keeps_none_as_null_with_and_without_string_inference(spark_session, spark_functions, infer_string):
+    with pd.option_context("future.infer_string", infer_string):
+        dtypes, values = _pool_column(spark_session, spark_functions, ["x", "y", None])
+    assert dtypes == [("c", "string")]
+    assert values == {"'x'", "'y'", "None"}

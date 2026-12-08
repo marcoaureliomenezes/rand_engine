@@ -1,17 +1,46 @@
 """Generate pandas DataFrames, dict streams and files from one RandSpec and one seed."""
-from functools import cache, partial
+from functools import partial
+import numbers
 import time
 import pandas as pd
 import numpy as np
 import pyarrow as pa
-from typing import List, Generator, Callable
+from typing import Callable, Generator, Hashable, List
+from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
-from rand_engine.validators.advanced_validator import AdvancedValidator
-from rand_engine.validators.exceptions import RandEngineError
-from rand_engine.validators.method_specs import METHOD_CATALOG
+from rand_engine.validators.catalog import METHOD_CATALOG
+from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
+from rand_engine.validators.spec_validator import check, recorder, stream_key
+
+
+def resolve_size(size) -> int:
+  """
+  Return the row count a size setting resolves to.
+
+  Parameters
+  ----------
+  size : int, callable or None
+      A non-negative integer, or a callable returning one; ``None`` means unset.
+
+  Returns
+  -------
+  int
+      The resolved size.
+
+  Raises
+  ------
+  RandEngineError
+      If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
+  """
+  if size is None:
+    raise RandEngineError("No size set: call .size(n) with an int or a callable returning one.")
+  value = size() if callable(size) else size
+  if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 0:
+    raise RandEngineError(f"size must be a non-negative integer, got {value!r}")
+  return value
 
 
 class DataGenerator:
@@ -24,7 +53,7 @@ class DataGenerator:
   Parameters
   ----------
   random_spec : dict or callable
-      RandSpec mapping each column to ``{"method": ..., "kwargs": ...}``, or a
+      RandSpec mapping each column to ``{"method": ..., <parameters>}``, or a
       zero-argument callable returning one. Validated at construction.
   seed : int, optional
       Seed of this generator's own random state; the same spec, seed and size
@@ -39,8 +68,8 @@ class DataGenerator:
   --------
   >>> from rand_engine import DataGenerator
   >>> spec = {
-  ...     "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-  ...     "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}},
+  ...     "user_id": {"method": "digit_string", "length": 8},
+  ...     "age": {"method": "integer", "min": 18, "max": 80},
   ... }
   >>> df = DataGenerator(spec, seed=42).size(100).get_df()
   >>> list(df.columns)
@@ -49,43 +78,75 @@ class DataGenerator:
   True
   """
       
-  def __init__(self, random_spec: Callable[[], dict] | dict, seed: int = None):
+  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None):
     self.lazy_random_spec = random_spec
-    self.__validate_spec()
+    evaluated_spec = self.__evaluate_spec()
+    if not callable(random_spec):
+      self.__refuse_invalid(evaluated_spec)
+    self.__refuse_ungeneratable(evaluated_spec)
 
     seed_sequence = np.random.SeedSequence(seed)
-    self._rng = np.random.default_rng(seed_sequence)
+    self._entropy = seed_sequence.entropy
+    self._column_streams: dict[object, list[np.random.Generator]] = {}
     self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
     self._transformers: List[Callable] = []
- 
+
+
+  def _streams(self, key: Hashable) -> list[np.random.Generator]:
+    """Return the spec key's four generators (values, null mask, anomaly mask, anomaly pick), created once and kept across calls."""
+    if key not in self._column_streams:
+      children = np.random.SeedSequence([self._entropy, stream_key(key)]).spawn(4)
+      self._column_streams[key] = [np.random.default_rng(child) for child in children]
+    return self._column_streams[key]
+
 
   def __evaluate_spec(self):
-    if callable(self.lazy_random_spec): 
-      return self.lazy_random_spec()
+    if callable(self.lazy_random_spec):
+      evaluated_spec = self.lazy_random_spec()
+      self.__refuse_invalid(evaluated_spec)
+      return evaluated_spec
     return self.lazy_random_spec
-  
-  
-  def __validate_spec(self):
-    evaluated_spec = self.__evaluate_spec()
-    AdvancedValidator.validate_and_raise(evaluated_spec)
 
-  
+
+  @staticmethod
+  def __refuse_invalid(evaluated_spec: dict):
+    if records := check(evaluated_spec, "numpy"):
+      raise SpecValidationError(records)
+
+
+  @staticmethod
+  def __refuse_ungeneratable(evaluated_spec: dict):
+    """Generate one row per column on a private generator, modifiers included unless the column has `apply`; raise SpecValidationError with one record per failing column."""
+    private = lambda _key: [np.random.default_rng(0) for _ in range(4)]
+    records = []
+    for column, config in evaluated_spec.items():
+      generator = RandGenerator({column: config})
+      try:
+        frame = generator.generate_first_level(1, private, key_seed=0)
+        if not config.get("apply"):
+          generator.apply_modifiers(frame, private)
+      except Exception as error:
+        recorder(records, column)(str(column), "cannot_generate", f"{type(error).__name__}: {error}".replace("\n", " "), None)
+    if records:
+      raise SpecValidationError(records)
+
+
   def _file_seam(self) -> tuple[Callable[..., pa.Schema], Callable[[int, int], pd.DataFrame]]:
     """Evaluate the spec once; return its catalog schema and a batch factory over that mapping."""
     evaluated_spec = self.__evaluate_spec()
     rand_generator = RandGenerator(evaluated_spec)
 
     def batch(size: int, offset: int = 0) -> pd.DataFrame:
-      frame = rand_generator.generate_first_level(size=size, rng=self._rng, key_seed=self._key_seed, offset=offset)
+      frame = rand_generator.generate_first_level(size=size, streams=self._streams, key_seed=self._key_seed, offset=offset)
       frame = rand_generator.apply_embedded_transformers(frame)
       frame = rand_generator.apply_global_transformers(frame, self._transformers)
       if not isinstance(frame, pd.DataFrame) or len(frame.index) != size:
         actual = len(frame.index) if isinstance(frame, pd.DataFrame) else "non-DataFrame"
         raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}")
-      return rand_generator.apply_modifiers(frame, self._rng)
+      return rand_generator.apply_modifiers(frame, self._streams)
 
-    return cache(partial(self._catalog_schema, evaluated_spec)), batch
+    return partial(self._catalog_schema, evaluated_spec), batch
 
 
   def wrapped_df_generator(
@@ -118,7 +179,7 @@ class DataGenerator:
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> batch = DataGenerator(spec, seed=42).wrapped_df_generator(size=4)
     >>> batch().shape
     (4, 1)
@@ -148,7 +209,7 @@ class DataGenerator:
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> gen = DataGenerator(spec, seed=42).transformers([lambda df: df.assign(double=df["age"] * 2)]).size(10)
     >>> list(gen.get_df().columns)
     ['age', 'double']
@@ -176,7 +237,7 @@ class DataGenerator:
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> DataGenerator(spec, seed=42).size(lambda: 5).get_df().shape
     (5, 1)
     """
@@ -185,20 +246,18 @@ class DataGenerator:
 
 
   def _resolve_size(self) -> int:
-    if self._size is None:
-      raise RandEngineError("No size set: call .size(n) with an int or a callable returning one.")
-    return self._size() if callable(self._size) else self._size
+    return resolve_size(self._size)
 
 
   def _catalog_schema(self, evaluated_spec: dict, exact: bool = False) -> pa.Schema:
     """Return the spec's declared columns as a schema; `exact` (an empty file) refuses when transformers can change it."""
-    if exact and (self._transformers or any(config.get("transformers") for config in evaluated_spec.values())):
+    if exact and (self._transformers or any(config.get("apply") for config in evaluated_spec.values())):
       raise RandEngineError("empty output schema is indeterminate when transformers are configured")
     fields = []
     try:
       for spec_name, config in evaluated_spec.items():
         names = config.get("cols", [spec_name])
-        types = METHOD_CATALOG[config["method"]].arrow_types(config.get("kwargs", {}))
+        types = METHOD_CATALOG[config["method"]].out(config)
         if len(names) != len(types):
           raise RandEngineError(
             f"method '{config['method']}' declares {len(types)} output types for {len(names)} columns"
@@ -223,7 +282,7 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        If ``size`` was not set.
+        If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
 
     Examples
     --------
@@ -261,13 +320,13 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        On the first ``next()``, if ``size`` was not set.
+        On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
 
     Examples
     --------
     >>> from itertools import islice
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> stream = DataGenerator(spec, seed=42).size(5).stream_dict(min_throughput=500, max_throughput=1000)
     >>> sorted(next(stream))
     ['age', 'timestamp_created']
@@ -302,7 +361,7 @@ class DataGenerator:
     --------
     >>> import os, tempfile
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> out = tempfile.mkdtemp()
     >>> DataGenerator(spec, seed=42).size(10).write.format("csv").save(os.path.join(out, "ages.csv"))
     >>> os.path.isfile(os.path.join(out, "ages.csv"))
@@ -330,7 +389,7 @@ class DataGenerator:
     --------
     >>> import os, tempfile
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> out = tempfile.mkdtemp()
     >>> target = os.path.join(out, "ages")
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream

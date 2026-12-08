@@ -120,9 +120,10 @@ def _require_same_schema(current: pa.Schema | None, table: pa.Table) -> pa.Schem
 
 
 class _CsvFile:
+  ACCEPTED = ("index", "sep", "compression")
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
-    _documented("csv", options, ("index", "sep", "compression"))
+    _documented("csv", options, self.ACCEPTED)
     if options.get("index", False) is not False:
       raise RandEngineError("csv option 'index' accepts only False")
     self._compression = options.get("compression")
@@ -206,9 +207,10 @@ class _CsvFile:
 
 
 class _JsonFile:
+  ACCEPTED = ("orient", "force_ascii", "compression")
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
-    _documented("json", options, ("orient", "force_ascii", "indent", "compression"))
+    _documented("json", options, self.ACCEPTED)
     if options.get("orient", "records") != "records":
       raise RandEngineError("json option 'orient' accepts only 'records'")
     self._compression = options.get("compression")
@@ -288,9 +290,10 @@ class _JsonFile:
 
 
 class _ParquetFile:
+  ACCEPTED = ("compression",)
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
-    _documented("parquet", options, ("compression",))
+    _documented("parquet", options, self.ACCEPTED)
     self._path = path
     self._append_from = append_from
     self._compression = options.get("compression", "snappy")
@@ -368,52 +371,32 @@ class _ParquetFile:
     self._close_writer()
 
 
+_SESSIONS = {"csv": _CsvFile, "json": _JsonFile, "parquet": _ParquetFile}
+
+
+def _session(format: str):
+  if format not in _SESSIONS:
+    raise RandEngineError(f"unsupported write format '{format}'")
+  return _SESSIONS[format]
+
+
 class FileHandler:
 
   @staticmethod
-  def open_csv(path: str, options: dict, *, append_from=None, expected_schema=None):
-    return _CsvFile(path, dict(options), append_from=append_from, expected_schema=expected_schema)
+  def open_session(format: str, path: str, options: dict, *, append_from=None, expected_schema=None):
+    return _session(format)(path, dict(options), append_from=append_from, expected_schema=expected_schema)
 
   @staticmethod
-  def open_json(path: str, options: dict, *, append_from=None, expected_schema=None):
-    return _JsonFile(path, dict(options), append_from=append_from, expected_schema=expected_schema)
-
-  @staticmethod
-  def open_parquet(path: str, options: dict, *, append_from=None, expected_schema=None):
-    return _ParquetFile(path, dict(options), append_from=append_from, expected_schema=expected_schema)
-
-  @staticmethod
-  def to_csv(dataframe: PDDataFrame, full_path: str, write_options: dict, writer_keys: tuple = ()) -> Callable:
-    _documented("csv", write_options, ("index", "sep", "compression", *writer_keys))
-    options = {key: value for key, value in write_options.items() if key not in writer_keys}
-    session = FileHandler.open_csv(full_path, options)
+  def to_file(format: str, dataframe: Callable, full_path: str, write_options: dict, writer_keys: tuple = ()) -> Callable:
+    _documented(format, write_options, (*_session(format).ACCEPTED, *writer_keys))
+    session = FileHandler.open_session(format, full_path, {key: value for key, value in write_options.items() if key not in writer_keys})
     def write():
       with session:
         session.write(dataframe())
     return write
 
   @staticmethod
-  def to_json(dataframe: PDDataFrame, full_path: str, write_options: dict, writer_keys: tuple = ()) -> Callable:
-    _documented("json", write_options, ("orient", "force_ascii", "indent", "compression", *writer_keys))
-    options = {key: value for key, value in write_options.items() if key not in writer_keys}
-    session = FileHandler.open_json(full_path, options)
-    def write():
-      with session:
-        session.write(dataframe())
-    return write
-
-  @staticmethod
-  def to_parquet(dataframe: PDDataFrame, full_path: str, write_options: dict, writer_keys: tuple = ()) -> Callable:
-    _documented("parquet", write_options, ("compression", *writer_keys))
-    options = {key: value for key, value in write_options.items() if key not in writer_keys}
-    session = FileHandler.open_parquet(full_path, options)
-    def write():
-      with session:
-        session.write(dataframe())
-    return write
-
-  @staticmethod
-  def handle_path(path: str, format: str, write_options: dict) -> str:
+  def handle_path(path: str, format: str, write_options: dict) -> tuple:
     file_format = format
     file_name = os.path.basename(path)
     base_path = os.path.dirname(path)
@@ -424,4 +407,4 @@ class FileHandler:
       ext = f"{file_format}.{comp_type}"
     else:
       ext = file_format
-    return base_path, file_name_cleaned, ext
+    return os.path.join(base_path, file_name_cleaned), ext

@@ -1,0 +1,79 @@
+# rand-engine
+
+> Python + NumPy library that generates synthetic data from a declarative spec (a dict of column -> method + parameters): pandas DataFrames, infinite dict streams, csv/json/parquet files, Spark DataFrames, and related tables through `pk`/`fk` key columns. Seeded per generator; Faker pools compose on top.
+
+## Docs
+
+<!-- derived-from: public-api sha256:3402eabf5867 -->
+
+- [README](https://github.com/marcoaureliomenezes/rand_engine/blob/master/README.md): landing page with the need sentence, install, three printed examples, a which-tool table, five runnable starters, the Agent context starter and docs links
+- [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/): install and the first spec
+- [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, 0.7-to-0.8 actions and recovery paths
+- [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/): every method and its parameters, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
+- [SparkGenerator](https://marcoaureliomenezes.github.io/rand_engine/2_SPARK_GENERATOR/): the same spec on Spark
+- [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/): `write`, `writeStream`, formats and accepted options
+- [Errors](https://marcoaureliomenezes.github.io/rand_engine/errors/): validation, generation and writer error classes with catch examples
+- [Keys](https://marcoaureliomenezes.github.io/rand_engine/4_CONSTRAINTS/): `pk` and `fk` columns
+- [Reference](https://marcoaureliomenezes.github.io/rand_engine/reference/): the public API, one canonical entry per object
+- [Explanation](https://marcoaureliomenezes.github.io/rand_engine/explanation/): the RandSpec model and the NumPy core
+- [Comparison](https://marcoaureliomenezes.github.io/rand_engine/comparison/): factual scope comparison with Faker and dbldatagen
+- [Contributing](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md): setup, checks and useful issue reports
+- [Security](https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md): private vulnerability reporting and safe report contents
+
+## Tutorials
+
+- [Test data](https://marcoaureliomenezes.github.io/rand_engine/tutorials/test-data/): a DataFrame for pipeline tests with nulls and anomalies
+- [Lake](https://marcoaureliomenezes.github.io/rand_engine/tutorials/lake/): pk/fk related tables written to a Parquet lake
+- [Kafka](https://marcoaureliomenezes.github.io/rand_engine/tutorials/kafka/): an event stream for Kafka
+- [Databricks](https://marcoaureliomenezes.github.io/rand_engine/tutorials/databricks/): a Spark/Databricks notebook on SparkGenerator
+- [Faker](https://marcoaureliomenezes.github.io/rand_engine/tutorials/faker/): Faker pools sampled by NumPy
+
+## Recipes
+
+<!-- derived-from: templates-and-examples sha256:fa66c7f7252b -->
+
+- [Recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/): Faker pools, Kafka or any queue, parquet lake, related tables
+
+## Agent skill and case files
+
+- [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md): when to use RandSpec and how to write one
+- [Agent context starter](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/agent.md.txt): `rand-engine get-started agent --out PROJECT` writes an opt-in `PROJECT/AGENTS.md` in 0.8.0; review and merge it with existing project instructions
+- [test-data case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/test-data.py.txt): the test-data example, runnable as-is
+- [lake case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/lake.py.txt): pk/fk tables written to a Parquet lake
+- [kafka case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/kafka.py.txt): the Kafka event-stream example
+- [databricks case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/databricks.py.txt): the Spark/Databricks notebook example
+- [faker case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/faker.py.txt): Faker pools through RandSpecs.faker_pool
+
+## Grammar
+
+<!-- catalog:grammar:begin -->
+integer: ints in range; requires min (int), max (int); optional int_type (text, default int32)
+float: uniform floats; requires min (number), max (number); optional decimals (int, -308 to 308, default 2)
+normal: normal floats; requires mean (number), std (number, at least 0); optional decimals (int, -308 to 308, default 2)
+boolean: bools; optional true_rate (number, 0 to 1, default 0.5)
+digit_string: zero-padded digit string; requires length (int, 1 to 18)
+epoch_seconds: epoch seconds; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+exponential: skewed positive floats; optional scale (number, above 0, default 1.0), decimals (int, 0 to 308, default 2)
+lognormal: heavy-tailed floats; optional mean (number, default 0.0), std (number, at least 0, default 1.0), decimals (int, 0 to 308, default 2)
+poisson: counts; optional mean (number, 0 to 1000000, default 1.0)
+zipf: rank-skewed ints; optional exponent (number, above 1, default 2.0)
+constant: the same scalar in every row; requires value (scalar)
+uuid4: uuid strings
+choice: uniform pick from a list; requires values (list)
+weighted_choice: weighted pick from a dict; requires weights (dict)
+date_text: date strings; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+choice_map: correlated key/value columns; requires map (dict); requires cols
+weighted_choice_map: weighted correlated pair; requires map (dict); requires cols
+choice_levels: correlated columns, one per level; requires map (dict); requires cols
+compose: strings built from parts; requires parts (list); optional pattern (text, default x.x.x-x), slot (text, default x)
+pk: unique keys; optional style (text, default sequence), start (int, default 0), step (int, default 1), domain (int), key (int), format (text)
+fk: references to parent keys; requires parent (dict), parent_size (int, at least 1); optional skew (number, at least 0, default 0.0), born_before (dict)
+column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
+<!-- catalog:grammar:end -->
+
+## Optional
+
+<!-- derived-from: benchmarks sha256:369968b636ec -->
+
+- [Benchmarks](https://marcoaureliomenezes.github.io/rand_engine/BENCHMARKS/): rows/µs per method and sink, measured in CI
+- [Changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md): release notes and breaking changes

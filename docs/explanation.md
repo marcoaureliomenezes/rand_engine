@@ -1,8 +1,11 @@
+---
+description: Design model covering RandSpec as a plain dict, a NumPy core with optional Spark, sink-agnostic output, Faker through pools, seeds and stateless keys.
+---
 # Explanation
 
 ## The RandSpec model
 
-A RandSpec is a plain dict: each column names a `method` and its `kwargs`. The library validates it, never mutates it, and a spec that validates generates.
+A RandSpec is a plain dict: each column names a `method` and its parameters. The library validates it, never mutates it, and a spec that validates generates.
 
 ## NumPy core, Spark supported
 
@@ -14,13 +17,13 @@ The generator produces frames and record streams; where they go is yours: Kafka 
 
 ## Faker on top, through pools
 
-Faker is slow per value. Draw a small pool once, then let rand-engine sample it at [NumPy speed](BENCHMARKS.md). Faker complements the core and is never required.
+In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts and rand-engine 0.159 s. Draw a small pool once, then let rand-engine sample it ([benchmarks](BENCHMARKS.md)). Faker complements the core and is never required.
 
 ```python
 from rand_engine import DataGenerator
 
 names = ["Ana", "Bruno", "Carla"]
-df = DataGenerator({"name": {"method": "distincts", "kwargs": {"distincts": names}}}, seed=1).size(100).get_df()
+df = DataGenerator({"name": {"method": "choice", "values": names}}, seed=1).size(100).get_df()
 assert df["name"].isin(names).all()
 ```
 

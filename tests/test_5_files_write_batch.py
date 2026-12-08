@@ -1,4 +1,4 @@
-"""Intent: CONTRACT — writer-size-not-from-generator (generator size, int or callable read once per save and split across numFiles files; no size fails before overwrite deletes anything); writer-options-consumed-by-use (a reused writer keeps numFiles); writer-state-shared-across-chains (each .write access is a fresh writer)."""
+"""Batch writer: a generator size (int or callable) is read once per save and split across numFiles files; no size fails before an overwrite deletes anything; an abandoned chain does not leak into the next write."""
 import pytest
 import gc
 import os
@@ -7,13 +7,12 @@ import sqlite3
 import datetime as dt
 import numpy as np
 import glob
-import time
-import threading
 import weakref
 import gzip, bz2, lzma, zipfile
 from contextlib import closing, contextmanager
 import pyarrow.parquet as pq
 from rand_engine.file_handlers.file_handler import FileHandler
+from rand_engine.file_handlers._writer_batch import FileBatchWriter
 
 from rand_engine.main.data_generator import DataGenerator
 from rand_engine.validators.exceptions import RandEngineError
@@ -189,12 +188,13 @@ def test_no_size_fails_before_overwrite_deletes(rand_spec_with_kwargs, base_path
   path = f"{base_path_files_test}/csv/no_size/clients"
   os.makedirs(path, exist_ok=True)
   open(f"{path}/keep.csv", "w").close()
-  with pytest.raises(RandEngineError, match=r"\.size\(n\)"):
+  with pytest.raises(RandEngineError) as error:
     DataGenerator(rand_spec_with_kwargs).write.option("numFiles", 2).mode("overwrite").save(path)
+  assert str(error.value) == "No size set: call .size(n) with an int or a callable returning one."
   assert os.listdir(path) == ["keep.csv"]
 
 
-# AC14.2 — csv and parquet through pyarrow; documented options only.
+# csv and parquet through pyarrow; documented options only.
 
 FRAME = pd.DataFrame({
   "b": [True, False], "f": [1.0, 2.5], "g": [1.0, 2.0], "s": ["x", "é"],
@@ -207,7 +207,7 @@ FRAME = pd.DataFrame({
 ])
 def test_parquet_reads_back_equal(tmp_path, compression, codec):
   path = str(tmp_path / "f.parquet")
-  FileHandler.to_parquet(lambda: FRAME.set_axis([7, 9]), path, {"compression": compression})()
+  FileHandler.to_file("parquet", lambda: FRAME.set_axis([7, 9]), path, {"compression": compression})()
   pd.testing.assert_frame_equal(pd.read_parquet(path), FRAME)  # index dropped, values and dtypes kept
   assert pq.ParquetFile(path).metadata.row_group(0).column(0).compression == codec
 
@@ -215,7 +215,7 @@ def test_parquet_reads_back_equal(tmp_path, compression, codec):
 def test_csv_divergences_from_pandas(tmp_path):
   path = str(tmp_path / "f.csv")
   frame = FRAME.astype({"t": "datetime64[ns]"})
-  FileHandler.to_csv(lambda: frame, path, {"index": False})()
+  FileHandler.to_file("csv", lambda: frame, path, {"index": False})()
   with open(path, encoding="utf-8") as f:
     assert f.read() == (
       '"b","f","g","s","t"\n'
@@ -238,7 +238,7 @@ def _zip_member(path, mode):
 def test_csv_every_compression_reads_back(tmp_path, compression, opener):
   path = str(tmp_path / f"f.csv.{compression}")
   frame = FRAME.astype({"t": "datetime64[ns]"})
-  FileHandler.to_csv(lambda: frame, path, {"compression": compression, "sep": ";"})()
+  FileHandler.to_file("csv", lambda: frame, path, {"compression": compression, "sep": ";"})()
   with opener(path, "rb") as f:
     assert f.read().decode().splitlines()[1] == 'true;1;1;"x";2024-01-01 00:00:00.000000000'
 
@@ -246,53 +246,93 @@ def test_csv_every_compression_reads_back(tmp_path, compression, opener):
 def test_csv_mixed_type_column_raises_naming_it(tmp_path):
   frame = pd.DataFrame({"ok": [1, 2], "mixed": [1, "a"]})
   with pytest.raises(RandEngineError, match="'mixed'"):
-    FileHandler.to_csv(lambda: frame, str(tmp_path / "f.csv"), {})()
+    FileHandler.to_file("csv", lambda: frame, str(tmp_path / "f.csv"), {})()
+
+
+@pytest.mark.parametrize("format_type,key,accepted", [
+  ("csv", "engine", "index, sep, compression, numFiles"),
+  ("parquet", "engine", "compression, numFiles"),
+  ("json", "engine", "orient, force_ascii, compression, numFiles"),
+  ("json", "indent", "orient, force_ascii, compression, numFiles"),
+])
+def test_undocumented_option_raises_naming_it_and_accepted(rand_spec_with_kwargs, tmp_path, format_type, key, accepted):
+  path = tmp_path / f"f.{format_type}"
+  with pytest.raises(RandEngineError, match=f"^{format_type} option '{key}' is not documented; accepted: {accepted}$"):
+    DataGenerator(rand_spec_with_kwargs).size(2).write.format(format_type).option(key, 2).save(str(path))
+  assert not path.exists()
 
 
 @pytest.mark.parametrize("format_type,accepted", [
-  ("csv", "index, sep, compression, numFiles"),
-  ("parquet", "compression, numFiles"),
-  ("json", "orient, force_ascii, indent, compression, numFiles"),
+  ("csv", "index, sep, compression"),
+  ("json", "orient, force_ascii, compression"),
+  ("parquet", "compression"),
 ])
-def test_undocumented_option_raises_naming_it_and_accepted(rand_spec_with_kwargs, tmp_path, format_type, accepted):
-  with pytest.raises(RandEngineError, match=f"'engine'.*accepted: {accepted}$"):
-    DataGenerator(rand_spec_with_kwargs).size(2).write.format(format_type).option("engine", "x").save(str(tmp_path / "f"))
+def test_open_session_undocumented_option_raises_with_accepted_list(tmp_path, format_type, accepted):
+  with pytest.raises(RandEngineError, match=f"^{format_type} option 'engine' is not documented; accepted: {accepted}$"):
+    FileHandler.open_session(format_type, str(tmp_path / "f"), {"engine": "x"})
+
+
+UNSUPPORTED_FORMAT = r"^unsupported write format 'xml'$"
+
+
+def test_save_unsupported_format_raises_naming_it_and_writes_nothing(rand_spec_with_kwargs, tmp_path):
+  path = tmp_path / "f.xml"
+  with pytest.raises(RandEngineError, match=UNSUPPORTED_FORMAT):
+    DataGenerator(rand_spec_with_kwargs).size(2).write.format("xml").save(str(path))
+  assert not path.exists()
+
+
+def test_open_session_unsupported_format_raises_naming_it(tmp_path):
+  with pytest.raises(RandEngineError, match=UNSUPPORTED_FORMAT):
+    FileHandler.open_session("xml", str(tmp_path / "f.xml"), {}, append_from=None, expected_schema=None)
+
+
+def test_to_file_unsupported_format_raises_naming_it(tmp_path):
+  with pytest.raises(RandEngineError, match=UNSUPPORTED_FORMAT):
+    FileHandler.to_file("xml", lambda: FRAME, str(tmp_path / "f.xml"), {})
 
 
 def test_json_documented_options_apply(tmp_path):
   path = str(tmp_path / "f.json.gz")
   frame = pd.DataFrame({"s": ["é"]})
-  FileHandler.to_json(lambda: frame, path, {"orient": "records", "force_ascii": False, "indent": 2, "compression": "gzip"})()
+  FileHandler.to_file("json", lambda: frame, path, {"orient": "records", "force_ascii": False, "compression": "gzip"})()
   with gzip.open(path, "rt", encoding="utf-8") as f:
-    assert f.read() == '\n  {\n    "s":"é"\n  }\n\n'
+    assert f.read() == '{"s":"é"}\n'
+
+
+def test_json_undocumented_option_raises_before_writing(tmp_path):
+  path = tmp_path / "f.json"
+  with pytest.raises(RandEngineError, match="^json option 'indent' is not documented; accepted: orient, force_ascii, compression$"):
+    FileHandler.to_file("json", lambda: FRAME, str(path), {"indent": 2})
+  assert not path.exists()
 
 
 def test_csv_undocumented_compression_raises(tmp_path):
   with pytest.raises(RandEngineError, match="'zstd'.*accepted: gzip, bz2, xz, zip$"):
-    FileHandler.to_csv(lambda: FRAME, str(tmp_path / "f.csv"), {"compression": "zstd"})
+    FileHandler.to_file("csv", lambda: FRAME, str(tmp_path / "f.csv"), {"compression": "zstd"})
 
 
 def test_json_orient_other_than_records_raises(tmp_path):
   with pytest.raises(RandEngineError, match="'orient' accepts only 'records'"):
-    FileHandler.to_json(lambda: FRAME, str(tmp_path / "f.json"), {"orient": "split"})
+    FileHandler.to_file("json", lambda: FRAME, str(tmp_path / "f.json"), {"orient": "split"})
 
 
 def test_parquet_default_codec_is_snappy(tmp_path):
   path = str(tmp_path / "f.parquet")
-  FileHandler.to_parquet(lambda: FRAME, path, {})()
+  FileHandler.to_file("parquet", lambda: FRAME, path, {})()
   assert pq.ParquetFile(path).metadata.row_group(0).column(0).compression == "SNAPPY"
 
 
 def test_csv_zip_member_is_deflated(tmp_path):
   path = str(tmp_path / "f.csv.zip")
-  FileHandler.to_csv(lambda: FRAME, path, {"compression": "zip"})()
+  FileHandler.to_file("csv", lambda: FRAME, path, {"compression": "zip"})()
   with zipfile.ZipFile(path) as archive:
     assert archive.getinfo("f.csv").compress_type == zipfile.ZIP_DEFLATED
 
 
 def test_csv_index_other_than_false_raises(tmp_path):
   with pytest.raises(RandEngineError, match="'index' accepts only False"):
-    FileHandler.to_csv(lambda: FRAME, str(tmp_path / "f.csv"), {"index": True})
+    FileHandler.to_file("csv", lambda: FRAME, str(tmp_path / "f.csv"), {"index": True})
 
 
 def test_csv_tz_aware_in_pandas_form_nat_empty_with_lf_lines(tmp_path):
@@ -301,7 +341,7 @@ def test_csv_tz_aware_in_pandas_form_nat_empty_with_lf_lines(tmp_path):
     "utc": pd.to_datetime(["2024-01-01 00:00:00", None], utc=True),
     "local": pd.to_datetime(["2024-01-01 09:00:00", "2024-01-02 03:04:05"]).tz_localize("America/Sao_Paulo"),
   })
-  FileHandler.to_csv(lambda: frame, path, {})()
+  FileHandler.to_file("csv", lambda: frame, path, {})()
   with open(path, "rb") as f:
     assert f.read() == b'"utc","local"\n"2024-01-01 00:00:00+00:00","2024-01-01 09:00:00-03:00"\n,"2024-01-02 03:04:05-03:00"\n'
 
@@ -309,7 +349,7 @@ def test_csv_tz_aware_in_pandas_form_nat_empty_with_lf_lines(tmp_path):
 def test_parquet_tz_aware_round_trip_keeps_dtype(tmp_path):
   path = str(tmp_path / "f.parquet")
   frame = pd.DataFrame({"t": pd.to_datetime(["2024-01-01 09:00:00", None]).tz_localize("America/Sao_Paulo").astype("datetime64[ns, America/Sao_Paulo]")})
-  FileHandler.to_parquet(lambda: frame, path, {})()
+  FileHandler.to_file("parquet", lambda: frame, path, {})()
   back = pd.read_parquet(path)
   pd.testing.assert_frame_equal(back, frame)
   assert str(back["t"].dtype) == "datetime64[ns, America/Sao_Paulo]"
@@ -317,7 +357,7 @@ def test_parquet_tz_aware_round_trip_keeps_dtype(tmp_path):
 
 def test_csv_one_column_null_is_blank_line_lost_on_read_back(tmp_path):
   path = str(tmp_path / "f.csv")
-  FileHandler.to_csv(lambda: pd.DataFrame({"s": ["x", None, "y"]}), path, {})()
+  FileHandler.to_file("csv", lambda: pd.DataFrame({"s": ["x", None, "y"]}), path, {})()
   with open(path, "rb") as f:
     assert f.read() == b'"s"\n"x"\n\n"y"\n'
   assert pd.read_csv(path)["s"].tolist() == ["x", "y"]
@@ -334,12 +374,12 @@ def test_undocumented_option_fails_before_overwrite_deletes(rand_spec_with_kwarg
 
 def test_csv_all_midnight_written_in_full(tmp_path):
   path = str(tmp_path / "f.csv")
-  FileHandler.to_csv(lambda: pd.DataFrame({"midnight": pd.to_datetime(["2020-01-01"]).astype("datetime64[ns]")}), path, {})()
+  FileHandler.to_file("csv", lambda: pd.DataFrame({"midnight": pd.to_datetime(["2020-01-01"]).astype("datetime64[ns]")}), path, {})()
   with open(path, "rb") as f:
     assert f.read() == b'"midnight"\n2020-01-01 00:00:00.000000000\n'
 
 
-PK_SPEC = {"id": {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}}
+PK_SPEC = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
 
 def _save_error(writer, path):
@@ -577,8 +617,8 @@ def test_anomaly_compatibility_failure_preserves_destination_bytes(tmp_path):
   path, before = _existing_directory(tmp_path, "anomaly-failure")
   spec = {
     "value": {
-      "method": "integers",
-      "kwargs": {"min": 0, "max": 2},
+      "method": "integer",
+      "min": 0, "max": 2,
       "anomaly_rate": 1,
       "anomaly_values": [1],
     }
@@ -968,6 +1008,45 @@ def test_sqlite_overwrite_write_failure_keeps_prior_database_and_removes_staging
   assert not list(tmp_path.glob(".atomic-write.sqlite.*.staging"))
 
 
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+def test_sqlite_save_onto_a_non_database_file_raises_the_library_error_and_leaves_it_untouched(tmp_path, mode):
+  path = tmp_path / "not-a-database.sqlite"
+  path.write_bytes(b"this is not a sqlite database, only text padding" * 4)
+  before = path.read_bytes()
+
+  with pytest.raises(RandEngineError, match=r"^sqlite write failed: file is not a database$"):
+    DataGenerator(SQLITE_SPEC).size(2).write.format("sqlite").mode(mode).option("table", "target").save(str(path))
+
+  assert path.read_bytes() == before
+  assert sorted(p.name for p in tmp_path.iterdir()) == ["not-a-database.sqlite"]
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+def test_sqlite_save_onto_a_directory_raises_the_library_error(tmp_path, mode):
+  path = tmp_path / "directory.sqlite"
+  path.mkdir()
+
+  with pytest.raises(RandEngineError, match=r"^sqlite write failed: unable to open database file$"):
+    DataGenerator(SQLITE_SPEC).size(2).write.format("sqlite").mode(mode).option("table", "target").save(str(path))
+
+  assert sorted(p.name for p in tmp_path.iterdir()) == ["directory.sqlite"]
+
+
+def test_sqlite_append_insert_failure_leaves_no_new_table(tmp_path, monkeypatch):
+  path = tmp_path / "append-created-table.sqlite"
+  with closing(sqlite3.connect(path)) as database, database:
+    database.execute('CREATE TABLE "other" (value INTEGER)')
+
+  def fail(*_args):
+    raise sqlite3.OperationalError("injected insert failure")
+
+  monkeypatch.setattr(FileBatchWriter, "_sqlite_insert", fail)
+  with pytest.raises(RandEngineError, match=r"^sqlite write failed: injected insert failure$"):
+    DataGenerator(SQLITE_SPEC).size(2).write.format("sqlite").mode("append").option("table", "fresh").save(str(path))
+
+  assert _sqlite_tables(path) == [("other",)]
+
+
 def test_sqlite_append_creates_then_requires_the_existing_ordered_schema(tmp_path):
   path = tmp_path / "append.sqlite"
   writer = DataGenerator(SQLITE_SPEC).size(2).write.format("sqlite").option("table", "events")
@@ -1111,3 +1190,16 @@ def test_sqlite_refuses_out_of_signed_64_bit_integer_before_changing_destination
     assert _sqlite_rows(path, "keep") == [(91,)]
   else:
     assert not path.exists()
+
+
+def test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link_and_leaves_no_backup(tmp_path):
+  real = tmp_path / "real"
+  real.mkdir()
+  (real / "old.txt").write_text("old")
+  (tmp_path / "out").symlink_to(real, target_is_directory=True)
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
+  DataGenerator(spec, seed=1).size(10).write.option("numFiles", 2).format("csv").save(str(tmp_path / "out"))
+  assert sorted(p.name for p in tmp_path.iterdir()) == ["out", "real"]
+  assert not (tmp_path / "out").is_symlink()
+  assert [p.name for p in real.iterdir()] == ["old.txt"]
+  assert sum(len(pd.read_csv(p)) for p in (tmp_path / "out").iterdir()) == 10

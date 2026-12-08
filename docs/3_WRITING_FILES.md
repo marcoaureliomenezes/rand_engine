@@ -1,3 +1,6 @@
+---
+description: Batch write and writeStream for csv, json, parquet and SQLite, with accepted options, numFiles and append rules, CSV output details and writer classes.
+---
 # Writing files — `write` and `writeStream`
 
 `DataGenerator.write` writes a batch once; `DataGenerator.writeStream` writes a microbatch per
@@ -8,9 +11,9 @@ import os
 from rand_engine import DataGenerator
 
 spec = {
-    "id": {"method": "pk", "kwargs": {"start": 1}},
-    "name": {"method": "distincts", "kwargs": {"distincts": ["ana", "bia"]}},
-    "active": {"method": "booleans", "kwargs": {}},
+    "id": {"method": "pk", "start": 1},
+    "name": {"method": "choice", "values": ["ana", "bia"]},
+    "active": {"method": "boolean"},
 }
 gen = DataGenerator(spec, seed=1).size(1_000)
 
@@ -24,7 +27,7 @@ assert len(os.listdir("out/clients_json")) == 4
 
 ## Writer contract
 
-<!-- derived-from: writers-and-streaming sha256:786ab5799347 -->
+<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 - `csv` and `parquet` are written by pyarrow; `json` by pandas (`orient="records"`, one record per line).
 - Only the options below are accepted. Any other raises `RandEngineError` naming it and listing the
@@ -34,7 +37,7 @@ assert len(os.listdir("out/clients_json")) == 4
 |---|---|
 | `csv` | `sep` (delimiter, default `,`); `compression`: `gzip`, `bz2`, `xz`, `zip`; `index`: only `False` (Arrow writes no index) |
 | `parquet` | `compression`: `snappy` (default), `gzip`, `zstd`, `brotli`, `lz4` |
-| `json` | `force_ascii`, `indent`, `compression` (`gzip`, `bz2`, `xz`, `zip`); `orient`: only `"records"` |
+| `json` | `force_ascii`, `compression` (`gzip`, `bz2`, `xz`, `zip`); `orient`: only `"records"` |
 | `sqlite` | `table` (required, non-empty table name); `overwrite` or `append`; no file batching or file-format options |
 | `write` (batch) | `numFiles` (default 1); `maxRowsPerBatch` (positive int; rows generated and written per batch, so memory stays bounded) |
 | `writeStream` | `timeout` in seconds (default 20) |
@@ -58,7 +61,7 @@ Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spa
 
 ## Batch: `write`
 
-<!-- derived-from: writers-and-streaming sha256:786ab5799347 -->
+<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 - `save(path)` with `numFiles` 1 writes one file at `path`, the format and compression extension
   added when missing (`out/clients.csv` + `gzip` → `out/clients.csv.gz`; parquet never gets one).
@@ -78,7 +81,7 @@ parts = [pd.read_csv(f"out/parts/{f}", sep=";") for f in sorted(os.listdir("out/
 ids = pd.concat(parts)["id"]
 assert len(ids) == 1_000 and ids.is_unique
 
-spec_log = {"level": {"method": "distincts", "kwargs": {"distincts": ["info", "warn"]}}}
+spec_log = {"level": {"method": "choice", "values": ["info", "warn"]}}
 log = DataGenerator(spec_log, seed=2).size(1_000)
 log.write.format("csv").options(numFiles=2, maxRowsPerBatch=100).save("out/log.csv")
 log.write.format("csv").options(numFiles=2).mode("append").save("out/log.csv")
@@ -119,11 +122,12 @@ else:
 
 ## Stream: `writeStream`
 
-<!-- derived-from: writers-and-streaming sha256:786ab5799347 -->
+<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 `trigger(frequency)` only configures the pause after each write and returns the stream writer.
 `start(path)` writes one microbatch of `size` rows to `path/part-<uuid>.<ext>`, sleeps the
-configured number of seconds and repeats until `timeout` seconds have passed. `mode("overwrite")`
+configured number of seconds and repeats until `timeout` seconds have passed. A relative `path`, a
+bare name included, is a folder under the current directory. `mode("overwrite")`
 (the default) clears the folder first. `start` blocks until the timeout.
 
 ```python
@@ -134,7 +138,7 @@ assert len(files) >= 2
 
 ## CSV written by pyarrow
 
-<!-- derived-from: writers-and-streaming sha256:786ab5799347 -->
+<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 CSV output differs from `pandas.DataFrame.to_csv`:
 

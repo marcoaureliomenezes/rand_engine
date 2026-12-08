@@ -1,7 +1,7 @@
 import ast
+import contextlib
 import doctest
 import importlib
-import importlib.util
 import io
 import inspect
 import json
@@ -19,6 +19,7 @@ try:
 except ModuleNotFoundError:
   import tomli as TEST_TOML
 
+import jsonschema
 import pytest
 
 from rand_engine.cli import CASES
@@ -27,6 +28,7 @@ ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 REPO_BLOB = "https://github.com/marcoaureliomenezes/rand_engine/blob/"
 GITFLOW = re.search(r"^gitflow: (.*)$", (ROOT / "specs" / "constitution.md").read_text(encoding="utf-8"), re.M)
+assert GITFLOW is not None, "specs/constitution.md: no gitflow line"
 PRINCIPAL = json.loads(GITFLOW.group(1))["principal"]
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^```((?:python|py)[^\n]*)\n(.*?)^```", re.M | re.S)
@@ -60,7 +62,8 @@ def agent_case():
 
 
 @pytest.mark.parametrize("doc", [*(pytest.param(p, id=p.relative_to(DOCS).as_posix()) for p in sorted(DOCS.glob("**/*.md"))),
-                                 pytest.param(SKILL, id="SKILL.md")])
+                                 pytest.param(SKILL, id="SKILL.md"),
+                                 pytest.param(ROOT / "rand_engine" / "cases" / "agent.md.txt", id="agent.md.txt")])
 def test_doc_python_blocks_execute_in_order(doc, tmp_path, monkeypatch, request):
   """Every `python` block runs, in file order, in one namespace."""
   blocks = [body for info, body in python_blocks(doc) if info == "python"]
@@ -85,51 +88,25 @@ def _table_rows(path: Path, headers: tuple[str, ...]) -> list[list[str]]:
   """Return cells from a documentation table with this exact semantic header."""
   heading = "| " + " | ".join(headers) + " |"
   match = re.search(rf"^{re.escape(heading)}\n\|[-| ]+\n((?:\|.*\n)+)", _text(path), re.M)
-  assert match is not None
+  assert match is not None, f"{path.name}: no table with header {heading}"
   return [[cell.strip() for cell in row.strip("|").split("|")] for row in match.group(1).splitlines()]
-
-
-def _parameter_names(cell: str) -> frozenset[str]:
-  """Read parameter identifiers, excluding parenthesized literal/default detail."""
-  return frozenset(re.findall(r"`([A-Za-z_]\w*)`", re.sub(r"\([^()]*\)", "", cell)))
-
-
-def method_parameter_rows(path: Path, headers: tuple[str, ...]) -> dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]]:
-  """Method -> exact required kwargs, optional kwargs, and top-level column fields."""
-  rows = _table_rows(path, headers)
-  return {
-      method: (_parameter_names(cells[1]), _parameter_names(cells[2]), _parameter_names(cells[3]))
-      for cells in rows
-      for method in re.findall(r"`(\w+)`", cells[0])
-  }
 
 
 def skill_method_table() -> dict[str, str]:
   """Method name -> the Spark column's text, for every row of SKILL.md's method table."""
-  rows = _table_rows(SKILL, ("Method", "Required kwargs", "Optional kwargs", "Column fields", "Produces", "Spark"))
+  rows = _table_rows(SKILL, ("Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"))
   return {name: cells[-1] for cells in rows for name in re.findall(r"`(\w+)`", cells[0])}
 
 
 def spark_outcome(spec) -> str:
   """How Spark validation treats a spec, in the table's vocabulary."""
-  from rand_engine.validators.common_validator import CommonValidator
-  from rand_engine.validators.exceptions import SpecValidationError
-  try:
-    CommonValidator.validate_spark_and_raise({"c": dict(spec)})
-  except SpecValidationError:
-    return "refused"
-  return "yes"
-
-
-def test_skill_method_table_lists_every_method():
-  """SKILL.md's method table names exactly the methods of METHOD_CATALOG."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
-  assert set(skill_method_table()) == set(METHOD_CATALOG)
+  from rand_engine.validators.spec_validator import check
+  return "refused" if check({"c": dict(spec)}, "spark") else "yes"
 
 
 def test_skill_method_table_spark_column_is_what_validation_does():
   """Each row's Spark cell (yes / refused) is the outcome of Spark validation of that method's catalog example."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
   claimed = skill_method_table()
   assert set(claimed.values()) <= {"yes", "refused"}
   actual = {name: spark_outcome(spec.example) for name, spec in METHOD_CATALOG.items()}
@@ -163,7 +140,11 @@ def test_tutorial_no_run_fences_are_only_case_includes():
 def test_getting_started_maps_each_packaged_scaffold():
   """Getting started puts each CLI scaffold's command, file, run command, prerequisite, outcome and guide in one map."""
   rows = _table_rows(DOCS / "getting-started.md", ("Use case", "Command", "File", "Run", "Prerequisite", "Outcome", "Guide"))
-  by_slug = {re.search(r"`([^`]+)`", row[0]).group(1): row for row in rows}
+  by_slug = {}
+  for row in rows:
+    slug = re.search(r"`([^`]+)`", row[0])
+    assert slug is not None, f"getting-started.md: no backticked slug in row {row[0]!r}"
+    by_slug[slug.group(1)] = row
   cases = runnable_cases()
   assert set(cases) == RUNNABLE_SLUGS
   assert set(by_slug) == set(cases)
@@ -193,12 +174,12 @@ def test_agent_context_is_linked_from_every_agent_onboarding_authority():
   assert set(runnable_cases()) == RUNNABLE_SLUGS
   assert case.resource == "agent.md.txt"
   assert case.filename == "AGENTS.md"
-  authorities = [README, DOCS / "getting-started.md", ROOT / "llms.txt", SKILL]
+  authorities = [README, DOCS / "getting-started.md", ROOT / "rand_engine" / "llms.txt", SKILL]
   for authority in authorities:
     text = _text(authority)
     assert "rand-engine get-started agent" in text
     assert "AGENTS.md" in text
-  links = set(LINK.findall(_text(ROOT / "llms.txt")))
+  links = set(LINK.findall(_text(ROOT / "rand_engine" / "llms.txt")))
   assert f"{REPO_BLOB}{PRINCIPAL}/rand_engine/cases/{case.resource}" in links
   assert set(CASES) == RUNNABLE_SLUGS | {"agent"}
 
@@ -208,13 +189,21 @@ def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
   blocks = python_blocks(ROOT / "README.md")
   assert {info for info, _ in blocks} <= {"python", "python no-run"}
   monkeypatch.chdir(tmp_path)
+  fences = re.findall(r"^```([^\n]*)\n(.*?)^```", (ROOT / "README.md").read_text(encoding="utf-8"), re.M | re.S)
   namespace = {"__name__": "__readme__"}
-  for i, (info, body) in enumerate(blocks):
-    if info == "python":
-      exec(compile(body, f"README.md[{i}]", "exec"), namespace)
+  printed, shown = [], []
+  for k, (info, body) in enumerate(fences):
+    if info != "python":
+      continue
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+      exec(compile(body, f"README.md[{k}]", "exec"), namespace)
+    printed.append(out.getvalue())
+    shown.append(fences[k + 1][1] if k + 1 < len(fences) and fences[k + 1][0] == "text" else None)
+  assert [t.removesuffix("\n") if t is not None else t for t in shown] == [o.removesuffix("\n") for o in printed]
 
 
-@pytest.mark.parametrize("name", ["README.md", "llms.txt"])
+@pytest.mark.parametrize("name", ["README.md", "rand_engine/llms.txt"])
 def test_links_resolve(name):
   """No relative link (PyPI breaks them); a link into this repo targets the principal branch and a file that exists."""
   links = LINK.findall((ROOT / name).read_text(encoding="utf-8"))
@@ -227,7 +216,7 @@ def test_links_resolve(name):
 
 def test_published_docs_name_no_release_candidate_version():
   """No release-candidate version string in what docs_site.py publishes: docs/ (data files too), README.md, llms.txt, skills/."""
-  files = [p for top in (DOCS, ROOT / "skills") for p in top.rglob("*") if p.is_file()] + [ROOT / "README.md", ROOT / "llms.txt"]
+  files = [p for top in (DOCS, ROOT / "skills") for p in top.rglob("*") if p.is_file()] + [ROOT / "README.md", ROOT / "rand_engine" / "llms.txt"]
   rc = re.compile(r"\d+\.\d+\.\d+rc\d+")
   hits = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if rc.search(line)]
   assert hits == []
@@ -268,6 +257,7 @@ def documented_specs(name, tmp_path, monkeypatch):
 def test_skill_front_matter_names_the_skill_and_says_when_to_use_it():
   """SKILL.md opens with `---` front matter holding `name: rand-engine` and a description naming its triggers."""
   head = re.match(r"---\n(.*?)\n---\n", SKILL.read_text(encoding="utf-8"), re.S)
+  assert head is not None, "SKILL.md: no front matter"
   fields = dict(re.findall(r"^(\w+):\s*(.+)$", head.group(1), re.M))
   assert fields["name"] == "rand-engine"
   assert "synthetic data" in fields["description"] and "RandSpec" in fields["description"]
@@ -292,8 +282,8 @@ def test_data_generator_doc_shows_modifier_and_negative_decimals_refusals(tmp_pa
   """The guide's executed blocks refuse a modifier on pk and on a multi-column map, and negative decimals on exponential or lognormal."""
   refused = [c for spec, raised in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch) if raised for c in spec.values()]
   modified = {c["method"] for c in refused if "null_rate" in c or "anomaly_rate" in c}
-  assert "pk" in modified and modified & {"distincts_map", "distincts_map_prop", "distincts_multi_map"}
-  assert {c["method"] for c in refused if c.get("kwargs", {}).get("decimals", 0) < 0} & {"exponential", "lognormal"}
+  assert "pk" in modified and modified & {"choice_map", "weighted_choice_map", "choice_levels"}
+  assert {c["method"] for c in refused if c.get("decimals", 0) < 0} & {"exponential", "lognormal"}
 
 
 def test_spark_doc_runs_the_refusal_of_new_methods():
@@ -303,36 +293,16 @@ def test_spark_doc_runs_the_refusal_of_new_methods():
   assert any(method in code for method in NEW_METHODS - {"constant"})
 
 
-def test_human_and_skill_method_inventories_match_the_catalog_parameters():
-  """Both method tables separate the catalog's kwargs from top-level column fields."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
-
-  expected = {
-      method: (frozenset(entry.required), frozenset(entry.optional), frozenset({"cols"}) if entry.requires_cols else frozenset())
-      for method, entry in METHOD_CATALOG.items()
-  }
-  human = method_parameter_rows(
-      DOCS / "1_DATA_GENERATOR.md",
-      ("Method", "Required kwargs", "Optional kwargs", "Column fields"),
-  )
-  skill = method_parameter_rows(
-      SKILL,
-      ("Method", "Required kwargs", "Optional kwargs", "Column fields", "Produces", "Spark"),
-  )
-  assert human == expected
-  assert skill == expected
-
-
 def test_spark_method_inventory_matches_live_validation():
   """The human Spark table records every catalog method's current validation outcome."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
 
   match = re.search(
       r"^\| Method \| Spark \|\n\|[-| ]+\n((?:\|.*\n)+)",
       _text(DOCS / "2_SPARK_GENERATOR.md"),
       re.M,
   )
-  assert match is not None
+  assert match is not None, "2_SPARK_GENERATOR.md: no Method | Spark table"
   table = match.group(1)
   rows = {
       method: cells[-1]
@@ -366,13 +336,13 @@ def documented_spark_specs(name, tmp_path, monkeypatch):
   return seen
 
 
-def test_data_generator_doc_executes_int_zfilled_boundaries(tmp_path, monkeypatch):
-  """The pandas guide executes both accepted and refused int_zfilled lengths."""
+def test_data_generator_doc_executes_digit_string_boundaries(tmp_path, monkeypatch):
+  """The pandas guide executes both accepted and refused digit_string lengths."""
   outcomes = {
-      column["kwargs"]["length"]: refused
+      column["length"]: refused
       for spec, refused in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch)
       for column in spec.values()
-      if column["method"] == "int_zfilled"
+      if column["method"] == "digit_string"
   }
   assert {length: outcomes.get(length) for length in (1, 18, 0, 19)} == {
       1: False, 18: False, 0: True, 19: True,
@@ -387,20 +357,20 @@ def test_spark_doc_executes_integer_boundaries(tmp_path, monkeypatch, spark_sess
       for column in spec.values()
   ]
   assert {
-      (column["method"], tuple(sorted(column["kwargs"].items()))): refused
+      (column["method"], tuple(sorted((k, v) for k, v in column.items() if k != "method"))): refused
       for column, refused in outcomes
-      if column["method"] == "int_zfilled"
+      if column["method"] == "digit_string"
   }.items() >= {
-      ("int_zfilled", (("length", 15),)): False,
-      ("int_zfilled", (("length", 16),)): True,
+      ("digit_string", (("length", 15),)): False,
+      ("digit_string", (("length", 16),)): True,
   }.items()
-  integers = [(column["kwargs"], refused) for column, refused in outcomes if column["method"] == "integers"]
-  assert any(kwargs.get("int_type") == "uint64" and refused for kwargs, refused in integers)
+  integers = [(column, refused) for column, refused in outcomes if column["method"] == "integer"]
+  assert any(column.get("int_type") == "uint64" and refused for column, refused in integers)
   assert any(
-      kwargs.get("int_type") == "int64"
-      and kwargs.get("max", 0) - kwargs.get("min", 0) + 1 > 2**53
+      column.get("int_type") == "int64"
+      and column.get("max", 0) - column.get("min", 0) + 1 > 2**53
       and refused
-      for kwargs, refused in integers
+      for column, refused in integers
   )
 
 
@@ -412,12 +382,12 @@ def test_spark_doc_refuses_the_four_correlated_methods(tmp_path, monkeypatch, sp
       if raised
       for column in spec.values()
   }
-  assert refused >= {"distincts_map", "distincts_multi_map", "distincts_map_prop", "complex_distincts"}
+  assert refused >= {"choice_map", "choice_levels", "weighted_choice_map", "compose"}
 
 
 def test_no_doc_promises_null_columns_for_correlated_methods():
   """The published surface holds no "NULL + warning" outcome for any method."""
-  files = [p for top in (DOCS, ROOT / "skills") for p in top.rglob("*") if p.is_file()] + [ROOT / "README.md", ROOT / "llms.txt"]
+  files = [p for top in (DOCS, ROOT / "skills") for p in top.rglob("*") if p.is_file()] + [ROOT / "README.md", ROOT / "rand_engine" / "llms.txt"]
   assert [str(p.relative_to(ROOT)) for p in files if "NULL + warning" in p.read_text(encoding="utf-8", errors="ignore")] == []
 
 
@@ -460,7 +430,7 @@ def test_recipes_execute_builder_defaults_overrides_and_refusals(tmp_path, monke
 
   calls = documented_builder_calls(tmp_path, monkeypatch)
   faker = [entry for entry in calls if entry[0] == "faker_pool"]
-  assert any(isinstance(entry[-1], dict) and entry[-1]["method"] == "distincts" for entry in faker)
+  assert any(isinstance(entry[-1], dict) and entry[-1]["method"] == "choice" for entry in faker)
   assert any(entry[-1] is RandEngineError for entry in faker)
   schemas = [entry for entry in calls if entry[0] == "from_schema"]
   families = {
@@ -487,8 +457,8 @@ def test_recipes_execute_builder_defaults_overrides_and_refusals(tmp_path, monke
   ]
   assert any(
       "method" not in override
-      and set(override.get("kwargs", {})) < set(result[name]["kwargs"])
-      and all(result[name]["kwargs"][key] == value for key, value in override.get("kwargs", {}).items())
+      and set(override) < set(result[name])
+      and all(result[name][key] == value for key, value in override.items())
       for values, result in overrides
       for name, override in values.items()
   )
@@ -577,21 +547,23 @@ def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative
 def _writer_option_table() -> dict[str, str]:
   """The writing guide's format and writer option rows."""
   text = _text(DOCS / "3_WRITING_FILES.md")
-  table = re.search(r"^\| Format \| Options \|\n\|[-| ]+\n((?:\|.*\n)+)", text, re.M).group(1)
+  match = re.search(r"^\| Format \| Options \|\n\|[-| ]+\n((?:\|.*\n)+)", text, re.M)
+  assert match is not None, "3_WRITING_FILES.md: no Format | Options table"
+  table = match.group(1)
   return {cells[0].replace("`", ""): cells[1] for row in table.splitlines()
           for cells in [[cell.strip() for cell in row.strip("|").split("|")]]}
 
 
 def test_writing_doc_inventory_matches_the_accepted_writer_options():
   """The writer guide lists every accepted format option, including defaults and codecs."""
-  from rand_engine import DataGenerator
-
   rows = _writer_option_table()
-  files = set(DataGenerator({"value": {"method": "integers", "kwargs": {"min": 0, "max": 1}}}).size(0).write.writer_method)
+  from rand_engine.file_handlers.file_handler import _SESSIONS
+  files = set(_SESSIONS)
   assert set(rows) == files | {"sqlite", "write (batch)", "writeStream"}
   assert "sep" in rows["csv"] and {"gzip", "bz2", "xz", "zip"} <= set(re.findall(r"`(gzip|bz2|xz|zip)`", rows["csv"]))
   assert {"compression", "snappy", "gzip", "zstd", "brotli", "lz4"} <= set(re.findall(r"`(\w+)`", rows["parquet"]))
-  assert {"force_ascii", "indent", "orient"} <= {name for name in ("force_ascii", "indent", "orient") if name in rows["json"]}
+  assert {"force_ascii", "orient"} <= {name for name in ("force_ascii", "orient") if name in rows["json"]}
+  assert "indent" not in rows["json"]
   assert {"gzip", "bz2", "xz", "zip"} <= set(re.findall(r"`(gzip|bz2|xz|zip)`", rows["json"]))
   assert "numFiles" in rows["write (batch)"] and "maxRowsPerBatch" in rows["write (batch)"]
   assert "timeout" in rows["writeStream"]
@@ -638,7 +610,7 @@ def test_comparison_route_is_sourced_and_marks_benchmarks_as_internal_only():
   assert "BENCHMARKS.md" in links
   assert any("benchmarks/speed.py" in link for link in links)
   nav = _text(ROOT / "mkdocs.yml")
-  llms = _text(ROOT / "llms.txt")
+  llms = _text(ROOT / "rand_engine" / "llms.txt")
   assert "comparison.md" in nav
   assert f"{SITE}comparison/" in llms
 
@@ -660,7 +632,7 @@ def test_changelog_0_7_0_lists_the_new_surface_and_migration(token):
 
 def _public(cls, names):
   return [(n, m) for n, m in inspect.getmembers(cls)
-          if (n in names if names else not n.startswith("_")) and (callable(m) or isinstance(m, property))]
+          if (n in names if names is not None else not n.startswith("_")) and (callable(m) or isinstance(m, property))]
 
 
 def _returns_value(func) -> bool:
@@ -697,11 +669,15 @@ def _gaps(cls, names=None) -> list[str]:
   return gaps
 
 
+_EXCEPTIONS = ["RandEngineError", "SpecValidationError", "ColumnGenerationError", "TransformerError", "FileWriterError"]
+
+
 def _surface():
   from rand_engine import DataGenerator, RandSpecs, SparkGenerator
   from rand_engine.file_handlers._writer_batch import FileBatchWriter
   from rand_engine.file_handlers._writer_stream import FileStreamWriter
   from rand_engine.file_handlers.writer import FileWriter
+  from rand_engine.validators import exceptions as exc
   return {
     "DataGenerator": (DataGenerator, None),
     "SparkGenerator": (SparkGenerator, None),
@@ -709,10 +685,11 @@ def _surface():
     "FileBatchWriter": (FileBatchWriter, {"save"}),
     "FileStreamWriter": (FileStreamWriter, {"trigger", "start"}),
     "RandSpecs": (RandSpecs, None),
+    **{n: (getattr(exc, n), {m for m in vars(getattr(exc, n)) if not m.startswith("_")}) for n in _EXCEPTIONS},
   }
 
 
-@pytest.mark.parametrize("name", ["DataGenerator", "SparkGenerator", "FileWriter", "FileBatchWriter", "FileStreamWriter", "RandSpecs"])
+@pytest.mark.parametrize("name", ["DataGenerator", "SparkGenerator", "FileWriter", "FileBatchWriter", "FileStreamWriter", "RandSpecs", *_EXCEPTIONS])
 def test_public_callables_carry_numpydoc(name):
   """Every public class, callable and property has a summary; callables and classes an Examples section; Parameters/Returns as they apply."""
   cls, names = _surface()[name]
@@ -726,6 +703,7 @@ def test_public_callables_carry_numpydoc(name):
   "rand_engine.file_handlers._writer_batch",
   "rand_engine.file_handlers._writer_stream",
   "rand_engine.examples.common_rand_specs",
+  "rand_engine.validators.exceptions",
 ])
 def test_module_docstring_examples_run(module, tmp_path, monkeypatch):
   """The module has examples; they run under a temporary directory, size at most 10^4 rows, and Spark ones are +SKIP."""
@@ -749,7 +727,9 @@ def test_module_docstring_examples_run(module, tmp_path, monkeypatch):
 def test_reference_directive_names_the_canonical_documented_object():
   """reference.md's `:::` directives are exactly the defining paths of the `rand_engine.__all__` objects, each with a docstring."""
   import rand_engine
-  objs = [getattr(rand_engine, n) for n in rand_engine.__all__]
+  exports = {n: getattr(rand_engine, n) for n in rand_engine.__all__}
+  objs = [o for o in exports.values() if inspect.isclass(o) or inspect.isfunction(o)]
+  assert sorted(n for n, o in exports.items() if o not in objs) == ["RandSpec"]
   directives = re.findall(r"^::: (\S+)\s*$", (DOCS / "reference.md").read_text(encoding="utf-8"), re.M)
   assert sorted(directives) == sorted(f"{o.__module__}.{o.__qualname__}" for o in objs)
   assert [o for o in objs if not inspect.getdoc(o)] == []
@@ -803,6 +783,7 @@ def test_reference_navigation_exposes_the_main_writer_and_error_destinations():
   nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
   assert [path for path in ("reference.md", "3_WRITING_FILES.md", "errors.md") if path not in nav] == []
   reference = re.search(r"^  - Reference:\n((?:^      - .+\n)+)", nav, re.M)
+  assert reference is not None, "mkdocs.yml: no Reference nav block"
   children = re.findall(r"^      - (.*): (.*)$", reference.group(1), re.M)
   assert children == [
     ("Main API", "reference.md"),
@@ -829,14 +810,20 @@ def _text(path: Path) -> str:
 
 def _readme_landing():
   text = _text(README)
-  title = re.search(r"^# .*$", text, re.M).end()
-  pitch = re.search(r"^(?!\s*$)(?!#)(?!\[?!\[).+$", text[title:], re.M).start() + title
+  title_match = re.search(r"^# .*$", text, re.M)
+  assert title_match is not None, "README.md: no '# ' title line"
+  title = title_match.end()
+  pitch_match = re.search(r"^(?!\s*$)(?!#)(?!\[?!\[).+$", text[title:], re.M)
+  assert pitch_match is not None, "README.md: no pitch line after the title"
+  pitch = pitch_match.start() + title
   at = lambda pattern: (m.start() if (m := re.search(pattern, text, re.M | re.I)) else -1)
-  order = [("pitch", pitch), ("badges", at(r"img\.shields\.io")), ("install", at(r"^## .*install")),
-           ("30-second example", at(r"^## .*30")), ("when to use it", at(r"^## .*when to use")),
+  runs = [m.start() for m in re.finditer(r"^```python\s*$", text, re.M)] + [-1] * 3
+  order = [("pitch", pitch), ("badges", at(r"img\.shields\.io")), ("install", at(r"^pip install rand-engine\b")),
+           *[(f"example {n}", runs[n - 1]) for n in (1, 2, 3)], ("which tool", at(r"^\|\s*Tool\s*\|")),
            ("cases", at(r"^## .*get-started")), ("docs link", text.rfind(SITE))]
   assert min(pos for _, pos in order) >= 0
   assert [name for name, pos in sorted(order, key=lambda o: o[1])] == [name for name, _ in order]
+  assert not re.search(r"\d|\]\(|https?:", text[pitch:].split("\n", 1)[0])
   badges = set(re.findall(r"https://img\.shields\.io/(pypi/v|pypi/pyversions|pypi/l|github/actions)/", text))
   assert badges == {"pypi/v", "pypi/pyversions", "pypi/l", "github/actions"}
   assert [slug for slug in CASES if f"`{slug}`" not in text[order[-2][1]:]] == []
@@ -859,16 +846,22 @@ def _changelog():
   text = _text(ROOT / "CHANGELOG.md")
   headers = re.findall(r"^## \[(\d+\.\d+\.\d+)\](.*)$", text, re.M)
   assert [rest for v, rest in headers if v == "0.8.0"] == [" - 2026-10-18"]
+  assert "## [0.8.2]" not in text
+  assert text.count("## [Unreleased]") == 1
+  assert text.index("## [Unreleased]") < text.index(f"## [{headers[0][0]}]")
   assert [v for v, rest in headers if v != "0.8.0" and not re.fullmatch(rf" - {ISO}", rest)] == []
   assert "## [0.7.0] - 2026-10-14" in text
-  section = re.search(r"^## \[0\.8\.0\] - 2026-10-18\n(.*?)(?=^## \[)", text, re.M | re.S).group(1)
+  match = re.search(r"^## \[0\.8\.0\] - 2026-10-18\n(.*?)(?=^## \[)", text, re.M | re.S)
+  assert match is not None, "CHANGELOG.md: no 0.8.0 section"
+  section = match.group(1)
   added, fixed = (re.search(rf"^### {h}\n(.*?)(?=^###|\Z)", section, re.M | re.S) for h in ("Added", "Fixed"))
-  assert fixed is not None
+  assert added is not None, "CHANGELOG.md: 0.8.0 section has no ### Added"
+  assert fixed is not None, "CHANGELOG.md: 0.8.0 section has no ### Fixed"
   assert 'pip install "rand-engine[faker]"' in added.group(1)
 
 
 def _llms():
-  text = _text(ROOT / "llms.txt")
+  text = _text(ROOT / "rand_engine" / "llms.txt")
   links = LINK.findall(text)
   pages = [u[len(SITE):] for u in links if u.startswith(SITE)]
   assert pages and [u for u in links if u.startswith(REPO_BLOB) and "/docs/" in u] == []
@@ -883,7 +876,7 @@ def _llms():
 
 def test_llms_points_agents_at_the_api_writer_error_builder_domain_and_case_destinations():
   """llms.txt advertises rendered destinations for each discovery route and every runnable case file."""
-  links = set(LINK.findall(_text(ROOT / "llms.txt")))
+  links = set(LINK.findall(_text(ROOT / "rand_engine" / "llms.txt")))
   assert {
       f"{SITE}reference/",
       f"{SITE}3_WRITING_FILES/",
@@ -937,7 +930,7 @@ def _prepared_texts(input_root: Path, public_root: Path) -> dict[str, str]:
 
 def test_docs_preparation_stable_keeps_ordinary_install_and_principal_routes(tmp_path):
   """Stable preparation retains ordinary package installation and the principal source authority."""
-  source_paths = [README, ROOT / "llms.txt", SKILL, ROOT / "mkdocs.yml", *sorted(DOCS.glob("**/*.md"))]
+  source_paths = [README, ROOT / "rand_engine" / "llms.txt", SKILL, ROOT / "mkdocs.yml", *sorted(DOCS.glob("**/*.md"))]
   before = {path: path.read_bytes() for path in source_paths}
   input_root, public_root = _prepare_docs(tmp_path)
   assert {path: path.read_bytes() for path in source_paths} == before
@@ -948,16 +941,15 @@ def test_docs_preparation_stable_keeps_ordinary_install_and_principal_routes(tmp
   assert any(REPO_MASTER in text for text in texts.values())
   mirror = public_root / "skills" / "rand-engine" / "SKILL.md"
   assert mirror.read_bytes() == SKILL.read_bytes()
+  assert (public_root / "llms.txt").read_bytes() == (ROOT / "rand_engine" / "llms.txt").read_bytes()
 
 
-def _docs_site_module():
-  """Load the documentation preparation authority without a network boundary."""
-  spec = importlib.util.spec_from_file_location("docs_site", ROOT / "scripts" / "docs_site.py")
-  assert spec is not None and spec.loader is not None
-  module = importlib.util.module_from_spec(spec)
-  sys.modules[spec.name] = module
-  spec.loader.exec_module(module)
-  return module
+def test_context7_json_scopes_the_indexed_folders():
+  """`context7.json` at the root names the project and indexes docs only."""
+  config = json.loads((ROOT / "context7.json").read_text(encoding="utf-8"))
+  assert config["projectTitle"] == "rand-engine"
+  assert "docs" in config["folders"]
+  assert {"specs", "tests", "benchmarks", "evals"} <= set(config["excludeFolders"])
 
 
 def test_docs_site_preparation_works_without_tomllib_or_tomli(tmp_path):
@@ -992,7 +984,7 @@ def test_compatibility_docs_state_the_supported_bounds():
       "requires Python 3.11 or newer", "tests Python 3.11 through 3.14",
       "pandas `>=2.2,<4`", "pyarrow `>=19`", "numpy `>=1.26`", "Faker is uncapped",
       "Spark 3.5 and 4.x", "Windows Spark skip",
-      "`distincts_map`, `distincts_map_prop`, `distincts_multi_map`, and `complex_distincts` are refused"]:
+      "`choice_map`, `weighted_choice_map`, `choice_levels`, and `compose` are refused"]:
     assert expected in page
   assert "Python 3.10" not in page
   spark = words(DOCS / "2_SPARK_GENERATOR.md")
@@ -1002,7 +994,271 @@ def test_compatibility_docs_state_the_supported_bounds():
 def test_docs_workflow_deploys_pages_from_master_only():
   """The deploy job's gate and the whole workflow name master as the only deploying branch."""
   text = _text(ROOT / ".github" / "workflows" / "docs.yml")
-  deploy = re.search(r"^  deploy:\n(?:    .*\n|\n)*", text, re.M).group(0)
-  gate = re.search(r"^    if: (.*)$", deploy, re.M).group(1)
+  match = re.search(r"^  deploy:\n(?:    .*\n|\n)*", text, re.M)
+  assert match is not None, "docs.yml: no deploy job"
+  deploy = match.group(0)
+  match = re.search(r"^    if: (.*)$", deploy, re.M)
+  assert match is not None, "docs.yml: deploy job has no if gate"
+  gate = match.group(1)
   assert gate == "github.event_name == 'push' && github.ref == 'refs/heads/master'"
   assert set(re.findall(r"refs/heads/[\w./-]+", text)) == {"refs/heads/master"}
+
+
+SPEED_SCAN = ["README.md", "rand_engine/llms.txt", "rand_engine/cli.py", "rand_engine/cases/faker.py.txt",
+              "docs/explanation.md", "docs/5_RECIPES.md", "docs/comparison.md", "mkdocs.yml",
+              "skills/rand-engine/SKILL.md", "pyproject.toml", "rand_engine/__init__.py", "AGENTS.md"]
+SPEED_WORDS = re.compile(r"\bfastest\b|\bvery fast\b|\bfast\b|numpy speed|\bslow\b", re.I)
+
+
+def test_public_texts_carry_no_unmeasured_speed_claim():
+  hits = []
+  for name in SPEED_SCAN:
+    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"^```.*?^```", lambda m: "\n" * m.group(0).count("\n"), _text(ROOT / name), flags=re.M | re.S))
+    hits += [f"{name}:{n}: {line.strip()}" for n, line in enumerate(prose.splitlines(), 1) if SPEED_WORDS.search(line)]
+  assert hits == []
+
+
+def nav_pages() -> list[str]:
+  text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+  return sorted(set(re.findall(r"^\s+- [^:\n]+: ([\w/-]+\.md)(?:#\S*)?$", text, re.M)) - {"index.md"})
+
+
+def test_every_nav_page_but_home_has_its_own_search_description():
+  match = re.search(r"^site_description: (.+)$", (ROOT / "mkdocs.yml").read_text(encoding="utf-8"), re.M)
+  assert match is not None, "mkdocs.yml: no site_description line"
+  site = match.group(1)
+  pages = nav_pages()
+  assert len(pages) == 17
+  descriptions = {}
+  for page in pages:
+    match = re.match(r"---\n(.*?)\n---\n", (DOCS / page).read_text(encoding="utf-8"), re.S)
+    assert match is not None, f"{page}: no front matter"
+    front = match.group(1)
+    description = re.search(r"^description: (.+)$", front, re.M)
+    assert description is not None, f"{page}: no description line in front matter"
+    value = description.group(1)
+    assert value[0] in "\"'" or not re.search(r": | #", value), f"{page}: an unquoted description holding ': ' or ' #' is not one YAML value"
+    descriptions[page] = value.strip("\"'")
+  assert {page: 50 <= len(text) <= 160 for page, text in descriptions.items()} == dict.fromkeys(pages, True)
+  assert len(set(descriptions.values()) | {site}) == 18
+
+
+GENERATOR = ROOT / "scripts" / "catalog_artifacts.py"
+SCHEMA = ROOT / "rand_engine" / "randspec.schema.json"
+MARKED = {
+    "docs/1_DATA_GENERATOR.md": "methods",
+    "docs/2_SPARK_GENERATOR.md": "spark-methods",
+    "skills/rand-engine/SKILL.md": "skill-methods",
+    "rand_engine/llms.txt": "grammar",
+}
+ARTIFACTS = ["rand_engine/randspec_types.py", "rand_engine/randspec.schema.json", *MARKED]
+
+
+@pytest.fixture(scope="module")
+def drifted():
+  """The repo-relative artifact paths `catalog_artifacts.py --check` reports."""
+  result = subprocess.run([sys.executable, str(GENERATOR), "--check"], cwd=ROOT, capture_output=True, text=True,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+  assert result.returncode in (0, 1), result.stderr
+  assert (result.returncode == 1) == bool(result.stdout.strip()), result.stdout
+  return result.stdout.split()
+
+
+@pytest.mark.parametrize("artifact", ARTIFACTS)
+def test_generated_artifact_equals_the_generators_output(artifact, drifted):
+  """Each committed artifact exists and is not among the paths `--check` reports as drifted."""
+  assert (ROOT / artifact).is_file()
+  assert artifact not in drifted
+
+
+@pytest.mark.parametrize("artifact, name", MARKED.items())
+def test_marker_block_has_exactly_one_begin_and_one_end_line(artifact, name):
+  """A file holds one `begin` and one `end` line of its catalog block."""
+  lines = [line.strip() for line in _text(ROOT / artifact).splitlines()]
+  assert lines.count(f"<!-- catalog:{name}:begin -->") == 1
+  assert lines.count(f"<!-- catalog:{name}:end -->") == 1
+
+
+def test_catalog_method_summary_is_one_unique_line_and_the_skill_produces_cell_equals_it():
+  """Each catalog method has a one-line summary of at most 60 characters, no two share one, and each SKILL row's Produces cell is that summary."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  summaries = {name: method.summary for name, method in METHOD_CATALOG.items()}
+  for name, summary in summaries.items():
+    assert isinstance(summary, str) and summary, name
+    assert "\n" not in summary and len(summary) <= 60 and not summary.endswith("."), name
+  assert len(set(summaries.values())) == len(summaries)
+  rows = _table_rows(SKILL, ("Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"))
+  produces = {name: cells[4] for cells in rows for name in re.findall(r"`(\w+)`", cells[0])}
+  assert produces
+  for name, cell in produces.items():
+    assert cell == summaries[name], name
+
+
+HUMAN_HEADERS = ("Method", "Required parameters", "Optional parameters", "Column fields")
+SKILL_HEADERS = (*HUMAN_HEADERS, "Produces", "Spark")
+
+
+def _cell_names(cell: str) -> set[str]:
+  """The parameter names of a table cell: the backticked word that opens each comma-separated item."""
+  return set(re.findall(r"(?:^|, )`(\w+)` \(", cell))
+
+
+def test_generated_tables_and_card_list_every_method_once_with_the_catalog_parameters():
+  """docs/1's table, SKILL.md's table and the llms.txt card name each catalog method exactly once, and each table row's required and optional names are the catalog's."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  expected = {name: ({p.name for p in m.params if p.required}, {p.name for p in m.params if not p.required})
+              for name, m in METHOD_CATALOG.items()}
+  for path, headers in ((DOCS / "1_DATA_GENERATOR.md", HUMAN_HEADERS), (SKILL, SKILL_HEADERS)):
+    rows = _table_rows(path, headers)
+    assert sorted(cells[0].strip("`") for cells in rows) == sorted(METHOD_CATALOG), path.name
+    assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2])) for cells in rows} == expected, path.name
+  card = [line.split(": ", 1)[0] for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines() if ": " in line]
+  assert sorted(name for name in card if name in METHOD_CATALOG) == sorted(METHOD_CATALOG)
+
+
+def test_skill_constant_and_pk_rows_state_only_what_the_library_accepts():
+  """The `constant` row says its value is a scalar and the `pk` row prints no default for `domain` and `key`."""
+  lines = {line.strip() for line in _text(SKILL).splitlines()}
+  assert "| `constant` | `value` (scalar) | — | — | the same scalar in every row | refused |" in lines
+  assert ("| `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), "
+          "`domain` (int), `key` (int), `format` (text) | — | unique keys | yes |") in lines
+
+
+def _schema() -> dict:
+  return json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+
+def _column_schema(schema: dict) -> dict:
+  column = schema["additionalProperties"]
+  if "$ref" in column:
+    node = schema
+    for part in column["$ref"].removeprefix("#/").split("/"):
+      node = node[part]
+    return node
+  return column
+
+
+def test_schema_states_the_draft_2020_12_grammar_of_a_spec():
+  """A spec is an object of columns; a column needs a method from the catalog's names, and each method has one if/then."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  schema = _schema()
+  assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+  assert schema["type"] == "object"
+  column = _column_schema(schema)
+  assert column["type"] == "object"
+  assert "method" in column["required"]
+  assert sorted(column["properties"]["method"]["enum"]) == sorted(METHOD_CATALOG)
+  assert column.get("additionalProperties") is False or column.get("unevaluatedProperties") is False
+  branches = column["allOf"]
+  assert sorted(b["if"]["properties"]["method"]["const"] for b in branches) == sorted(METHOD_CATALOG)
+  assert all("then" in b for b in branches)
+
+
+def _json_rows(rows):
+  return [row for row in rows if _is_json(row["spec"])]
+
+
+def _is_json(spec) -> bool:
+  try:
+    return json.loads(json.dumps(spec, allow_nan=False)) == spec
+  except (TypeError, ValueError):
+    return False
+
+
+def _node_at(row):
+  """The node the row's path ends in, its method's parameters, and the last path name; None when the path leaves the data."""
+  from rand_engine.validators.catalog import COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG
+
+  spec, column = row["spec"], row["column"]
+  node = spec.get(column) if isinstance(spec, dict) else None
+  *walk, last = row["path"].split(".")[1:] or [None]
+  if last is None or not isinstance(node, dict):
+    return None
+  params = ()
+  for segment in (*walk, None):
+    method = METHOD_CATALOG.get(node.get("method")) if isinstance(node.get("method"), str) and not params else None
+    if method is not None:
+      known = {p.name: p for p in (*method.params, *COLUMN_PARAMS)}
+    else:
+      known = {p.name: p for p in params}
+    if segment is None:
+      return node, method, known, last, bool(method) and method.cols_required, set(COLUMN_KEYS) if method else set()
+    name, index = re.fullmatch(r"(\w+)(?:\[(\d+)\])?", segment).groups()
+    child = node.get(name)
+    if index is not None and isinstance(child, list) and int(index) < len(child):
+      child = child[int(index)]
+    if not isinstance(child, dict):
+      return None
+    params = known[name].fields if name in known else ()
+    node = child
+
+
+def _expressible(row) -> bool:
+  """True when the catalog, read on the value at the row's path, says the schema can refuse the row; spec-level codes stay as the code says."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+  from rand_engine.validators.spec_validator import BOUNDS
+
+  code = row["code"]
+  if code == "wrong_type" and row["path"] == row["column"]:
+    return not isinstance(row["spec"][row["column"]], dict)
+  if code == "wrong_type" and row["path"].endswith(".method") and row["path"].count(".") == 1:
+    return not isinstance(row["spec"][row["column"]]["method"], str)
+  if code not in ("missing_param", "unknown_method", "unknown_param", "wrong_type", "out_of_domain"):
+    return code in ("not_a_dict", "empty_spec", "missing_method", "unknown_key", "renamed", "legacy_kwargs")
+  found = _node_at(row)
+  if found is None:
+    return False
+  node, method, known, name, cols_required, keys = found
+  if code == "missing_param":
+    param = known.get(name)
+    return name not in node and (name == "method" or (param is not None and param.required) or (name == "cols" and cols_required))
+  if code == "unknown_method":
+    return name == "method" and not (isinstance(node.get("method"), str) and node["method"] in METHOD_CATALOG)
+  if code == "unknown_param":
+    return name in node and name not in known and name not in keys
+  param, value = known.get(name), node.get(name)
+  if param is None or name not in node or param.type is object:
+    return False
+  types = param.type if isinstance(param.type, tuple) else (param.type,)
+  typed = isinstance(value, param.type) and not (isinstance(value, bool) and bool not in types)
+  if code == "wrong_type":
+    return not typed
+  if not typed:
+    return False
+  return any(getattr(param, attr) is not None and bad(value, getattr(param, attr)) for attr, _, bad in BOUNDS) or (
+    param.enum is not None and value not in param.enum)
+
+
+def test_schema_accepts_every_valid_json_corpus_spec():
+  """The schema accepts each right row whose spec is JSON data."""
+  from tests.fixtures.f1_corpus_right import RIGHT
+
+  rows = _json_rows(RIGHT)
+  assert len(rows) >= 74
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert [row["id"] for row in rows if not validator.is_valid(row["spec"])] == []
+
+
+def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express():
+  """The schema refuses each wrong row whose spec is JSON data and whose NumPy code is a shape, type, key or declared-domain refusal."""
+  from tests.fixtures.f1_corpus_wrong import WRONG
+
+  rows = [row for row in _json_rows(WRONG) if _expressible(row)]
+  assert len(rows) >= 113
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert [row["id"] for row in rows if validator.is_valid(row["spec"])] == []
+
+
+def test_schema_accepts_an_empty_apply_list_and_refuses_a_named_function_like_the_library():
+  """`apply: []` is valid for the schema and the library alike; `apply: ["upper"]` is refused by both, the library with `apply_invalid`."""
+  from rand_engine.validators.spec_validator import check
+
+  column = {"method": "integer", "min": 0, "max": 9}
+  empty, named = {"c": {**column, "apply": []}}, {"c": {**column, "apply": ["upper"]}}
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert validator.is_valid(empty) and not validator.is_valid(named)
+  assert check(empty, "numpy") == []
+  assert "apply_invalid" in [record["code"] for record in check(named, "numpy")]

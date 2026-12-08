@@ -287,14 +287,14 @@ class TestDataQuality:
 
     def test_zero_padded_format_pandas(self):
         """Test zero-padded fields maintain format in pandas."""
-        spec = CommonRandSpecs.products()  # Has 8-digit sku with int_zfilled
+        spec = CommonRandSpecs.products()  # Has 8-digit sku with digit_string
         df = DataGenerator(spec, seed=42).size(50).get_df()
         # All should be 8 characters
         assert all(len(str(x)) == 8 for x in df['sku'])
 
     def test_zero_padded_format_spark(self, spark_session, spark_functions):
         """Test zero-padded fields maintain format in Spark."""
-        spec = CommonRandSpecs.products()  # Has 8-digit sku with int_zfilled
+        spec = CommonRandSpecs.products()  # Has 8-digit sku with digit_string
         df = SparkGenerator(spark_session, spark_functions, spec).size(50).get_df()
         spark_pandas = df.toPandas()
         # All should be 8 characters

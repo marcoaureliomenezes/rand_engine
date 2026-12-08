@@ -5,11 +5,10 @@ import pyarrow as pa
 
 from rand_engine.core._keys import Keys
 from rand_engine.core._spark_core import SparkCore
-from rand_engine.validators.advanced_validator import AdvancedValidator
-from rand_engine.validators.common_validator import CommonValidator
-from rand_engine.validators.exceptions import RandEngineError
-from rand_engine.validators.method_specs import METHOD_CATALOG
-
+from rand_engine.main.data_generator import resolve_size
+from rand_engine.validators.catalog import METHOD_CATALOG, call_args
+from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
+from rand_engine.validators.spec_validator import check
 
 
 class SparkGenerator:
@@ -26,7 +25,7 @@ class SparkGenerator:
   F : module
       The ``pyspark.sql.functions`` module.
   metadata : dict
-      RandSpec mapping each column to ``{"method": ..., "kwargs": ...}``. Validated at construction.
+      RandSpec mapping each column to ``{"method": ..., <parameters>}``. Validated at construction.
 
   Raises
   ------
@@ -38,34 +37,17 @@ class SparkGenerator:
   >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
   >>> from rand_engine import SparkGenerator  # doctest: +SKIP
   >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> SparkGenerator(spark, F, spec).size(100).get_df().count()  # doctest: +SKIP
   100
   """
 
   def __init__(self, spark, F, metadata, seed=None):
-    # Validação obrigatória - sempre executada
-    key_metadata = {}
-    if isinstance(metadata, dict):
-      key_metadata = {
-        column: config for column, config in metadata.items()
-        if isinstance(config, dict) and config.get("method") in ("pk", "fk")
-      }
-    if key_metadata:
-      ordinary_metadata = {
-        column: config for column, config in metadata.items()
-        if column not in key_metadata
-      }
-      errors = (
-        CommonValidator.validate_spark_spec(ordinary_metadata)
-        if ordinary_metadata else []
-      )
-      errors.extend(AdvancedValidator.validate(key_metadata))
-    else:
-      errors = CommonValidator.validate_spark_spec(metadata)
-    if errors:
-      CommonValidator._raise(errors, "SPARKGENERATOR")
-    
+    if records := check(metadata, "spark"):
+      raise SpecValidationError(records)
+    metadata = {str(k): v for k, v in metadata.items()}
+    key_metadata = {c: v for c, v in metadata.items() if v["method"] in ("pk", "fk")}
+
     self.spark = spark
     self.F = F
     self.metadata = metadata
@@ -89,21 +71,21 @@ class SparkGenerator:
     >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
     >>> from rand_engine import SparkGenerator  # doctest: +SKIP
     >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}  # doctest: +SKIP
-    >>> "integers" in SparkGenerator(spark, F, spec).map_methods()  # doctest: +SKIP
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}  # doctest: +SKIP
+    >>> "integer" in SparkGenerator(spark, F, spec).map_methods()  # doctest: +SKIP
     True
     """
     return {
-      "integers": SparkCore.gen_ints,
-      "int_zfilled": SparkCore.gen_ints_zfilled,
-      "floats": SparkCore.gen_floats,
-      "floats_normal": SparkCore.gen_floats_normal,
-      "distincts": SparkCore.gen_distincts,
-      "distincts_prop": SparkCore.gen_distincts_prop,
-      "unix_timestamps": SparkCore.gen_unix_timestamps,
+      "integer": SparkCore.gen_ints,
+      "digit_string": SparkCore.gen_ints_zfilled,
+      "float": SparkCore.gen_floats,
+      "normal": SparkCore.gen_floats_normal,
+      "choice": SparkCore.gen_distincts,
+      "weighted_choice": SparkCore.gen_distincts_prop,
+      "epoch_seconds": SparkCore.gen_unix_timestamps,
       "uuid4": SparkCore.gen_uuid4,
-      "booleans": SparkCore.gen_booleans,
-      "dates": SparkCore.gen_dates,
+      "boolean": SparkCore.gen_booleans,
+      "date_text": SparkCore.gen_dates,
       "pk": Keys.gen_pk,
       "fk": Keys.gen_fk,
     }
@@ -114,8 +96,9 @@ class SparkGenerator:
 
     Parameters
     ----------
-    size : int
-        Rows built by ``get_df``.
+    size : int or callable
+        Rows built by ``get_df``: a non-negative integer, or a callable returning one. A callable
+        is called once per ``get_df`` call.
 
     Returns
     -------
@@ -127,7 +110,7 @@ class SparkGenerator:
     >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
     >>> from rand_engine import SparkGenerator  # doctest: +SKIP
     >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}  # doctest: +SKIP
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}  # doctest: +SKIP
     >>> gen = SparkGenerator(spark, F, spec).size(100)  # doctest: +SKIP
     """
     self._size = size
@@ -146,21 +129,20 @@ class SparkGenerator:
     Raises
     ------
     RandEngineError
-        If ``size`` was not set.
+        If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
 
     Examples
     --------
     >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
     >>> from rand_engine import SparkGenerator  # doctest: +SKIP
     >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> SparkGenerator(spark, F, spec).size(100).get_df().count()  # doctest: +SKIP
     100
     """
-    if self._size is None:
-      raise RandEngineError("size not set: call .size(n) before get_df()")
+    size = resolve_size(self._size)
     mapped_methods = self.map_methods()
-    dataframe = self.spark.range(self._size)
+    dataframe = self.spark.range(size)
     source_index = next(
       f"__rand_engine_source_index_{index}"
       for index in range(len(self.metadata) + 1)
@@ -172,11 +154,12 @@ class SparkGenerator:
       if v["method"] in ("pk", "fk"):
         continue
       generator_method = mapped_methods[v["method"]]
-      dataframe = generator_method(self.spark, F=self.F, df=dataframe, col_name=k, **v.get("kwargs", {}))
+      defaults = METHOD_CATALOG[v["method"]].spark.get("defaults", {})
+      dataframe = generator_method(self.spark, F=self.F, df=dataframe, col_name=k, **{**defaults, **call_args(v)})
     if self._key_metadata:
       if "id" in self._key_metadata:
         dataframe = dataframe.drop("id")
-      dataframe = self._add_key_columns(dataframe, source_index)
+      dataframe = self._add_key_columns(dataframe, source_index, size)
       return dataframe.select(*(
         self.F.col(f"`{column.replace('`', '``')}`").alias(column)
         for column in self.metadata
@@ -187,28 +170,26 @@ class SparkGenerator:
     return dataframe
 
 
-  def _add_key_columns(self, dataframe, source_index):
+  def _add_key_columns(self, dataframe, source_index, size):
     """Build stateless key columns from the source indexes carried by Spark."""
     from pyspark.sql.types import LongType, StringType, StructField, StructType
 
     key_metadata = self._key_metadata
     key_seed = self._key_seed
     for column, config in key_metadata.items():
-      if config["method"] != "fk" or self._size == 0:
+      if config["method"] != "fk" or size == 0:
         continue
-      kwargs = config.get("kwargs", {})
-      born_before = kwargs.get("born_before")
+      born_before = config.get("born_before")
       if born_before is None:
         continue
       eligible = Keys._eligible_parent_counts(
-        np.asarray([0], dtype=np.int64), kwargs["parent_size"], born_before
+        np.asarray([0], dtype=np.int64), config["parent_size"], born_before
       )
       if not eligible[0]:
         raise RandEngineError(f"fk column '{column}' has a child with no eligible parent")
 
     def key_field(column, config):
-      kwargs = config.get("kwargs", {})
-      arrow_type = METHOD_CATALOG[config["method"]].arrow_types(kwargs)[0]
+      arrow_type = METHOD_CATALOG[config["method"]].out(config)[0]
       return StructField(column, StringType() if pa.types.is_string(arrow_type) else LongType(), False)
 
     schema = StructType([
@@ -221,7 +202,7 @@ class SparkGenerator:
         indexes = batch[source_index].to_numpy(dtype=np.int64)
         values = {source_index: indexes}
         for column, config in key_metadata.items():
-          kwargs = config.get("kwargs", {})
+          kwargs = call_args(config)
           if config["method"] == "pk":
             values[column] = Keys._pk_at(
               indexes, int(indexes.min()) if indexes.size else 0,

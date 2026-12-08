@@ -1,42 +1,93 @@
 # rand-engine
 
-Synthetic data, very fast, from a declarative `RandSpec` — for batch and streaming, on any platform. The core is Python + NumPy; Spark is supported, never required, and Faker composes on top.
+Test data for your pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys match, files or a dict stream, the same rows for the same seed.
 
 [![PyPI](https://img.shields.io/pypi/v/rand-engine)](https://pypi.org/project/rand-engine/)
 [![Python](https://img.shields.io/pypi/pyversions/rand-engine)](https://pypi.org/project/rand-engine/)
 [![License](https://img.shields.io/pypi/l/rand-engine)](https://github.com/marcoaureliomenezes/rand_engine/blob/master/LICENSE)
 [![Tests](https://img.shields.io/github/actions/workflow/status/marcoaureliomenezes/rand_engine/test_on_push.yml)](https://github.com/marcoaureliomenezes/rand_engine/actions)
 
-## Install
-
 ```bash
 pip install rand-engine
 pip install "rand-engine[faker]"  # optional: Faker pools
 ```
 
-## 30-second example
+## One dict in, one DataFrame out
 
-A spec maps each column to a `method` and its `kwargs`; the seed makes it reproducible.
+A spec maps each column to a `method` and its parameters; the seed makes it reproducible.
 
 ```python
 from rand_engine import DataGenerator
 
 spec = {
-    "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-    "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}},
-    "plan": {"method": "distincts_prop", "kwargs": {"distincts": {"free": 8, "pro": 2}}},
-    "signup": {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
+    "order_id": {"method": "pk", "start": 1},
+    "amount":   {"method": "float", "min": 5, "max": 200, "null_rate": 0.05},
+    "status":   {"method": "weighted_choice", "weights": {"paid": 9, "refunded": 1}},
+    "day":      {"method": "date_text", "start": "2024-01-01", "end": "2024-12-31"},
 }
-
-df = DataGenerator(spec, seed=42).size(1_000).get_df()
-assert df.shape == (1_000, 4) and df["age"].between(18, 80).all()
+df = DataGenerator(spec, seed=42).size(1_000_000).get_df()
+print(df.head(3))
+print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
+```
+```text
+   order_id  amount    status         day
+0         1  115.43  refunded  2024-02-01
+1         2  112.55      paid  2024-10-07
+2         3  155.24      paid  2024-08-04
+1000000 rows, 49750 null amounts
 ```
 
-## When to use it
+## Related tables: every order points at a real customer
 
-- Test data for pipelines, with nulls and anomalies on demand.
-- Related tables whose `pk` and `fk` keys stay consistent across batches, streams and files.
-- Event streams and files for queues, lakes, databases or Spark, at NumPy speed.
+```python
+customer_id = {"method": "pk", "start": 1, "format": "C-{:04d}"}
+customers = DataGenerator({"customer_id": customer_id}, seed=1).size(1_000).get_df()
+orders = DataGenerator({
+    "order_id":    {"method": "pk", "start": 1},
+    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 1_000},
+}, seed=2).size(5_000).get_df()
+print(orders.head(3))
+print("orphans:", int((~orders["customer_id"].isin(customers["customer_id"])).sum()))
+```
+```text
+   order_id customer_id
+0         1      C-0265
+1         2      C-0658
+2         3      C-0169
+orphans: 0
+```
+
+## An event stream, ready for Kafka
+
+```python
+import json
+from itertools import islice
+
+events = DataGenerator({
+    "event_id": {"method": "pk", "start": 1},
+    "kind":     {"method": "choice", "values": ["click", "view", "buy"]},
+    "amount":   {"method": "float", "min": 1, "max": 300},
+}, seed=7).size(100).stream_dict(min_throughput=500, max_throughput=1000)
+for event in islice(events, 3):
+    event.pop("timestamp_created")  # wall-clock field added by stream_dict
+    print(json.dumps(event))        # or producer.send("events", json.dumps(event).encode())
+```
+```text
+{"event_id": 1, "kind": "click", "amount": 214.26}
+{"event_id": 2, "kind": "click", "amount": 101.15}
+{"event_id": 3, "kind": "view", "amount": 271.0}
+```
+
+## Which tool?
+
+| Tool | Reach for it when | You get |
+|---|---|---|
+| **rand-engine** | you need test data for pipelines from one spec: DataFrames, files, streams and related tables | pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams, `pk`/`fk` keys |
+| [Faker](https://github.com/joke2k/faker) | you need fake values such as names, addresses and text, to fill a database or stress test | one value per `fake.<kind>()` call; use both with `pip install "rand-engine[faker]"` |
+| [Mimesis](https://github.com/lk-geimfari/mimesis) | you need fake but realistic values in several languages | 47 locales, schema-based generators, related data with foreign keys |
+| [dbldatagen](https://github.com/databrickslabs/dbldatagen) | your data is made with Spark in the Databricks environment | Spark DataFrames from a code specification; repeatable multi-table data with consistent primary and foreign keys |
+
+Scope table and benchmarks: [comparison page](https://marcoaureliomenezes.github.io/rand_engine/comparison/).
 
 ## Get-started starters
 
@@ -46,7 +97,7 @@ assert df.shape == (1_000, 4) and df["age"].between(18, 80).all()
 - `lake`: `pk`/`fk` related tables written to a Parquet lake.
 - `kafka`: an event stream for Kafka, JSON lines to stdout by default.
 - `databricks`: a Spark/Databricks notebook on native `SparkGenerator`.
-- `faker`: Faker pools sampled at NumPy speed through `RandSpecs.faker_pool`.
+- `faker`: Faker pools sampled through `RandSpecs.faker_pool`.
 
 The optional `agent` starter writes `AGENTS.md` with package-use context for an existing project:
 

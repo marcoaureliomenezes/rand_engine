@@ -17,6 +17,10 @@ def _helper(name):
   return helper
 
 
+def _records(error):
+  return [(e["code"], e["path"]) for e in error.value.errors]
+
+
 def _numpy_state_equal(left, right):
   return (
       left[0] == right[0]
@@ -47,36 +51,34 @@ SUPPORTED_SCHEMA = pa.schema([
 
 
 EXPECTED_SCHEMA_SPEC = {
-    "flag": {"method": "booleans", "kwargs": {"true_prob": 0.5}},
-    "i8": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "int8"}},
-    "i16": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "int16"}},
-    "i32": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "int32"}},
-    "i64": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "int64"}},
-    "u8": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "uint8"}},
-    "u16": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "uint16"}},
-    "u32": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "uint32"}},
-    "u64": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "uint64"}},
-    "f32": {"method": "floats", "kwargs": {"min": 0, "max": 1, "decimals": 2}},
-    "f64": {"method": "floats", "kwargs": {"min": 0, "max": 1, "decimals": 2}},
-    "text": {"method": "uuid4", "kwargs": {}},
-    "large_text": {"method": "uuid4", "kwargs": {}},
+    "flag": {"method": "boolean", "true_rate": 0.5},
+    "i8": {"method": "integer", "min": 0, "max": 100, "int_type": "int8"},
+    "i16": {"method": "integer", "min": 0, "max": 100, "int_type": "int16"},
+    "i32": {"method": "integer", "min": 0, "max": 100, "int_type": "int32"},
+    "i64": {"method": "integer", "min": 0, "max": 100, "int_type": "int64"},
+    "u8": {"method": "integer", "min": 0, "max": 100, "int_type": "uint8"},
+    "u16": {"method": "integer", "min": 0, "max": 100, "int_type": "uint16"},
+    "u32": {"method": "integer", "min": 0, "max": 100, "int_type": "uint32"},
+    "u64": {"method": "integer", "min": 0, "max": 100, "int_type": "uint64"},
+    "f32": {"method": "float", "min": 0, "max": 1, "decimals": 2},
+    "f64": {"method": "float", "min": 0, "max": 1, "decimals": 2},
+    "text": {"method": "uuid4"},
+    "large_text": {"method": "uuid4"},
     "day32": {
-        "method": "dates",
-        "kwargs": {"start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d"},
+        "method": "date_text",
+        "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d",
     },
     "day64": {
-        "method": "dates",
-        "kwargs": {"start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d"},
+        "method": "date_text",
+        "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d",
     },
     "moment": {
-        "method": "dates",
-        "kwargs": {
-            "start": "2000-01-01",
-            "end": "2030-12-31",
-            "date_format": "%Y-%m-%d %H:%M:%S",
-        },
+        "method": "date_text",
+        "start": "2000-01-01",
+        "end": "2030-12-31",
+        "date_format": "%Y-%m-%d %H:%M:%S",
     },
-    "nothing": {"method": "constant", "kwargs": {"value": None}},
+    "nothing": {"method": "constant", "value": None},
 }
 
 
@@ -110,36 +112,36 @@ def test_from_schema_maps_every_supported_arrow_type_and_generates_declared_outp
   assert frame["nothing"].tolist() == [None] * 4
 
 
-def test_from_schema_merges_kwargs_but_whole_method_overrides_replace_defaults():
+def test_from_schema_merges_flat_overrides_but_whole_method_overrides_replace_defaults():
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("count", pa.int16()), pa.field("amount", pa.decimal128(12, 2))])
   overrides = {
-      "count": {"kwargs": {"min": 7}, "null_rate": 0.25},
-      "amount": {"method": "constant", "kwargs": {"value": "12.34"}},
+      "count": {"min": 7, "null_rate": 0.25},
+      "amount": {"method": "constant", "value": "12.34"},
   }
 
   spec = from_schema(schema, overrides=overrides)
 
   assert spec == {
       "count": {
-          "method": "integers",
-          "kwargs": {"min": 7, "max": 100, "int_type": "int16"},
+          "method": "integer",
+          "min": 7, "max": 100, "int_type": "int16",
           "null_rate": 0.25,
       },
-      "amount": {"method": "constant", "kwargs": {"value": "12.34"}},
+      "amount": {"method": "constant", "value": "12.34"},
   }
 
 
 def test_from_schema_copies_schema_and_nested_override_inputs():
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("value", pa.int32(), metadata={b"source": b"caller"})])
-  overrides = {"value": {"kwargs": {"min": 9}, "transformers": [str]}}
+  overrides = {"value": {"min": 9, "apply": [str]}}
   schema_before = schema.serialize().to_pybytes()
   overrides_before = copy.deepcopy(overrides)
 
   result = from_schema(schema, overrides=overrides)
-  result["value"]["kwargs"]["min"] = 77
-  result["value"]["transformers"].append(int)
+  result["value"]["min"] = 77
+  result["value"]["apply"].append(int)
 
   assert schema.serialize().to_pybytes() == schema_before
   assert overrides == overrides_before
@@ -149,27 +151,32 @@ def test_from_schema_copies_schema_and_nested_override_inputs():
 def test_from_schema_refuses_non_schema_inputs(invalid):
   from_schema = _helper("from_schema")
 
-  with pytest.raises(SpecValidationError, match="pyarrow.Schema"):
+  with pytest.raises(SpecValidationError) as error:
     from_schema(invalid)
+  assert _records(error) == [("not_a_dict", "schema")]
 
 
 def test_from_schema_refuses_unknown_or_incomplete_overrides():
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("count", pa.int16())])
 
-  with pytest.raises(SpecValidationError, match="missing"):
-    from_schema(schema, overrides={"missing": {"kwargs": {"min": 1}}})
-  with pytest.raises(SpecValidationError, match="count"):
+  with pytest.raises(SpecValidationError) as error:
+    from_schema(schema, overrides={"missing": {"min": 1}})
+  assert _records(error) == [("unknown_key", "missing")]
+  with pytest.raises(SpecValidationError) as error:
     from_schema(schema, overrides={"count": {"method": "constant"}})
+  assert _records(error) == [("missing_param", "count.value")]
 
 
 def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
   from_schema = _helper("from_schema")
 
-  with pytest.raises(SpecValidationError, match=r"amount.*decimal.*override"):
+  with pytest.raises(SpecValidationError) as error:
     from_schema(pa.schema([pa.field("amount", pa.decimal128(12, 2))]))
-  with pytest.raises(SpecValidationError, match=r"duplicate.*code|code.*duplicate"):
+  assert _records(error) == [("missing_method", "amount.method")]
+  with pytest.raises(SpecValidationError) as error:
     from_schema(pa.schema([pa.field("code", pa.int8()), pa.field("code", pa.int16())]))
+  assert _records(error) == [("duplicate_output", "code")]
 
 
 @pytest.mark.parametrize(
@@ -189,10 +196,11 @@ def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
 def test_from_schema_requires_complete_overrides_for_every_unsupported_family(arrow_type, type_name):
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("payload", arrow_type)])
-  override = {"payload": {"method": "constant", "kwargs": {"value": "literal"}}}
+  override = {"payload": {"method": "constant", "value": "literal"}}
 
-  with pytest.raises(SpecValidationError, match=rf"payload.*{type_name}.*override"):
+  with pytest.raises(SpecValidationError) as error:
     from_schema(schema)
+  assert _records(error) == [("missing_method", "payload.method")]
 
   assert from_schema(schema, overrides=override) == override
 
@@ -204,52 +212,54 @@ def test_from_schema_requires_complete_overrides_for_every_unsupported_family(ar
 def test_from_schema_refuses_installed_extension_types_unless_completely_overridden(arrow_type, type_name):
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("payload", arrow_type)])
-  override = {"payload": {"method": "constant", "kwargs": {"value": "literal"}}}
+  override = {"payload": {"method": "constant", "value": "literal"}}
 
-  with pytest.raises(SpecValidationError, match=rf"payload.*{type_name}.*override"):
+  with pytest.raises(SpecValidationError) as error:
     from_schema(schema)
+  assert _records(error) == [("missing_method", "payload.method")]
 
   assert from_schema(schema, overrides=override) == override
 
 
-def test_from_schema_validates_the_semantics_of_merged_kwargs_overrides():
+def test_from_schema_validates_the_semantics_of_merged_overrides():
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("count", pa.int16())])
 
-  with pytest.raises(SpecValidationError, match=r"count.*min.*max"):
-    from_schema(schema, overrides={"count": {"kwargs": {"min": 101}}})
+  with pytest.raises(SpecValidationError) as error:
+    from_schema(schema, overrides={"count": {"min": 101}})
+  assert _records(error) == [("out_of_domain", "count.max")]
 
 
 def test_from_schema_refuses_a_methodless_override_for_an_unsupported_type():
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("payload", pa.binary())])
 
-  with pytest.raises(SpecValidationError, match=r"payload.*binary.*method|payload.*complete.*override"):
-    from_schema(schema, overrides={"payload": {"kwargs": {"value": b"raw"}}})
+  with pytest.raises(SpecValidationError) as error:
+    from_schema(schema, overrides={"payload": {"value": b"raw"}})
+  assert _records(error) == [("missing_method", "payload.method")]
 
 
-@pytest.mark.parametrize("overrides", [[], {"value": []}])
-def test_from_schema_refuses_malformed_override_shapes(overrides):
+@pytest.mark.parametrize("overrides, expected", [([], [("not_a_dict", "overrides")]), ({"value": []}, [("not_a_dict", "value")])])
+def test_from_schema_refuses_malformed_override_shapes(overrides, expected):
   from_schema = _helper("from_schema")
   schema = pa.schema([pa.field("value", pa.int32())])
 
-  with pytest.raises(SpecValidationError, match="override"):
+  with pytest.raises(SpecValidationError) as error:
     from_schema(schema, overrides=overrides)
+  assert _records(error) == expected
 
 
 def test_faker_pool_has_a_seeded_literal_pool_and_returns_an_ordinary_spec():
   faker_pool = _helper("faker_pool")
   expected = {
-      "method": "distincts",
-      "kwargs": {
-          "distincts": [
-              "Sr. Miguel Rezende",
-              "Brayan Nascimento",
-              "Luiz Otávio Pacheco",
-              "Thiago Cunha",
-              "Caio Lopes",
-          ]
-      },
+      "method": "choice",
+      "values": [
+          "Sr. Miguel Rezende",
+          "Brayan Nascimento",
+          "Luiz Otávio Pacheco",
+          "Thiago Cunha",
+          "Caio Lopes",
+      ],
   }
 
   first = faker_pool("name", locale="pt_BR", pool_size=5, seed=7)
@@ -258,7 +268,7 @@ def test_faker_pool_has_a_seeded_literal_pool_and_returns_an_ordinary_spec():
 
   assert first == expected
   assert second == expected
-  assert changed["kwargs"]["distincts"] == [
+  assert changed["values"] == [
       "Léo Garcia",
       "Gael Santos",
       "Bryan Carvalho",
@@ -284,7 +294,7 @@ def test_faker_pool_does_not_change_python_numpy_or_faker_global_rng_state():
 def test_faker_pool_is_materialized_before_generation(monkeypatch):
   faker_pool = _helper("faker_pool")
   spec = {"person": faker_pool("name", locale="pt_BR", pool_size=5, seed=7)}
-  expected_pool = set(spec["person"]["kwargs"]["distincts"])
+  expected_pool = set(spec["person"]["values"])
   real_import = builtins.__import__
 
   def refuse_faker(name, *args, **kwargs):

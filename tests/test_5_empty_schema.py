@@ -15,12 +15,12 @@ from rand_engine.validators.exceptions import RandEngineError
 
 EMPTY_SPEC = {
     "small": {
-        "method": "integers",
-        "kwargs": {"min": 0, "max": 9, "int_type": "int8"},
+        "method": "integer",
+        "min": 0, "max": 9, "int_type": "int8",
         "null_rate": 1,
     },
-    "missing": {"method": "constant", "kwargs": {"value": None}},
-    "label": {"method": "constant", "kwargs": {"value": "x"}},
+    "missing": {"method": "constant", "value": None},
+    "label": {"method": "constant", "value": "x"},
 }
 
 ARROW_SCHEMA = pa.schema(
@@ -129,7 +129,7 @@ def _null_constant_spec(value):
     return {
         "value": {
             "method": "constant",
-            "kwargs": {"value": value},
+            "value": value,
             "null_rate": 1,
         }
     }
@@ -142,6 +142,7 @@ def test_determinate_empty_saves_repeat_with_typed_files_and_no_rng(
 ):
     requests = _observe_numpy_requests(monkeypatch)
     writer = DataGenerator(EMPTY_SPEC, seed=7).size(0).write.format(format_type)
+    requests.clear()
     if file_count > 1:
         writer.option("numFiles", file_count)
 
@@ -173,11 +174,10 @@ def test_indeterminate_empty_transform_preserves_destination_without_calls(
 ):
     path = tmp_path / "existing.parquet"
     DataGenerator(
-        {"value": {"method": "constant", "kwargs": {"value": "original"}}}
+        {"value": {"method": "constant", "value": "original"}}
     ).size(1).write.format("parquet").save(str(path))
     before = path.read_bytes()
     transform_calls = []
-    requests = _observe_numpy_requests(monkeypatch)
 
     def arbitrary_transform(frame):
         transform_calls.append(len(frame))
@@ -185,19 +185,21 @@ def test_indeterminate_empty_transform_preserves_destination_without_calls(
 
     indeterminate_spec = {
         "small": {
-            "method": "integers",
-            "kwargs": {"min": 0, "max": 9, "int_type": "int8"},
+            "method": "integer",
+            "min": 0, "max": 9, "int_type": "int8",
         },
-        "label": {"method": "constant", "kwargs": {"value": "x"}},
+        "label": {"method": "constant", "value": "x"},
     }
-    error = _save_error(
+    requests = _observe_numpy_requests(monkeypatch)
+    writer = (
         DataGenerator(indeterminate_spec, seed=11)
         .size(0)
         .transformers([arbitrary_transform])
         .write.format("parquet")
-        .mode("overwrite"),
-        path,
+        .mode("overwrite")
     )
+    requests.clear()
+    error = _save_error(writer, path)
 
     assert (
         type(error),
@@ -223,7 +225,7 @@ def test_indeterminate_empty_transform_preserves_destination_without_calls(
 def test_constant_datetime_empty_parquet_keeps_nonempty_timestamp_carrier(
     tmp_path, monkeypatch, value, expected_type
 ):
-    spec = {"event_at": {"method": "constant", "kwargs": {"value": value}}}
+    spec = {"event_at": {"method": "constant", "value": value}}
     populated = _parquet_result(
         DataGenerator(spec, seed=41).size(1).write.format("parquet"),
         tmp_path / "populated",
@@ -248,7 +250,7 @@ def test_constant_datetime_empty_parquet_keeps_nonempty_timestamp_carrier(
     ids=["naive", "utc-aware"],
 )
 def test_constant_datetime_empty_type_equals_populated_type(tmp_path, value):
-    spec = {"event_at": {"method": "constant", "kwargs": {"value": value}}}
+    spec = {"event_at": {"method": "constant", "value": value}}
     types = [
         _parquet_result(
             DataGenerator(spec, seed=41).size(size).write.format("parquet"),
@@ -264,7 +266,7 @@ def test_constant_string_all_null_parquet_retains_declared_logical_type(tmp_path
     spec = {
         "label": {
             "method": "constant",
-            "kwargs": {"value": "declared"},
+            "value": "declared",
             "null_rate": 1,
         }
     }
@@ -315,7 +317,7 @@ def test_later_transformed_all_null_batch_reuses_concrete_carrier(tmp_path):
 
     result = _parquet_result(
         DataGenerator(
-            {"value": {"method": "constant", "kwargs": {"value": "declared"}}},
+            {"value": {"method": "constant", "value": "declared"}},
             seed=23,
         )
         .size(4)
@@ -403,10 +405,9 @@ def test_empty_callable_parquet_evaluates_one_lazy_schema_without_rng(
         return _null_constant_spec(value)
 
     requests = _observe_numpy_requests(monkeypatch)
-    result = _parquet_result(
-        DataGenerator(changing_spec, seed=13).size(0).write.format("parquet"),
-        tmp_path / "empty-callable",
-    )
+    writer = DataGenerator(changing_spec, seed=13).size(0).write.format("parquet")
+    requests.clear()
+    result = _parquet_result(writer, tmp_path / "empty-callable")
 
     assert (result, calls, requests) == (
         (
@@ -423,12 +424,12 @@ def test_constant_string_null_first_batch_keeps_schema_for_later_values(tmp_path
     spec = {
         "label": {
             "method": "constant",
-            "kwargs": {"value": "declared"},
+            "value": "declared",
             "null_rate": 0.5,
         }
     }
     writer = (
-        DataGenerator(spec, seed=3)
+        DataGenerator(spec, seed=18)
         .size(4)
         .write.format("parquet")
         .option("maxRowsPerBatch", 2)
@@ -450,7 +451,7 @@ def test_catalog_type_survives_first_all_null_batch_and_later_values(tmp_path):
         seen.append(len(frame))
         return frame.assign(label=None) if len(seen) == 1 else frame
 
-    spec = {"label": {"method": "constant", "kwargs": {"value": "declared"}}}
+    spec = {"label": {"method": "constant", "value": "declared"}}
     result = _parquet_result(
         DataGenerator(spec, seed=23)
         .size(4)
@@ -481,7 +482,7 @@ def test_transformer_added_column_null_then_values_preserves_destination(tmp_pat
 
     error = _save_error(
         DataGenerator(
-            {"label": {"method": "constant", "kwargs": {"value": "x"}}}, seed=19
+            {"label": {"method": "constant", "value": "x"}}, seed=19
         )
         .size(4)
         .transformers([add_note])

@@ -9,7 +9,6 @@ import os
 import platform
 import statistics
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -233,9 +232,9 @@ def _python_factories() -> dict[str, Callable[[], list[dict[str, Any]]]]:
   from rand_engine import DataGenerator
 
   spec = {
-      "value": {"method": "integers", "kwargs": {"min": 0, "max": 999_999}},
-      "tier": {"method": "distincts", "kwargs": {"distincts": ["bronze", "silver", "gold"]}},
-      "active": {"method": "booleans", "kwargs": {"true_prob": 0.5}},
+      "value": {"method": "integer", "min": 0, "max": 999_999},
+      "tier": {"method": "choice", "values": ["bronze", "silver", "gold"]},
+      "active": {"method": "boolean", "true_rate": 0.5},
   }
 
   def rand_engine() -> list[dict[str, Any]]:
@@ -259,9 +258,9 @@ def _spark_factories(spark: Any) -> dict[str, Callable[[], dict[str, Any]]]:
   from rand_engine import SparkGenerator
 
   spec = {
-      "ordinal": {"method": "pk", "kwargs": {"start": 0}},
-      "value": {"method": "integers", "kwargs": {"min": 0, "max": 999_999}},
-      "tier": {"method": "distincts", "kwargs": {"distincts": ["bronze", "silver", "gold"]}},
+      "ordinal": {"method": "pk", "start": 0},
+      "value": {"method": "integer", "min": 0, "max": 999_999},
+      "tier": {"method": "choice", "values": ["bronze", "silver", "gold"]},
   }
 
   def observe(frame: Any) -> dict[str, Any]:

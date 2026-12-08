@@ -32,13 +32,6 @@ def spark_session():
         pytest.skip("Spark tests not supported on Windows with Python 3.12+ (worker crashes)")
         return  # This line never executes, but helps static analyzers
     
-    # Arrow on Java 17 needs netty reflection and the java.nio opens
-    java_opts = (
-        "-Dio.netty.tryReflectionSetAccessible=true "
-        "--add-opens=java.base/java.nio=ALL-UNNAMED "
-        "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
-    )
-
     # Create SparkSession with optimized settings for tests
     spark = (
         SparkSession.builder
@@ -47,8 +40,6 @@ def spark_session():
         # Memory configuration for CI environments (prevents worker crashes)
         .config("spark.driver.memory", "1g")
         .config("spark.executor.memory", "1g")
-        .config("spark.driver.extraJavaOptions", java_opts)
-        .config("spark.executor.extraJavaOptions", java_opts)
         .config("spark.driver.maxResultSize", "512m")
         # Reduce partitions for faster tests
         .config("spark.sql.shuffle.partitions", "2")
@@ -121,14 +112,11 @@ def large_spark_df(spark_session):
 def spark_metadata_simple():
     """
     Simple metadata for basic Spark generation tests.
-    
-    Uses CommonRandSpecs.customers() as base and simplifies it.
     """
-    from rand_engine.examples import CommonRandSpecs
     return {
-        "id": dict(method="integers", kwargs=dict(min=1, max=100)),
-        "name": dict(method="distincts", kwargs=dict(distincts=["Alice", "Bob", "Charlie", "Diana"])),
-        "score": dict(method="floats", kwargs=dict(min=0.0, max=100.0, decimals=2))
+        "id": dict(method="integer", min=1, max=100),
+        "name": dict(method="choice", values=["Alice", "Bob", "Charlie", "Diana"]),
+        "score": dict(method="float", min=0.0, max=100.0, decimals=2)
     }
 
 
@@ -136,19 +124,15 @@ def spark_metadata_simple():
 def spark_metadata_complex():
     """
     Complex metadata for advanced Spark generation tests.
-    
-    Uses rand_engine.examples.spark_examples for reference patterns.
     """
-    from rand_engine.examples import CommonRandSpecs
-    # Use a modified version of CommonRandSpecs.employees() for testing
     return {
-        "user_id": dict(method="uuid4", kwargs={}),
-        "age": dict(method="integers", kwargs=dict(min=18, max=80)),
-        "height_cm": dict(method="floats_normal", kwargs=dict(mean=170.0, std=10.0, decimals=1)),
-        "is_active": dict(method="booleans", kwargs=dict(true_prob=0.75)),
-        "category": dict(method="distincts", kwargs=dict(distincts=["A", "B", "C", "D", "E"])),
-        "registration_date": dict(method="dates", kwargs=dict(start="2020-01-01", end="2024-12-31", date_format="%Y-%m-%d")),
-        "code": dict(method="int_zfilled", kwargs=dict(length=8))
+        "user_id": dict(method="uuid4"),
+        "age": dict(method="integer", min=18, max=80),
+        "height_cm": dict(method="normal", mean=170.0, std=10.0, decimals=1),
+        "is_active": dict(method="boolean", true_rate=0.75),
+        "category": dict(method="choice", values=["A", "B", "C", "D", "E"]),
+        "registration_date": dict(method="date_text", start="2020-01-01", end="2024-12-31", date_format="%Y-%m-%d"),
+        "code": dict(method="digit_string", length=8)
     }
 
 
@@ -158,25 +142,23 @@ def spark_metadata_all_types():
     Metadata covering all SparkCore generation methods.
     
     Useful for comprehensive integration tests.
-    Based on rand_engine.examples.spark_examples patterns.
     """
-    from rand_engine.examples import CommonRandSpecs
     return {
         # Numeric
-        "int_col": dict(method="integers", kwargs=dict(min=0, max=1000)),
-        "float_col": dict(method="floats", kwargs=dict(min=0.0, max=100.0, decimals=3)),
-        "normal_col": dict(method="floats_normal", kwargs=dict(mean=50.0, std=15.0, decimals=2)),
+        "int_col": dict(method="integer", min=0, max=1000),
+        "float_col": dict(method="float", min=0.0, max=100.0, decimals=3),
+        "normal_col": dict(method="normal", mean=50.0, std=15.0, decimals=2),
         
         # Identifiers
-        "uuid_col": dict(method="uuid4", kwargs={}),
-        "zint_col": dict(method="int_zfilled", kwargs=dict(length=10)),
+        "uuid_col": dict(method="uuid4"),
+        "zint_col": dict(method="digit_string", length=10),
         
         # Selection
-        "distinct_col": dict(method="distincts", kwargs=dict(distincts=["Option1", "Option2", "Option3"])),
-        "bool_col": dict(method="booleans", kwargs=dict(true_prob=0.5)),
+        "distinct_col": dict(method="choice", values=["Option1", "Option2", "Option3"]),
+        "bool_col": dict(method="boolean", true_rate=0.5),
         
         # Temporal
-        "date_col": dict(method="dates", kwargs=dict(start="2023-01-01", end="2023-12-31", date_format="%Y-%m-%d"))
+        "date_col": dict(method="date_text", start="2023-01-01", end="2023-12-31", date_format="%Y-%m-%d")
     }
 
 

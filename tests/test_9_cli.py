@@ -16,6 +16,7 @@ except ModuleNotFoundError:
 import pytest
 
 from rand_engine.cli import CASES
+from tests.conftest import ARROW_CONF
 
 RUNNABLE_SLUGS = ["test-data", "lake", "kafka", "databricks", "faker"]
 ALL_SLUGS = [*RUNNABLE_SLUGS, "agent"]
@@ -76,7 +77,7 @@ def test_list_prints_six_slugs_in_order_with_descriptions(capsys):
     "lake  pk/fk related tables written to a Parquet lake",
     "kafka  an event stream for Kafka: JSON lines to stdout by default, a producer block ready",
     "databricks  a Spark/Databricks notebook on native SparkGenerator",
-    "faker  Faker pools sampled at NumPy speed through RandSpecs.faker_pool",
+    "faker  Faker pools drawn once and sampled by NumPy through RandSpecs.faker_pool",
   ]
   for line, slug in zip(lines, ALL_SLUGS):
     assert line.startswith(slug)
@@ -152,6 +153,7 @@ def check_kafka(ns, out, tmp_path):
 
 def check_databricks(ns, out, tmp_path):
   assert 0 < ns["df"].count() <= 10**4
+  assert "netty" not in (tmp_path / "databricks-example.py").read_text(encoding="utf-8")
 
 
 def check_faker(ns, out, tmp_path):
@@ -161,20 +163,43 @@ def check_faker(ns, out, tmp_path):
 CHECKS = {"test-data": check_test_data, "lake": check_lake, "kafka": check_kafka, "databricks": check_databricks, "faker": check_faker}
 
 
-@pytest.mark.parametrize("slug", RUNNABLE_SLUGS)
-def test_scaffold_is_databricks_source_and_runs_producing_its_promise(slug, tmp_path, monkeypatch, capsys, request):
-  if slug == "databricks":
-    request.getfixturevalue("spark_session")
+@pytest.fixture
+def spark_guard(request):
+  if not request.param:
+    return None
+  return request.getfixturevalue("arrow_conf_restored")
+
+
+NOTEBOOK_ROWS = [
+  ("test-data", "plain", False),
+  ("lake", "notebook", False),
+  ("kafka", "notebook", False),
+  ("databricks", "notebook", True),
+  ("faker", "notebook", False),
+]
+
+
+@pytest.mark.parametrize(("slug", "expectation", "spark_guard"), NOTEBOOK_ROWS, indirect=["spark_guard"], ids=[r[0] for r in NOTEBOOK_ROWS])
+def test_starter_runs_producing_its_promise_with_its_notebook_expectation(slug, expectation, spark_guard, tmp_path, monkeypatch, capsys):
   assert run(["get-started", slug, "--out", str(tmp_path)]) == 0
   capsys.readouterr()
-  text = (tmp_path / f"{slug}-example.py").read_text(encoding="utf-8")
-  assert text.splitlines()[0] == "# Databricks notebook source"
-  assert "# COMMAND ----------" in text.splitlines()
+  lines = (tmp_path / f"{slug}-example.py").read_text(encoding="utf-8").splitlines()
+  if expectation == "notebook":
+    assert lines[0] == "# Databricks notebook source"
+    assert "# COMMAND ----------" in lines
+  else:
+    assert not [l for l in lines if l.startswith(("# Databricks notebook source", "# COMMAND ----------", "# MAGIC"))]
   monkeypatch.chdir(tmp_path)
   monkeypatch.setitem(sys.modules, "kafka", None)
   monkeypatch.setitem(sys.modules, "confluent_kafka", None)
   ns = runpy.run_path(str(tmp_path / f"{slug}-example.py"), run_name="__main__")
+  if spark_guard is not None:
+    assert spark_guard.conf.get(ARROW_CONF) == "true"
   CHECKS[slug](ns, capsys.readouterr().out, tmp_path)
+
+
+def test_databricks_tutorial_page_carries_no_netty_text():
+  assert "netty" not in (ROOT / "docs" / "tutorials" / "databricks.md").read_text(encoding="utf-8")
 
 
 def test_test_data_scaffold_runs_under_plain_python(tmp_path):

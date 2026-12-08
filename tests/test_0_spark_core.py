@@ -330,12 +330,10 @@ class TestSparkCoreNumeric:
             spark_functions,
             {
                 "value": {
-                    "method": "integers",
-                    "kwargs": {
-                        "min": 9007199254740993,
-                        "max": 9007199254740993,
-                        "int_type": "int64",
-                    },
+                    "method": "integer",
+                    "min": 9007199254740993,
+                    "max": 9007199254740993,
+                    "int_type": "int64",
                 }
             },
         )

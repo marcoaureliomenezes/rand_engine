@@ -1,8 +1,8 @@
 ---
 slug: data-generator
 title: DataGenerator
-tldr: "The pandas generator validates a RandSpec, owns its random generator, and returns DataFrames, files, file streams or an endless lossless record stream."
-summary: "DataGenerator(spec, seed) is the pandas composition root; size and transformers feed get_df, stream_dict, write and writeStream, with one owned NumPy generator, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values."
+tldr: "The pandas generator validates a RandSpec, proves one row per column, seeds each column apart, and returns DataFrames, files or record streams."
+summary: "DataGenerator(spec, seed) is the pandas composition root; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values."
 tags: [pandas, numpy, generator, dataframe]
 sources:
   - rand_engine/main/data_generator.py
@@ -13,23 +13,27 @@ sources:
 ## Role
 
 - The NumPy-first composition root: it returns pandas DataFrames and record dicts, while the file writers provide the built-in sinks ([[writers-and-streaming]]).
-- A user can build a small value pool with `RandSpecs.faker_pool` and pass it as a `distincts` column; Faker is optional and never called during generation ([[templates-and-examples]]).
+- A user can build a small value pool with `RandSpecs.faker_pool` and pass it as a `choice` column; Faker is optional and never called during generation ([[templates-and-examples]]).
 
 ## Construction and randomness
 
-- `DataGenerator(random_spec, seed=None)` accepts a RandSpec dict or a zero-argument callable and validates its current value at construction ([[rand-spec-grammar]]).
-- Each instance owns one `numpy.random.Generator` and one key seed, both derived from `seed`; generation never reads or resets NumPy's global random state.
-- The same seed, spec, size and writer batch configuration reproduce the same values.
-- A callable spec is evaluated once for each `get_df`, each stream microbatch and each final file of a batch save.
-- Output operations without `.size(n)` raise `RandEngineError`.
+- `DataGenerator(random_spec, seed=None)` accepts a RandSpec dict or a zero-argument callable and validates its current value at construction with the engine `check(spec, "numpy")`, raising `SpecValidationError` with every record ([[rand-spec-grammar]]). Its `random_spec` annotation is `Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict`, so a plain dict type-checks.
+- After validation, construction generates one row of every column through its method on a private generator that the instance's seed and key seed never feed, then applies the column's modifiers unless the column has `apply`; no transformer runs. Each column that cannot generate gives one `cannot_generate` record naming the column, its message the error's type and text, and the records raise together as `SpecValidationError`.
+- Anomaly values must keep their column's dtype, judged twice. At construction, a column without `apply` is judged on its method's dtype by that one-row check (`cannot_generate`); global transformers are set after construction, so anomaly values that fit only after a global transformer changes the dtype are refused there. At generation, modifiers run after the embedded and global transformers, and anomaly values the transformed column cannot keep raise `RandEngineError`, for any column.
+- Each column draws from its own four `numpy.random.Generator` streams — values, null mask, anomaly mask, anomaly pick — spawned from `SeedSequence([root entropy, crc32(key bytes)])`, where the root is `SeedSequence(seed)` and the key bytes are the column name's UTF-8 text for a `str`, else the byte `0xFF` then the UTF-8 text of `str(key)`; one function, `stream_key`, decides these bytes and the validator's collision check, which refuses two names whose crc32 is equal (`key_rule`). The streams are created once per column and persist across `get_df`, stream and writer calls; a `cols` column is keyed by its spec key, never an output name. Generation never reads or resets NumPy's global random state.
+- A column's seeded values do not change when another column is appended, inserted, removed or reordered, or when `null_rate` is added to it or to another column; renaming a column changes its values.
+- Chunk invariance: for `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`, `constant` and `uuid4`, with or without `null_rate` and `anomaly_rate`, ten `get_df` calls of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed, and `maxRowsPerBatch` files read back equal `get_df`. `poisson`, `zipf` and the four correlated methods are outside this guarantee.
+- The key seed is `generate_state(1)` of the root sequence; the values of `pk`, `fk` and `constant` do not depend on the column streams ([[pk-fk-constraints]]).
+- A callable spec is evaluated once for each `get_df`, each stream microbatch and each final file of a batch save; each evaluation is validated, and an invalid value raises `SpecValidationError` before any row. The one-row check runs only at construction.
 
 ## Builder and pipeline
 
-- `.size(n)` sets the row count; `n` may be a callable evaluated by the output operation.
+- `.size(n)` sets the row count; `n` may be a callable evaluated by the output operation. `.size` checks nothing: one decider, `resolve_size`, judges the value when an output operation resolves it — `get_df`, `stream_dict`, both writers and `SparkGenerator.get_df` alike.
+- An unset size raises `RandEngineError` `No size set: call .size(n) with an int or a callable returning one.`; a value, or a callable's return, that is not a non-negative integer (a bool included; a NumPy integer passes) raises `RandEngineError` `size must be a non-negative integer, got <value>`, before any row. `size(0)` gives an empty frame.
 - `.transformers([fn, ...])` sets DataFrame transformers; a global transformer that returns anything but a DataFrame of the same row count raises `RandEngineError`.
-- A frame is built in a fixed order: each column through the NumPy method map; per-column transformers; global transformers; the `anomaly_rate` write; the `null_rate` mask, which wins on a shared row ([[generation-methods]]).
+- A frame is built in a fixed order: each column through the NumPy method map, its arguments from the catalog's `call_args`; per-column `apply` functions; global transformers; the `anomaly_rate` write; the `null_rate` mask, which wins on a shared row ([[generation-methods]]).
 - `pk` and `fk` receive the row offset, key seed and column name ([[pk-fk-constraints]]).
-- Modifier draws come from the owned generator after every column is built; an absent modifier or one with rate 0 consumes no draw.
+- Modifier draws come from the column's null-mask, anomaly-mask and anomaly-pick streams after every column is built; an absent modifier or one with rate 0 consumes no draw.
 - The generator never removes or mutates a key in the caller's spec.
 
 ## Outputs

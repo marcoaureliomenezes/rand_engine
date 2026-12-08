@@ -29,7 +29,7 @@ class FileBatchWriter(FileWriter):
   >>> import os, tempfile
   >>> import pandas as pd
   >>> from rand_engine import DataGenerator
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> path = os.path.join(tempfile.mkdtemp(), "batch_ages.csv")
   >>> DataGenerator(spec, seed=42).size(10).write.format("csv").save(path)
   >>> len(pd.read_csv(path))
@@ -48,13 +48,6 @@ class FileBatchWriter(FileWriter):
   def _positive_integer(name: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
       raise RandEngineError(f"writer option '{name}' must be a positive integer")
-    return value
-
-
-  @staticmethod
-  def _resolved_size(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-      raise RandEngineError("resolved size must be a non-negative integer")
     return value
 
 
@@ -115,7 +108,7 @@ class FileBatchWriter(FileWriter):
         os.rename(backup, destination)
       raise
     if moved_old:
-      shutil.rmtree(backup)
+      FileWriter._remove(str(backup))
 
 
   @staticmethod
@@ -227,7 +220,7 @@ class FileBatchWriter(FileWriter):
     if self.write_mode not in ("overwrite", "append"):
       raise RandEngineError("sqlite mode must be 'overwrite' or 'append'")
 
-    total = self._resolved_size(self.size_def())
+    total = self.size_def()
     _catalog_def, batch = self.file_def()
     columns, types, rows = self._sqlite_frame(batch(total, 0))
     destination = Path(path)
@@ -247,14 +240,6 @@ class FileBatchWriter(FileWriter):
           self._sqlite_create(database, table, columns, types)
         self._sqlite_insert(database, table, columns, rows)
         database.commit()
-      except RandEngineError:
-        if database is not None:
-          database.rollback()
-        raise
-      except sqlite3.Error as error:
-        if database is not None:
-          database.rollback()
-        raise RandEngineError(f"sqlite write failed: {error}") from error
       finally:
         if database is not None:
           database.close()
@@ -285,9 +270,6 @@ class FileBatchWriter(FileWriter):
         self._sqlite_create(database, table, columns, types)
         self._sqlite_insert(database, table, columns, rows)
         database.commit()
-      except sqlite3.Error as error:
-        database.rollback()
-        raise RandEngineError(f"sqlite write failed: {error}") from error
       finally:
         database.close()
       os.replace(staging, destination)
@@ -303,14 +285,8 @@ class FileBatchWriter(FileWriter):
     append_from: Path | None = None,
     expected_schema: pa.Schema | None = None,
   ):
-    factory = {
-      "csv": FileHandler.open_csv,
-      "json": FileHandler.open_json,
-      "parquet": FileHandler.open_parquet,
-    }.get(self.write_format)
-    if factory is None:
-      raise RandEngineError(f"unsupported write format '{self.write_format}'")
-    return factory(
+    return FileHandler.open_session(
+      self.write_format,
       str(path),
       options,
       append_from=str(append_from) if append_from is not None else None,
@@ -368,14 +344,19 @@ class FileBatchWriter(FileWriter):
     Raises
     ------
     RandEngineError
-        If ``size`` was not set, or ``numFiles`` or ``maxRowsPerBatch`` is not a positive integer.
+        If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged), or ``numFiles`` or ``maxRowsPerBatch`` is not a positive integer.
+        If the format is not ``"csv"``, ``"json"``, ``"parquet"`` or ``"sqlite"``, an option is not documented for it, or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
+        For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, a mode other than ``overwrite`` or ``append``, an append whose schema differs from the table, or a write that fails.
+        For SQLite: a column label that is not a unique NUL-free string, an integer outside signed 64 bits, a value of a type SQLite cannot store, or an append that does not create its database file (for example ``:memory:``).
+        If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, a ``numFiles`` destination is not a directory, or a zip output does not hold exactly one file.
+        If, with ``maxRowsPerBatch``, two batches of one output differ in schema (within a file or across its ``numFiles`` parts), or a json batch's column mixes types (its schema is indeterminate).
 
     Examples
     --------
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> path = os.path.join(tempfile.mkdtemp(), "save_parts")
     >>> DataGenerator(spec, seed=42).size(10).write.option("numFiles", 2).format("csv").save(path)
     >>> len(os.listdir(path))
@@ -384,7 +365,10 @@ class FileBatchWriter(FileWriter):
     10
     """
     if self.write_format == "sqlite":
-      self._save_sqlite(path)
+      try:
+        self._save_sqlite(path)
+      except sqlite3.Error as error:
+        raise RandEngineError(f"sqlite write failed: {error}") from error
       return
 
     write_options = dict(self.write_options)
@@ -392,16 +376,14 @@ class FileBatchWriter(FileWriter):
     batch_limit = write_options.pop("maxRowsPerBatch", None)
     if batch_limit is not None:
       batch_limit = self._positive_integer("maxRowsPerBatch", batch_limit)
-    total = self._resolved_size(self.size_def())
+    total = self.size_def()
 
-    base_path, file_name, extension = FileHandler.handle_path(
-      path, self.write_format, write_options
-    )
-    parent = Path(base_path or ".")
-    destination = parent / file_name if num_files > 1 else parent / f"{file_name}.{extension}"
+    stem, extension = FileHandler.handle_path(path, self.write_format, write_options)
+    destination = Path(stem if num_files > 1 else f"{stem}.{extension}")
+    parent = destination.parent
     file_sizes = self._file_sizes(total, num_files)
-    self.writer_method[self.write_format](
-      lambda: None, str(destination), write_options, ("numFiles",)
+    FileHandler.to_file(
+      self.write_format, lambda: None, str(destination), write_options, ("numFiles",)
     )
 
     parent.mkdir(parents=True, exist_ok=True)

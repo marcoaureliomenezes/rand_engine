@@ -1,6 +1,7 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
+import os
+import shutil
 from typing import Any, Callable
-from rand_engine.file_handlers.file_handler import FileHandler
 
 class FileWriter:
   """
@@ -13,7 +14,7 @@ class FileWriter:
   >>> import os, tempfile
   >>> import pandas as pd
   >>> from rand_engine import DataGenerator
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> path = os.path.join(tempfile.mkdtemp(), "class.csv")
   >>> DataGenerator(spec, seed=42).size(10).write.format("csv").save(path)
   >>> len(pd.read_csv(path))
@@ -27,17 +28,16 @@ class FileWriter:
     self.write_format = "csv"
     self.write_mode = "overwrite"
     self.write_options = {}
-    self.writer_method = self._FileWriter__map_methods()
 
-  
-  def __map_methods(self):
-    """Map file formats to their corresponding FileHandler methods."""
-    return {
-      "csv": FileHandler.to_csv,
-      "parquet": FileHandler.to_parquet,
-      "json": FileHandler.to_json
-    }
-  
+
+  @staticmethod
+  def _remove(path: str) -> None:
+    """Delete a file, a link or a folder tree; a link is unlinked, never followed."""
+    if os.path.isdir(path) and not os.path.islink(path):
+      shutil.rmtree(path)
+    else:
+      os.remove(path)
+
 
   def mode(self, write_mode: str) -> Callable:
     """
@@ -58,7 +58,7 @@ class FileWriter:
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> gen = DataGenerator(spec, seed=42).size(10)
     >>> path = os.path.join(tempfile.mkdtemp(), "mode.csv")
     >>> gen.write.format("csv").save(path)
@@ -89,7 +89,7 @@ class FileWriter:
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> path = os.path.join(tempfile.mkdtemp(), "format.parquet")
     >>> DataGenerator(spec, seed=42).size(10).write.format("parquet").save(path)
     >>> len(pd.read_parquet(path))
@@ -121,7 +121,7 @@ class FileWriter:
     --------
     >>> import os, tempfile
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> path = os.path.join(tempfile.mkdtemp(), "parts")
     >>> DataGenerator(spec, seed=42).size(10).write.option("numFiles", 2).format("csv").save(path)
     >>> len(os.listdir(path))
@@ -150,7 +150,7 @@ class FileWriter:
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> path = os.path.join(tempfile.mkdtemp(), "options")
     >>> gen = DataGenerator(spec, seed=42).size(10).write.options(numFiles=2, maxRowsPerBatch=3)
     >>> gen.format("csv").save(path)

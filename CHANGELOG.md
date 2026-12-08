@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Breaking changes
+
+- The spec grammar has one form, the flat column: `{'method': 'integer', 'min': 18, 'max': 80}`. The `kwargs` wrapper is gone. A column that still carries `kwargs` is refused with `legacy_kwargs`, and its `fix` gives the same column written flat, with the old names already renamed. There is no alias and no deprecation window.
+- Method, parameter and column-key names changed once, with no alias: 13 methods, 10 parameters and 3 column keys. `transformers` is now `apply`; `args` and `constraints` are gone. An old name is refused with `renamed`, and its `fix` gives the new spelling. The full table is in the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
+- A seed gives different values than in 0.8. Each column now draws from its own random streams, so a column's values do not change when other columns are added, removed or reordered. For `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`, `constant` and `uuid4`, a column's values do not depend on how rows are split across `get_df` calls; `poisson`, `zipf` and the correlated methods are outside that guarantee. For the same seed, `pk` and `fk` values and `constant` are the same as in 0.8; every other seeded `DataGenerator` value changes once; `SparkGenerator` behaves as before and its ordinary columns stay unseeded; renaming a column changes its seeded values.
+
+### Added
+
+- `llms.txt` and `Agent skill` Project-URLs in the package metadata, pointing at the published `llms.txt` and `skills/rand-engine/SKILL.md`.
+- `context7.json` at the repository root: `docs` is the indexed folder; `specs`, `tests`, `benchmarks` and `evals` are excluded.
+- A front-matter `description` of 50 to 160 characters on each of the 17 docs pages, each one distinct.
+- One catalog declares every method, parameter and default for both generators; `SparkGenerator` adds only the limits Spark needs.
+- One validator checks a spec for either engine. Where the engines differ, the refusal says so: `cols` is refused on `SparkGenerator` with a `fix` that points to `DataGenerator`.
+- `SpecValidationError` is importable from `rand_engine` and still subclasses `RandEngineError`. Its `.errors` lists one record per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; each `code` is one of 17 listed in `docs/errors.md`.
+- `from rand_engine import RandSpec` gives a typed dictionary per method, with the method names as literals and the method's parameters and column keys as its keys.
+- The package ships `randspec.schema.json` (JSON Schema, draft 2020-12), readable with `importlib.resources`. It checks the shape of each flat column and the checks a single value can express; cross-parameter relations stay outside it, as `docs/errors.md` says.
+
+### Fixed
+
+- `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`.
+- `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
+- A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.
+- A spec `DataGenerator` validates now generates: it generates one row of every column at construction, on a private generator that never touches your seed, and refuses a column that cannot generate with `SpecValidationError` naming the column, the method and the engine's error. A callable spec is validated at every evaluation.
+- `anomaly_values` that the column's dtype cannot keep are refused at construction with `SpecValidationError`, for a column with no embedded transformer; a column with embedded transformers is still judged at generation, after its transformers.
+- A non-string kwarg name or fk parent key is refused with `SpecValidationError` instead of a raw `TypeError`.
+- A stream target given as a bare name (for example `start('tmp')`) is written under the current directory. On 0.8.1 it resolved to the filesystem root (`/tmp`), and `overwrite` deleted the files of that directory.
+- On Windows, a drive-relative stream target (for example `C:out`) is written under that drive's current directory, not at the drive root.
+- `SparkGenerator` refuses at construction, naming the column, a `distincts` or `distincts_prop` pool that Spark cannot write unchanged, instead of failing at `get_df` or writing corrupt values. Refused: container values (lists, tuples, dicts, sets); a pool with no value Spark can infer a type from; kinds Spark cannot merge in order, such as `[1, True]` and `[1, 2.5, 'x']`; a date, timestamp or binary value beside text, which used to be written as Java object strings; an integer outside int64 in a numeric pool, which used to be written as null. Pools that Spark writes faithfully stay accepted, such as `['x', None]`, `[1, 2.5]`, `[1, 'x']` and `[True, 'x']`.
+- On pandas 3, a `None` in a `SparkGenerator` text pool is written as null, not the text `'NaN'`.
+- An unsupported write format, for example `write.format("xml")`, raises `RandEngineError` (`unsupported write format '<format>'`) on `save` and `start`, before anything is written, instead of a raw `KeyError`.
+- A SQLite `save` in `overwrite` mode onto an existing file that is not a SQLite database, or onto a directory, raises `RandEngineError` (`sqlite write failed: <reason>`), as `append` does, and leaves the destination as it was, instead of a raw `sqlite3.DatabaseError` or `sqlite3.OperationalError`.
+
+### Changed
+
+- An unknown method, parameter or column key adds a `Did you mean '<name>'?` line when a close match exists.
+- `size` must be a non-negative integer or a callable returning one; anything else is refused when the size is resolved, with `size must be a non-negative integer, got <value>`; generating with no size set raises `No size set: call .size(n) with an int or a callable returning one.` `SparkGenerator` now takes a callable size too, where 0.8.1 raised a raw `TypeError`.
+- Specs 0.8.1 accepted and then failed on are now refused at validation or construction: a date bound that is not a date, a start after its end, a timezone-aware start or end, an all-zero weight, `distincts_map` categories of mixed types, `complex_distincts` with a multi-character replacement, reported together with the column's template errors; on `DataGenerator` also an ordinary method with `cols: []` or with several `cols` names, `distincts` with mixed value types, and an fk `born_before` whose first row has no eligible parent. `SparkGenerator` keeps generating the `distincts` pools of mixed types that it writes faithfully, such as `['x', None]` or `[1, 2.5]`; the Fixed entry names the refused ones.
+- Specs 0.8.1 accepted and generated wrong data for are now refused at validation: a negative weight, and a `cols` name that repeats a column.
+- One spec 0.8.1 generated is now refused at construction: `anomaly_values` that fit a column only after a global transformer changes its dtype (a global transformer is applied after construction, so construction judges the method's dtype).
+- The `get-started test-data` starter no longer writes Databricks notebook markers (`# Databricks notebook source`, `# COMMAND ----------`).
+- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for. The README opens with what the library is for and three examples that print their output, the 4.8× Faker comparison stays in the comparison page, and the PyPI summary names what the library generates.
+- `llms.txt` moves from the repository root to `rand_engine/llms.txt`; the wheel ships it, and the docs site serves it byte-equal to that file.
+- Package keywords are 17 terms, with `data-generation`, `python` and `test-fixtures` added; the classifiers add `Topic :: Software Development :: Testing :: Mocking` and `Topic :: Software Development :: Libraries :: Python Modules`.
+- The SparkGenerator guide states the pool contract: the mixed pools Spark writes faithfully and the classes construction refuses. `docs/errors.md` states which errors come from construction and which from generation.
+- The docs, the agent skill, the starters and `llms.txt` use the 1.0 grammar.
+- 1.0 also refuses, at construction, specs 0.8 accepted: a number 0.8 did not look at — on `normal`, a `mean` or `std` that is `nan` or `inf`, or a `mean` too large for a float such as `10**400` (`out_of_domain`); a modifier a column cannot carry, such as `null_rate` on a `compose` part (`unknown_param`) or `anomaly_values` on `pk` (`key_rule`); a column name that is neither text nor an integer, such as a tuple (`wrong_type`); on `SparkGenerator`, `cols` (`unknown_param`, with a `fix` that names `DataGenerator`) and two keys with the same text, such as `1` and `"1"` (`duplicate_output`).
+
+### Removed
+
+- `validate_with_warnings` and `validate_spark_with_warnings`.
+- The json writer no longer accepts the `indent` option and refuses it like any undocumented option: indented output is not one record per line, so no JSON-lines reader can read it.
+
+---
+
 ## [0.8.1] - 2026-10-20
 
 ### Changed

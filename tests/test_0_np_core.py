@@ -123,7 +123,6 @@ def test_gen_floats_normal(size, mean, std, decimals):
   assert abs(np.std(real_result) - std) < std * 0.5
 
 
-# Pinned from 0.8.0 (rng.choice over np.asarray(pool)), default_rng(1), size 8
 def _values(result):
   return result.to_pylist() if isinstance(result, (pa.Array, pa.ChunkedArray)) else result.tolist()
 
@@ -211,6 +210,13 @@ def test_gen_uuid4_uniqueness():
   assert len(unique_uuids) == size  # All should be unique
 
 
+def test_gen_uuid4_zero_size_is_an_empty_arrow_string_array():
+  result = NPCore.gen_uuid4(0, rng=np.random.default_rng(0))
+  assert isinstance(result, pa.Array)
+  assert result.type == pa.string()
+  assert result.to_pylist() == []
+
+
 # Tests for gen_booleans
 def test_gen_booleans_default_probability(default_size):
   """Test boolean generation with default 50% probability."""
@@ -269,6 +275,13 @@ def test_gen_ints_zfilled_padding():
     assert 0 <= int_val <= 10**length - 1
 
 
+def test_gen_ints_zfilled_zero_size_is_an_empty_arrow_string_array():
+  result = NPCore.gen_ints_zfilled(0, 5, rng=np.random.default_rng(0))
+  assert isinstance(result, pa.Array)
+  assert result.type == pa.string()
+  assert result.to_pylist() == []
+
+
 # Tests for gen_distincts_prop
 def test_gen_distincts_prop_basic():
   """Test proportional distinct generation."""
@@ -313,6 +326,7 @@ def test_gen_distincts_prop_various_distributions(distincts):
   assert all(item in distincts.keys() for item in _values(result))
 
 
+# Pinned from 0.8.0 (rng.choice over np.asarray(pool)), default_rng(1), size 8
 def _draw(method, pool):
   return getattr(NPCore, method)(rng=np.random.default_rng(1), size=8, distincts=pool)
 
@@ -396,7 +410,7 @@ def test_gen_unix_timestamps_and_dates_ignore_process_timezone(tz, monkeypatch):
 
 
 def test_gen_uuid4_values_are_rfc4122_version_4():
-  """AC4.5"""
+  """gen_uuid4 yields unique RFC 4122 version-4 UUID strings."""
   values = NPCore.gen_uuid4(1000, rng=np.random.default_rng(0))
   texts = values.to_pylist()
   parsed = [uuid.UUID(v) for v in texts]
@@ -433,7 +447,7 @@ def test_gen_ints_and_zfilled_reach_the_inclusive_max():
   ("%Y-%m-%d %H:%M:%S", "1969-12-31 23:00:00", "1970-01-01 01:00:00"),
 ])
 def test_gen_dates_equals_per_row_utc_strftime(fmt, start, end):
-  """AC14.1: same strings as the per-row UTC strftime, for each documented date_format."""
+  """gen_dates equals the per-row UTC strftime of its unix timestamps, for each documented date_format."""
   from datetime import datetime, timedelta, timezone
   ts = NPCore.gen_unix_timestamps(10**4, start, end, fmt, rng=np.random.default_rng(7))
   expected = [(datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=int(t))).strftime(fmt) for t in ts]
@@ -625,10 +639,8 @@ def test_uniform_float_lattice_supports_signed_decimals():
   assert values.tolist() == [100.0] * 100
 
 
-@pytest.mark.parametrize(("value", "decimals"), [
-  (1e308, -308),
-])
-def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales(value, decimals):
+def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales():
+  value, decimals = 1e308, -308
   try:
     actual = NPCore.gen_floats(
       size=1, min=value, max=value, decimals=decimals,
@@ -641,10 +653,8 @@ def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales(valu
   assert actual.tolist() == [value]
 
 
-@pytest.mark.parametrize(("value", "decimals"), [
-  (1e308, -308),
-])
-def test_uniform_float_lattice_preserves_negative_extreme_decimals_without_context_or_global_changes(value, decimals):
+def test_uniform_float_lattice_preserves_negative_extreme_decimals_without_context_or_global_changes():
+  value, decimals = 1e308, -308
   digit_limit = sys.get_int_max_str_digits()
   with localcontext() as context:
     context.prec = 2
@@ -718,7 +728,7 @@ def test_rounding_never_turns_a_finite_draw_into_inf(method, kwargs):
 def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expected_dtype):
   try:
     result = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": value}}
+      "constant": {"method": "constant", "value": value}
     }, seed=14).size(3).get_df()["constant"]
   except (ColumnGenerationError, KeyError) as error:
     result = error
@@ -729,11 +739,11 @@ def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expe
 
 
 def test_constant_consumes_no_rng_and_does_not_change_seeded_columns():
-  random_column = {"method": "integers", "kwargs": {"min": 0, "max": 10}}
+  random_column = {"method": "integer", "min": 0, "max": 10}
   without_constant = DataGenerator({"random": random_column}, seed=15).size(100).get_df()
   try:
     with_constant = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": "fixed"}},
+      "constant": {"method": "constant", "value": "fixed"},
       "random": random_column,
     }, seed=15).size(100).get_df()
   except (ColumnGenerationError, KeyError) as error:
@@ -791,3 +801,27 @@ def test_gen_constant_draws_nothing(value):
   before = rng.bit_generator.state
   NPCore.gen_constant(5, value, rng=rng)
   assert rng.bit_generator.state == before
+
+
+def _sha(values):
+  return hashlib.sha256(np.asarray(values).tobytes()).hexdigest()
+
+
+@pytest.mark.parametrize("call, expected_hash", [
+  (lambda rng: NPCore.gen_ints(1000, 0, 1000, "int32", rng=rng), "c18f905e36ef6fcebce39e102fc2035681704e01007c56c922801e02a33bc60c"),
+  (lambda rng: NPCore.gen_booleans(1000, 0.3, rng=rng), "99ff144e3a7a708ad72749bf7e187ede1b00a4321bafd324fc02abdb48a23c3f"),
+  (lambda rng: NPCore.gen_unix_timestamps(1000, "2020-01-01", "2021-01-01", rng=rng), "b20d427300ad15f14136a2987d088f9c15329f488ab364d6d4017ac19f9b76ad"),
+])
+def test_gen_numeric_injected_rng_golden(call, expected_hash):
+  assert _sha(call(np.random.default_rng(42))) == expected_hash
+
+
+def test_gen_distincts_prop_injected_rng_golden():
+  values = NPCore.gen_distincts_prop(1000, {"a": 3, "b": 1, "c": 6}, rng=np.random.default_rng(42))
+  joined = ",".join(values.to_pylist())
+  assert hashlib.sha256(joined.encode()).hexdigest() == "e1e09648d1ff69523df5fa659b0a186fd61de1533cf8d4de88f4579d594d0d53"
+
+
+def test_gen_constant_injected_rng_values():
+  assert NPCore.gen_constant(3, "x", rng=np.random.default_rng(42)).to_pylist() == ["x", "x", "x"]
+  assert NPCore.gen_constant(3, 7, rng=np.random.default_rng(42)).tolist() == [7, 7, 7]

@@ -1,0 +1,473 @@
+"""The engine `check(spec, engine)` over the conformance corpus."""
+
+import ast
+import zlib
+from datetime import date, datetime
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from rand_engine import DataGenerator, SparkGenerator
+from rand_engine.validators.catalog import METHOD_CATALOG
+from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine.validators.spec_validator import CHECKS, CODES, check
+from tests.fixtures.f1_corpus_right import RIGHT
+from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, RULE_CASES, WRONG
+
+LEDGER_BUGS = {
+    "validator-accepts-aware-date-bounds", "validator-warnings-raised-as-errors",
+    "date-format-required-but-docs-omit-it", "distincts-multi-map-drops-levels-silently",
+    "distincts-map-empty-pool-validates", "distincts-multi-map-empty-domain-validates",
+    "probability-wrong-type-escapes-validation", "float-decimals-unbounded-validates",
+    "spark-integers-width-2pow53-validates-then-raises", "fk-parent-args-validates",
+    "int-zfilled-nonpositive-length-validates-then-raises", "int-zfilled-length-above-18-validates-then-raises",
+    "validator-engine-schema-drift", "method-registry-has-five-owners", "validated-specs-fail-in-generation",
+    "distincts-prop-negative-weight-drops-value", "anomaly-values-dtype-validates-then-raises",
+    "validator-non-string-kwarg-raises-typeerror", "cols-rule-refuses-non-string-names",
+    "spark-mixed-type-pool-refused", "spark-pool-types-fail-or-corrupt",
+}
+
+CODE_SET = {
+    "not_a_dict", "empty_spec", "missing_method", "unknown_method", "unknown_key", "unknown_param",
+    "renamed", "legacy_kwargs", "missing_param", "wrong_type", "out_of_domain", "cols_required",
+    "cols_count", "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
+}
+
+# raised by from_schema and the generation net, never by the engine
+NOT_FROM_ENGINE = {"unknown_key", "cannot_generate"}
+
+
+def triples(records):
+    return {(r["code"], r["column"], r["path"]) for r in records}
+
+
+def identities(records):
+    """(column, path, code) with the column's type: the keys `1` and `"1"` are two columns."""
+    return {(type(r["column"]), r["column"], r["path"], r["code"]) for r in records}
+
+
+def spark_verdict(case):
+    return (case["code"], case["column"], case["path"]) if case["spark"] == "same" else case["spark"]
+
+
+def pyspark_or_skip():
+    pytest.importorskip("pyspark")
+
+
+def test_codes_are_the_seventeen_members():
+    assert len(CODES) == 17
+    assert set(CODES) == CODE_SET
+
+
+def test_corpus_holds_36_probe_specs_and_the_21_ledger_repros():
+    assert len(FIXTURE_CASES) == 14
+    assert len(AUDIT_CASES) == 22
+    ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
+    assert ledger == LEDGER_BUGS
+    assert all(c["bug"] for c in LEDGER_CASES)
+
+
+def test_the_operator_rulings_sit_in_their_own_field_not_in_bug():
+    assert {c["ruling"] for c in WRONG if c["ruling"]} == {"ruling-13", "ruling-14", "ruling-15"}
+    assert not any(str(c["bug"]).startswith("ruling") for c in WRONG)
+
+
+# the specs that carry more than one defect: how many records each gives, one per defect; every other row gives exactly one
+RECORD_COUNTS = {
+    "fx_wrong_param_type": 2, "fx_method_only": 2, "au_two_columns_first": 2, "au_two_columns_second": 2, "au_low_high": 4,
+    "au_values_for_weights": 2, "au_old_distincts_param": 2, "lg_aware_date_bounds": 2, "lg_empty_levels_domain": 2, "lg_args_key": 3,
+    "rl_legacy_kwargs_with_old_method_name": 2, "rl_old_method_name_beside_kwargs": 2, "rl_legacy_kwargs_on_a_0_8_compose": 2,
+    "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "two_keys_one_text_both_wrong": 2, "compose_long_slot_beside_a_bad_part": 2,
+    "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
+    "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
+    "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
+    "float_decimals_text": 3, "normal_mean_text": 3, "normal_std_text": 3, "normal_decimals_text": 3, "exponential_scale_text": 2,
+    "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
+    "anomaly_rate_above_one": 2, "dm_param_beside_a_non_string_name": 2, "three_defects_wrong_type": 3,
+    "three_defects_missing_param": 3, "three_defects_renamed": 3,
+}
+
+
+@pytest.mark.parametrize("case", WRONG, ids=[c["id"] for c in WRONG])
+def test_wrong_spec_gives_its_record_on_numpy(case):
+    records = check(case["spec"], "numpy")
+    assert (case["code"], case["column"], case["path"]) in triples(records)
+    assert len(records) == RECORD_COUNTS.get(case["id"], 1)
+    assert len(identities(records)) == len(records)
+    assert all(record["fix"] for record in records)
+    for record in records:
+        if (record["code"], record["column"], record["path"]) == (case["code"], case["column"], case["path"]):
+            assert case["fix"] in record["fix"]
+            if case["did_you_mean"]:
+                assert record["did_you_mean"] == case["did_you_mean"]
+
+
+@pytest.mark.parametrize("case", WRONG, ids=[c["id"] for c in WRONG])
+def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
+    pyspark_or_skip()
+    verdict = spark_verdict(case)
+    records = check(case["spec"], "spark")
+    assert len(identities(records)) == len(records)
+    if verdict is None:
+        assert records == []
+    else:
+        assert verdict in triples(records)
+
+
+TWO_KEYS = {1: {"method": "integer", "min": 0, "max": "x"}, "1": {"method": "integer", "min": 0, "max": "y"}}
+
+
+def test_two_columns_with_the_same_key_text_each_keep_their_record_on_numpy():
+    records = check(TWO_KEYS, "numpy")
+    assert [(r["column"], r["path"]) for r in records] == [(1, "1.max"), ("1", "1.max")]
+    assert {r["code"] for r in records} == {"wrong_type"}
+
+
+def test_two_columns_with_the_same_key_text_each_keep_their_record_on_spark():
+    pyspark_or_skip()
+    records = check(TWO_KEYS, "spark")
+    assert len(records) == 3
+    assert triples(records) == {("wrong_type", 1, "1.max"), ("wrong_type", "1", "1.max"), ("duplicate_output", "1", "1")}
+
+
+@pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
+def test_valid_spec_is_accepted_on_numpy(case):
+    assert check(case["spec"], "numpy") == []
+
+
+@pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
+def test_valid_spec_on_spark_agrees_except_the_named_overlay(case):
+    pyspark_or_skip()
+    records = check(case["spec"], "spark")
+    if case["spark"] is None:
+        assert records == []
+    else:
+        assert case["spark"] in triples(records)
+
+
+def test_every_code_the_corpus_raises_belongs_to_codes():
+    raised = {r["code"] for c in WRONG for r in check(c["spec"], "numpy")}
+    assert raised <= CODE_SET
+    assert raised == CODE_SET - NOT_FROM_ENGINE
+
+
+def test_the_two_crc32_equal_names_of_the_corpus_collide():
+    assert zlib.crc32(b"plumless") == zlib.crc32(b"buckeroo")
+    spec = {"plumless": {"method": "integer", "min": 0, "max": 9}, "buckeroo": {"method": "integer", "min": 0, "max": 9}}
+    assert ("key_rule", "buckeroo", "buckeroo") in triples(check(spec, "numpy"))
+
+
+def test_check_leaves_the_spec_unchanged():
+    spec = {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "digit_string", "length": 2}]}, "a": {"method": "integers", "min": 0}}
+    before = repr(spec)
+    check(spec, "numpy")
+    assert repr(spec) == before
+
+
+def test_the_dtype_fit_of_an_anomaly_value_is_left_to_the_generators_net():
+    fits = {c["id"]: c["net"] for c in RIGHT if c["net"]}
+    assert fits == {"anomaly_values_dtype": "cannot_generate"}
+    assert check(next(c["spec"] for c in RIGHT if c["id"] in fits), "numpy") == []
+
+
+def test_every_check_a_catalog_entry_names_has_a_decider_in_the_engine():
+    spark = [m.spark.get("checks", {}) for m in METHOD_CATALOG.values()]
+    named = {c for m in METHOD_CATALOG.values() for c in m.checks} | {c for s in spark for c in (*s, *s.values()) if c}
+    assert named <= set(CHECKS)
+
+
+@pytest.mark.parametrize("engine", ["Spark", "NumPy", "", None, "pandas"])
+def test_an_engine_outside_numpy_and_spark_raises(engine):
+    with pytest.raises(ValueError):
+        check({"a": {"method": "integer", "min": 0, "max": 1}}, engine)
+
+
+
+# a literal copy of the SPEC's rename table: old method name -> new
+OLD_METHODS = {
+    "integers": "integer", "int_zfilled": "digit_string", "floats": "float", "floats_normal": "normal",
+    "booleans": "boolean", "distincts": "choice", "distincts_prop": "weighted_choice", "unix_timestamps": "epoch_seconds",
+    "dates": "date_text", "distincts_map": "choice_map", "distincts_map_prop": "weighted_choice_map",
+    "distincts_multi_map": "choice_levels", "complex_distincts": "compose",
+}
+# old parameter or column key -> (its new name, a column spelled with the old name)
+OLD_PARAMS = [
+    ("distincts", "values", {"method": "choice", "distincts": ["a", "b"]}),
+    ("distincts", "weights", {"method": "weighted_choice", "distincts": {"a": 1}}),
+    ("distincts", "map", {"method": "choice_map", "distincts": {"x": ["p"]}, "cols": ["k", "v"]}),
+    ("distincts", "map", {"method": "weighted_choice_map", "distincts": {"x": [["p", 1]]}, "cols": ["k", "v"]}),
+    ("distincts", "map", {"method": "choice_levels", "distincts": {"x": [["p"]]}, "cols": ["k", "l"]}),
+    ("true_prob", "true_rate", {"method": "boolean", "true_prob": 0.7}),
+    ("lam", "mean", {"method": "poisson", "lam": 3}),
+    ("a", "exponent", {"method": "zipf", "a": 1.5}),
+    ("replacement", "slot", {"method": "compose", "pattern": "x", "replacement": "x", "parts": [{"method": "digit_string", "length": 2}]}),
+    ("templates", "parts", {"method": "compose", "pattern": "x", "slot": "x", "templates": [{"method": "digit_string", "length": 2}]}),
+    ("transformers", "apply", {"method": "choice", "values": ["a"], "transformers": [str.upper]}),
+]
+# every old name of the table as (spec, the record's path, the new spelling)
+RENAMES = (
+    [({"c": {"method": old}}, "c.method", new) for old, new in OLD_METHODS.items()]
+    + [({"c": col}, f"c.{old}", new) for old, new, col in OLD_PARAMS]
+)
+RENAME_IDS = [f"{path}->{new}" for _, path, new in RENAMES]
+
+
+def renamed_in(records, path, new):
+    return [r for r in records if (r["code"], r["column"], r["path"]) == ("renamed", "c", path) and r["fix"].split()[-1] == new]
+
+
+@pytest.mark.parametrize("spec, path, new", RENAMES, ids=RENAME_IDS)
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+def test_every_old_name_of_the_rename_table_is_refused_with_its_new_spelling(spec, path, new, engine):
+    if engine == "spark":
+        pyspark_or_skip()
+        if "spark" not in getattr(METHOD_CATALOG.get(spec["c"]["method"]), "engines", ("spark",)):
+            pytest.skip("a NumPy-only method is refused on Spark before its names are read")
+    assert len(renamed_in(check(spec, engine), path, new)) == 1
+
+
+@pytest.mark.parametrize("spec, path, new", RENAMES, ids=RENAME_IDS)
+def test_data_generator_refuses_every_old_name_of_the_rename_table(spec, path, new):
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec)
+    assert len(renamed_in(error.value.errors, path, new)) == 1
+
+
+def test_kwargs_is_answered_by_legacy_kwargs():
+    records = check({"c": {"method": "integer", "kwargs": {"min": 0, "max": 9}}}, "numpy")
+    assert ("legacy_kwargs", "c", "c.kwargs") in triples(records)
+
+
+@pytest.mark.parametrize("case_id, flat", [
+    ("rl_legacy_kwargs_on_a_0_8_fk",
+     {"method": "fk", "parent": {"method": "pk", "start": 1, "format": "P{}"}, "parent_size": 100, "skew": 0.5}),
+    ("rl_legacy_kwargs_on_a_0_8_compose",
+     {"method": "compose", "pattern": "x-x", "slot": "x", "apply": [], "parts": [
+         {"method": "integer", "min": 0, "max": 9}, {"method": "boolean", "true_rate": 0.3}]}),
+])
+def test_legacy_kwargs_fix_of_a_nested_column_is_the_whole_column_flat_and_renamed(case_id, flat):
+    case = next(c for c in WRONG if c["id"] == case_id)
+    records = check(case["spec"], "numpy")
+    (legacy,) = [r for r in records if r["code"] == "legacy_kwargs"]
+    assert ast.literal_eval(legacy["fix"][legacy["fix"].index("{"):]) == flat
+    assert {r["code"] for r in records} <= {"legacy_kwargs", "renamed"}
+
+
+def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
+    assert "apply_on_fk" in {c["id"] for c in RIGHT}
+    assert ("key_rule", "id", "id.apply") in {(c["code"], c["column"], c["path"]) for c in WRONG if c["id"] == "rl_apply_on_pk"}
+
+
+GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate"]
+SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None]
+
+
+def declared_names(spec):
+    """The output names a spec declares, in order: a column's `cols`, else its key."""
+    return [name for key, column in spec.items() for name in (column["cols"] if "cols" in column else [key])]
+
+
+@pytest.mark.parametrize("case", GENERATES, ids=[c["id"] for c in GENERATES])
+def test_valid_spec_generates_on_data_generator(case):
+    df = DataGenerator(case["spec"], seed=1).size(5).get_df()
+    assert len(df) == 5
+    assert list(df.columns) == list(pd.DataFrame({name: [] for name in declared_names(case["spec"])}).columns)
+
+
+@pytest.mark.parametrize("case", SPARK_GENERATES, ids=[c["id"] for c in SPARK_GENERATES])
+def test_valid_spark_enabled_spec_generates_on_spark_generator(case, spark_session, spark_functions):
+    df = SparkGenerator(spark_session, spark_functions, case["spec"], seed=1).size(5).get_df()
+    assert df.count() == 5
+    assert df.columns == [str(key) for key in case["spec"]]
+
+
+def test_a_spec_the_engine_accepts_but_cannot_generate_is_refused_at_construction():
+    (case,) = [c for c in RIGHT if c["net"] == "cannot_generate"]
+    assert check(case["spec"], "numpy") == []
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(case["spec"])
+    (record,) = error.value.errors
+    assert (record["code"], record["column"]) == ("cannot_generate", "a")
+    with pytest.raises(SpecValidationError) as engine:
+        DataGenerator({1: {"method": "zzz"}})
+    assert [r["column"] for r in engine.value.errors] == [1]
+    with pytest.raises(SpecValidationError) as net:
+        DataGenerator({1: case["spec"]["a"]})
+    assert [(r["code"], r["column"]) for r in net.value.errors] == [("cannot_generate", 1)]
+
+
+# the behaviours the two 0.8 validator test files pinned beyond a verdict on one spec
+
+INT = {"method": "integer", "min": 0, "max": 9}
+TEXT_POOLS = [["x", "y"], ["x", None], [1, "x"], [True, "x"], [Decimal("1.5"), "x"], ["x", 2**70], [np.str_("y"), "x"],
+              [np.str_("y"), None], [np.str_("y")]]
+
+
+def codes(error):
+    return [(r["code"], r["column"]) for r in error.value.errors]
+
+
+def test_a_tuple_pool_is_refused_on_spark_by_the_engine_and_on_numpy_by_the_net():
+    pyspark_or_skip()
+    spec = {"c": {"method": "choice", "values": [(1, 2)]}}
+    assert ("out_of_domain", "c", "c.values") in triples(check(spec, "spark"))
+    assert check(spec, "numpy") == []
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec)
+    assert codes(error) == [("cannot_generate", "c")]
+
+
+@pytest.mark.parametrize("pool", TEXT_POOLS)
+def test_spark_keeps_text_pools_when_pandas_infers_its_string_dtype(pool):
+    pyspark_or_skip()
+    with pd.option_context("future.infer_string", True):
+        assert check({"c": {"method": "choice", "values": pool}}, "spark") == []
+
+
+@pytest.mark.parametrize("pool", [[date(2020, 1, 1), "x"], [b"a", "x"], ["x", Fraction(1, 2)]])
+def test_spark_refuses_pools_beside_text_when_pandas_infers_its_string_dtype(pool):
+    pyspark_or_skip()
+    with pd.option_context("future.infer_string", True):
+        assert ("out_of_domain", "c", "c.values") in triples(check({"c": {"method": "choice", "values": pool}}, "spark"))
+
+
+@pytest.mark.parametrize("value", [None, True, 7, 1.5, "outlier", b"outlier", date(2026, 10, 8), datetime(2026, 10, 8, 12, 30), Decimal("1.25")])
+def test_anomaly_values_of_the_declared_scalar_family_are_accepted_by_the_engine(value):
+    assert check({"c": {**INT, "anomaly_rate": 1, "anomaly_values": [value]}}, "numpy") == []
+
+
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+@pytest.mark.parametrize("spec, path", [
+    ({"c": {"method": "zzzqqq"}}, "c.method"),
+    ({"c": {"method": "integer", "min": 0, "max": 9, "qqqqzz": 1}}, "c.qqqqzz"),
+    ({"c": {**INT, "qqqqzz": 1}}, "c.qqqqzz"),
+    ({"c": {**INT, 1: 2}}, "c.1"),
+])
+def test_an_unknown_name_without_a_close_match_carries_no_suggestion(spec, path, engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    (record,) = [r for r in check(spec, engine) if r["path"] == path]
+    assert record["did_you_mean"] is None
+
+
+@pytest.mark.parametrize("cols", [[[1], "b"], [(1, [2]), "b"]])
+def test_an_unhashable_cols_name_is_refused_at_construction_naming_the_column(cols):
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator({"c": {"method": "choice_map", "map": {"x": ["y"]}, "cols": cols}})
+    assert {r["column"] for r in error.value.errors} == {"c"}
+
+
+def test_a_callable_spec_is_called_once_and_its_defects_are_collected_without_generation():
+    calls = []
+
+    def invalid_spec():
+        calls.append(1)
+        return {
+            "bad_probability": {"method": "boolean", "true_rate": "often", "apply": [lambda v: pytest.fail("generation reached")]},
+            "bad_pool": {"method": "choice_map", "cols": ["category", "value"], "map": {"only": []}},
+        }
+
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(invalid_spec)
+    assert len(calls) == 1
+    assert codes(error) == [("wrong_type", "bad_probability"), ("out_of_domain", "bad_pool")]
+
+
+def test_a_method_failure_in_the_one_row_net_is_cannot_generate_naming_the_column():
+    born = {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}
+    spec = {"parent_id": {"method": "fk", "parent": {"method": "pk", "start": 1}, "parent_size": 10, "born_before": born}}
+    assert check(spec, "numpy") == []
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec)
+    assert codes(error) == [("cannot_generate", "parent_id")]
+
+
+def test_construction_runs_no_apply_function_and_no_global_transformer():
+    calls = []
+    spec = {"a": {**INT, "apply": [lambda v: calls.append(v) or v]}}
+    DataGenerator(spec).transformers([lambda df: calls.append(len(df)) or df])
+    assert calls == []
+
+
+def test_construction_draws_nothing_from_the_seed():
+    pk = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
+    spec = {"id": pk, "p": {"method": "fk", "parent": pk, "parent_size": 4}, "x": {"method": "integer", "min": 0, "max": 1000}}
+    assert DataGenerator(spec, seed=7).size(5).get_df().to_dict("list") == {
+        "id": [1, 2, 3, 4, 5], "p": [4, 4, 2, 3, 3], "x": [211, 487, 154, 128, 740]}
+
+
+@pytest.mark.parametrize("column, expected", [
+    ({**INT, "apply": [lambda v: f"n{v}"], "anomaly_values": ["x"]}, ["n8", "x", "x", "n9", "n0", "n9", "n4", "x", "n4", "x"]),
+    ({"method": "choice", "values": ["ab", "cde"], "apply": [len], "anomaly_values": [-1]}, [3, -1, -1, 3, 2, 3, 2, -1, 2, -1]),
+])
+def test_anomaly_values_that_fit_only_after_apply_construct_and_generate(column, expected):
+    spec = {"a": {**column, "anomaly_rate": 0.5}}
+    assert DataGenerator(spec, seed=1).size(10).get_df()["a"].tolist() == expected
+
+
+def test_anomaly_values_that_fit_only_after_a_global_transformer_are_refused_at_construction():
+    spec = {"a": {**INT, "anomaly_rate": 0.5, "anomaly_values": ["x"]}}
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec).transformers([lambda df: pytest.fail("global transformer reached")])
+    assert codes(error) == [("cannot_generate", "a")]
+
+
+@pytest.mark.parametrize("kwargs, expected, dtype", [
+    ({"min": 7, "max": 7, "int_type": "int8"}, [7, 7, 7, 7, 7, 7], "int8"),
+    ({"min": -2, "max": 2, "int_type": "int8"}, [-2, 1, -1, -2, -1, 1], "int8"),
+    ({"min": 0, "max": 255, "int_type": "uint8"}, [2, 181, 76, 18, 87, 156], "uint8"),
+])
+def test_integer_range_of_equal_and_ordered_bounds_generates_its_dtype(kwargs, expected, dtype):
+    values = DataGenerator({"value": {"method": "integer", **kwargs}}, seed=11).size(6).get_df()["value"]
+    assert values.tolist() == expected
+    assert str(values.dtype) == dtype
+
+
+def right(case_id):
+    return next(c["spec"] for c in RIGHT if c["id"] == case_id)
+
+
+@pytest.mark.parametrize("case_id, columns", [
+    ("cols_with_a_number", [1]), ("choice_map_int_cols", [1, 2]), ("choice_map_text_and_int_cols", ["a", 2]),
+])
+def test_non_string_cols_names_are_the_frame_columns_as_they_are(case_id, columns):
+    assert list(DataGenerator(right(case_id), seed=1).size(2).get_df().columns) == columns
+
+
+@pytest.mark.parametrize("case_id, expected", [
+    ("choice_map_int_and_its_text", {1: ["x", "x"], "1": ["y", "y"]}),
+    ("choice_map_none_and_its_text", {None: ["x", "x"], "None": ["y", "y"]}),
+    ("int_key_beside_a_map_of_its_text", {1: [1, 3], "1": ["x", "x"], "b": ["y", "y"]}),
+    ("int_key_beside_the_text_key", {1: [1, 3], "1": [8, 4]}),
+])
+def test_output_names_equal_as_text_but_distinct_as_keys_stay_two_columns_with_their_values(case_id, expected):
+    frame = DataGenerator(right(case_id), seed=1).size(2).get_df()
+    assert frame.to_dict("list") == pd.DataFrame(expected).to_dict("list")
+
+
+@pytest.mark.parametrize("case_id, expected", [("compose_date_text_part", {"<2024-01-01>"}), ("compose_weighted_choice_part", {"<a>"})])
+def test_a_compose_part_fills_the_slot_with_its_own_values(case_id, expected):
+    assert set(DataGenerator(right(case_id), seed=1).size(20).get_df()["c"]) == expected
+
+
+def test_poisson_at_the_mean_ceiling_draws_positive_counts():
+    assert DataGenerator(right("poisson_mean_ceiling"), seed=1).size(10).get_df()["v"].min() > 0
+
+
+def test_two_extra_born_before_names_of_different_types_are_two_records():
+    born = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0, 7: 1, "extra": 1}
+    records = check({"o": {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10, "born_before": born}}, "numpy")
+    assert [(r["code"], r["path"]) for r in records] == [("unknown_param", "o.born_before.7"), ("unknown_param", "o.born_before.extra")]
+
+
+def test_a_bad_slot_and_a_bad_part_are_reported_together_in_that_order():
+    spec = {"c": {"method": "compose", "pattern": "ab-ab", "slot": "ab", "parts": [INT, {"method": "integer", "max": 9}]}}
+    assert [(r["code"], r["path"]) for r in check(spec, "numpy")] == [("out_of_domain", "c.slot"), ("missing_param", "c.parts[1].min")]
+
+
+def test_defects_in_three_columns_give_a_record_for_each_column():
+    spec = {"a": {"method": "integer", "min": 0}, "b": {"method": "zzz"}, "c": {"min": 0, "max": 9}}
+    assert [(r["code"], r["column"]) for r in check(spec, "numpy")] == [("missing_param", "a"), ("unknown_method", "b"), ("missing_method", "c")]

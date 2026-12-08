@@ -29,10 +29,10 @@ Operator rulings of 2026-10-11, confirmed 2026-10-24: "Confirmo todas (Recomenda
 
 ## Invariants
 
-1. The public import surface is `DataGenerator`, `SparkGenerator` and `RandSpecs`; it changes only through an approved release, under semantic versioning.
+1. The public import surface is `DataGenerator`, `SparkGenerator`, `RandSpecs`, `RandSpec` and `SpecValidationError`; it changes only through an approved release, under semantic versioning.
 2. A RandSpec is user input: the library never mutates or deletes a key of a spec it was given.
 3. A spec that validates generates: a validator accepts only methods and parameters the target engine runs.
-4. Seeded generation is reproducible; any change to seed behaviour revises this contract in an approved SPEC first.
+4. Seeded generation is reproducible. In `DataGenerator`, each column draws from its own streams, derived from the seed and the column's key, so adding, removing or reordering other columns leaves its values unchanged, and for the methods ADR 0004 names its values, nulls and anomalies do not depend on how rows are split into batches. A `pk` value depends on its parameters and the row index only, never on the seed; an `fk` value on its parameters, the seed, its column name and the row index. Any change to seed behaviour revises this contract in an approved SPEC first.
 5. A writer writes exactly what was asked — row count, format, compression and file count — and tests assert the output read back, not only that a write ran.
 6. Credentials, PyPI or GitHub tokens, API keys and generated local state are never committed; PyPI publishing uses Trusted Publishing (OIDC) only.
 7. Examples, templates, tests, fixtures and evidence use synthetic, sanitized or license-safe data only — never production data or PII.

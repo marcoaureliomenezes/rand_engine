@@ -1,3 +1,6 @@
+---
+description: Install rand-engine, run a first seeded DataFrame, scaffold one of six CLI starters, and choose the tutorial or guide for each use case.
+---
 # Getting started
 
 ## Install
@@ -9,15 +12,15 @@ pip install "rand-engine[faker]"  # only for Faker pools
 
 ## Thirty seconds
 
-A spec maps each column to a `method` and its `kwargs`; the seed makes the frame reproducible.
+A spec maps each column to a `method` and its parameters; the seed makes the frame reproducible.
 
 ```python
 from rand_engine import DataGenerator
 
 spec = {
-    "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-    "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}},
-    "plan": {"method": "distincts_prop", "kwargs": {"distincts": {"free": 8, "pro": 2}}},
+    "user_id": {"method": "digit_string", "length": 8},
+    "age": {"method": "integer", "min": 18, "max": 80},
+    "plan": {"method": "weighted_choice", "weights": {"free": 8, "pro": 2}},
 }
 
 df = DataGenerator(spec, seed=42).size(1_000).get_df()
