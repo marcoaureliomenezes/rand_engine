@@ -22,7 +22,7 @@ class RandEngineError(Exception):
     >>> from rand_engine import DataGenerator
     >>> from rand_engine.validators.exceptions import RandEngineError
     >>> try:
-    ...     DataGenerator({"age": {"method": "integers", "kwargs": {"min": 1, "max": 9}}}).get_df()
+    ...     DataGenerator({"age": {"method": "integer", "min": 1, "max": 9}}).get_df()
     ... except RandEngineError as error:
     ...     print(str(error).startswith("No size set"))
     True
@@ -30,12 +30,13 @@ class RandEngineError(Exception):
 
 
 class SpecValidationError(RandEngineError):
-    """A RandSpec or Arrow schema failed validation before generation.
+    """A spec failed validation before any row was generated.
 
-    Raised by the validators of ``DataGenerator`` and ``SparkGenerator``
-    before any row is generated, and by the construction net; the message
-    lists every problem found. ``RandSpecs.from_schema`` reports one problem
-    per raise.
+    ``errors`` is the list of records the validator built, one dict per
+    defect, with the keys ``column``, ``path``, ``code``, ``message``, ``fix``
+    and ``did_you_mean``. ``str(error)`` has one line per record:
+    ``<code> at <path>: <message>``, ``<code>: <message>`` when the path is
+    empty; `` Fix: <fix>`` is appended when the record has a fix.
 
     Examples
     --------
@@ -44,9 +45,19 @@ class SpecValidationError(RandEngineError):
     >>> try:
     ...     DataGenerator({"age": {"method": "invalid"}})
     ... except SpecValidationError as error:
-    ...     print("Column 'age'" in str(error))
-    True
+    ...     print(error.errors[0]["code"], error.errors[0]["path"])
+    unknown_method age.method
     """
+
+    def __init__(self, errors):
+        self.errors = errors
+        super().__init__("\n".join(_line(record) for record in errors))
+
+
+def _line(record):
+    where = f" at {record['path']}" if record["path"] else ""
+    fix = f" Fix: {record['fix']}" if record["fix"] else ""
+    return f"{record['code']}{where}: {record['message']}{fix}"
 
 
 class ColumnGenerationError(RandEngineError):
@@ -78,7 +89,7 @@ class TransformerError(RandEngineError):
     --------
     >>> from rand_engine import DataGenerator
     >>> from rand_engine.validators.exceptions import TransformerError
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 1, "max": 9}, "transformers": [lambda value: 1 / 0]}}
+    >>> spec = {"age": {"method": "integer", "min": 1, "max": 9, "apply": [lambda value: 1 / 0]}}
     >>> try:
     ...     DataGenerator(spec).size(3).get_df()
     ... except TransformerError as error:
