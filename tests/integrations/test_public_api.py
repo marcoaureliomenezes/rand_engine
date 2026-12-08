@@ -517,6 +517,7 @@ def test_legacy_column_keys_are_refused_at_validation(legacy):
 @pytest.mark.parametrize("column, path, code", [
     ({"method": "poisson", "mean": 2}, "x.method", "unknown_method"),
     ({"method": "integer", "min": 0, "max": 3, "null_rate": 0.1}, "x.null_rate", "unknown_param"),
+    ({"method": "integer", "min": 0, "max": 3, "apply": "str"}, "x.apply", "unknown_param"),
 ])
 def test_spark_refuses_numpy_only_methods_and_modifiers_with_one_record(column, path, code):
     from rand_engine import SparkGenerator
@@ -525,6 +526,7 @@ def test_spark_refuses_numpy_only_methods_and_modifiers_with_one_record(column, 
     with pytest.raises(SpecValidationError) as error:
         SparkGenerator(None, None, {"x": column})
     assert [(e["column"], e["path"], e["code"]) for e in error.value.errors] == [("x", path, code)]
+    assert "DataGenerator" in error.value.errors[0]["fix"]
 
 
 def test_version_falls_back_when_distribution_is_not_installed(monkeypatch):
