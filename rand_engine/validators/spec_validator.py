@@ -1,8 +1,14 @@
 """The spec engine: `check(spec, engine)` walks a flat spec once and returns one record per defect."""
+import math
+import operator
+import re
+import zlib
+from datetime import datetime
+from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal
 from difflib import get_close_matches
 
 from rand_engine.validators.catalog import (
-    COLUMN_KEYS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
+    COLUMN_KEYS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, Param, is_declared_scalar,
 )
 
 CODES = (
@@ -11,6 +17,10 @@ CODES = (
     "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
 )
 COLUMN_KEY_TYPES = {"cols": list, "null_rate": NUMBER, "anomaly_rate": NUMBER, "anomaly_values": list}
+MODIFIER_RATES = tuple(Param(name, NUMBER, False, min=0, max=1) for name in ("null_rate", "anomaly_rate"))
+BOUNDS = (("min", "at least", operator.lt), ("max", "at most", operator.gt), ("gt", "greater than", operator.le))
+DATE_DIRECTIVES = ("%Y", "%m", "%d", "%H", "%M", "%S", "%f")
+OPS = {"<=": operator.le, "<": operator.lt}
 
 
 def _recorder(out, column):
@@ -75,8 +85,236 @@ def _apply(node, method, path, add, top):
                 add(f"{path}.apply[{i}]", "apply_invalid", f"{path}.apply[{i}]: not callable", "put a function in apply")
 
 
-# T7 and T8 append their rule functions here; the walk never changes
-RULES = [_unknown, _missing, _types, _apply]
+def _bad(add, path, name, why, code="out_of_domain"):
+    add(f"{path}.{name}", code, f"{path}.{name}: {why}", f"change {name}: {why}")
+
+
+def _args(node, method, *names):
+    """Return the named parameters as the generator reads them, defaults filled; None when one is missing or mistyped."""
+    got = {}
+    for p in method.params:
+        if p.name in names:
+            if p.name in node and not _type_ok(node[p.name], p.type) or p.name not in node and p.required:
+                return None
+            got[p.name] = node.get(p.name, p.default)
+    return got
+
+
+def _outside(p, v):
+    return next((f"must be {word} {getattr(p, attr)}" for attr, word, bad in BOUNDS if getattr(p, attr) is not None and bad(v, getattr(p, attr))), None)
+
+
+def _domain(node, method, path, add, top):
+    """Param.min, max, gt, enum and Method.relations; a float that is not finite is refused before any comparison."""
+    for p in (*method.params, *(MODIFIER_RATES if top else ())):
+        if p.name not in node or p.type is object or not _type_ok(node[p.name], p.type):
+            continue
+        v = node[p.name]
+        if isinstance(v, float) and not math.isfinite(v):
+            _bad(add, path, p.name, "must be finite")
+        elif why := _outside(p, v):
+            _bad(add, path, p.name, why)
+        elif p.enum is not None and v not in p.enum:
+            _bad(add, path, p.name, f"must be one of {', '.join(map(str, p.enum))}")
+    for a, op, b in method.relations:
+        x, y = node.get(a), node.get(b)
+        if all(isinstance(v, NUMBER) and not isinstance(v, bool) and v == v and abs(v) != math.inf for v in (x, y)) and not OPS[op](x, y):
+            _bad(add, path, b, f"must satisfy {a} {op} {b}")
+
+
+def _modifiers(node, method, path, add, top):
+    """Require anomaly_values for a positive anomaly_rate, each one fitting the column's Arrow type."""
+    if not top or method.kind != "ordinary" or not isinstance(node.get("anomaly_values"), list):
+        return
+    values, rate = node["anomaly_values"], node.get("anomaly_rate")
+    if isinstance(rate, NUMBER) and rate > 0 and not values:
+        _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param")
+    try:
+        (kind,) = map(str, method.out(node))
+    except (LookupError, TypeError, ValueError, AttributeError):  # ponytail: a malformed column is another rule's record
+        return
+    num = lambda v: v is None or isinstance(v, NUMBER) and not isinstance(v, bool)
+    fits = {"integer": lambda v: isinstance(v, int) and not isinstance(v, bool) or isinstance(v, float) and v.is_integer(),
+            "number": num, "string": lambda v: v is None or isinstance(v, str), "bool": lambda v: isinstance(v, bool)}
+    key = "integer" if kind.startswith(("int", "uint")) else "number" if kind in ("double", "float") else kind
+    if key in fits and not all(map(fits[key], values)):
+        _bad(add, path, "anomaly_values", f"every value must fit the column's {kind}")
+
+
+def _int_type_range(node, method, path, add):
+    a = _args(node, method, "min", "max", "int_type")
+    m = a and re.fullmatch(r"(u?)int(\d+)", a["int_type"])
+    if m:
+        bits = int(m[2])
+        low, high = (0, 2 ** bits - 1) if m[1] else (-2 ** (bits - 1), 2 ** (bits - 1) - 1)
+        for name, ok in (("min", a["min"] >= low), ("max", a["max"] <= high)):
+            if not ok:
+                _bad(add, path, name, f"must stay within the {a['int_type']} range [{low}, {high}]")
+
+
+def _float_lattice(node, method, path, add):
+    a = _args(node, method, "min", "max", "decimals")
+    if a is None or abs(a["decimals"]) > 308:
+        return
+    low, high = Decimal(str(a["min"])), Decimal(str(a["max"]))
+    if not (low.is_finite() and high.is_finite()):
+        return
+    if not math.isfinite(float(high - low)):
+        _bad(add, path, "max", "the span between min and max overflows float64")
+    else:
+        edge = lambda x, r: int(x.scaleb(a["decimals"], Context(prec=400)).to_integral_value(r))
+        if edge(low, ROUND_CEILING) > edge(high, ROUND_FLOOR):
+            _bad(add, path, "max", f"no value between min and max at decimals={a['decimals']}")
+
+
+def _parse_date(value, date_format):
+    for fmt in (date_format, "%Y-%m-%d"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            pass
+
+
+def _date_bounds(node, method, path, add):
+    a = _args(node, method, "start", "end", "date_format")
+    if a is None:
+        return
+    bounds = []
+    for name in ("start", "end"):
+        d = _parse_date(a[name], a["date_format"])
+        if d is None:
+            _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r} nor as '%Y-%m-%d'")
+        elif d.tzinfo:
+            _bad(add, path, name, f"{a[name]!r} must not carry a timezone")
+        else:
+            bounds.append(d)
+    if len(bounds) == 2 and bounds[0] >= bounds[1]:
+        _bad(add, path, "end", f"must be after start {a['start']!r}")
+
+
+def _date_directives(node, method, path, add):
+    a = _args(node, method, "date_format")
+    unsupported = a and set(re.findall(r"%.?", a["date_format"])) - set(DATE_DIRECTIVES)
+    if unsupported:
+        _bad(add, path, "date_format", f"holds unsupported directives {sorted(unsupported)}; use {' '.join(DATE_DIRECTIVES)}")
+
+
+def _mixed(values):
+    types = {type(v) for v in values}
+    return ", ".join(sorted(t.__name__ for t in types)) if len(types) > 1 else ""
+
+
+def _weight_problem(weights):
+    if not all(isinstance(w, int) and not isinstance(w, bool) for w in weights):
+        return "wrong_type", "every weight must be an int"
+    if any(w < 0 for w in weights):
+        return "out_of_domain", "weights must not be negative"
+    if not any(weights):
+        return "out_of_domain", "weights must not all be zero"
+
+
+def _pool_one_type(node, method, path, add):
+    values = node.get("values")
+    if isinstance(values, list) and (why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}"):
+        _bad(add, path, "values", why)
+
+
+def _weights(node, method, path, add):
+    w = node.get("weights")
+    if isinstance(w, dict) and (problem := ("out_of_domain", "must not be empty") if not w else _weight_problem(list(w.values()))):
+        _bad(add, path, "weights", problem[1], problem[0])
+
+
+def _map_rule(node, path, add, pool_problem, keys_one_type=False):
+    pools = node.get("map")
+    if not isinstance(pools, dict):
+        return
+    problems = [("out_of_domain", "must not be empty")] * (not pools) + [p for pool in pools.values() if (p := pool_problem(pool))]
+    if keys_one_type and _mixed(pools):
+        problems.append(("out_of_domain", f"categories must hold one type, found {_mixed(pools)}"))
+    for code, why in dict.fromkeys(problems):
+        _bad(add, path, "map", why, code)
+
+
+def _list_pool(pool):
+    return ("wrong_type", "every pool must be a list") if not isinstance(pool, list) else ("out_of_domain", "every pool must not be empty") if not pool else None
+
+
+def _map_pools(node, method, path, add):
+    _map_rule(node, path, add, _list_pool, keys_one_type=True)
+
+
+def _weighted_pool(pool):
+    if _list_pool(pool) or not all(isinstance(i, (list, tuple)) and len(i) == 2 for i in pool):
+        return _list_pool(pool) or ("wrong_type", "every pool item must be a [value, weight] pair")
+    return _weight_problem([i[1] for i in pool])
+
+
+def _map_weights(node, method, path, add):
+    _map_rule(node, path, add, _weighted_pool)
+
+
+def _levels(pool):
+    if _list_pool(pool):
+        return _list_pool(pool)
+    if not all(isinstance(level, list) for level in pool):
+        return "wrong_type", "every level must be a list"
+    if not all(pool):
+        return "out_of_domain", "every level must not be empty"
+
+
+def _map_levels(node, method, path, add):
+    _map_rule(node, path, add, _levels)
+    pools = node.get("map")
+    if isinstance(pools, dict) and len({len(p) for p in pools.values() if isinstance(p, list)}) > 1:
+        _bad(add, path, "map", "every category needs the same number of levels")
+
+
+def _compose_rules(node, method, path, add):
+    a = _args(node, method, "pattern", "slot", "parts")
+    if a is None:
+        return
+    if len(a["slot"]) != 1:
+        _bad(add, path, "slot", "must be one character")
+    elif a["pattern"].count(a["slot"]) != len(a["parts"]):
+        _bad(add, path, "parts", f"pattern holds {a['pattern'].count(a['slot'])} slots for {len(a['parts'])} parts")
+    for i, part in enumerate(a["parts"]):
+        where = f"{path}.parts[{i}]"
+        if not isinstance(part, dict):
+            add(where, "wrong_type", f"{where}: expected a dict", "write the part as {method: ...}")
+        elif sub := _method(part, where, add):
+            if sub.kind != "ordinary" or "numpy" not in sub.engines:
+                add(f"{where}.method", "unknown_method", f"{where}.method: {part['method']} cannot be a part", "use an ordinary NumPy method")
+            else:
+                walk(part, where, add, top=False)
+
+
+CHECKS = {f.__name__[1:]: f for f in (
+    _int_type_range, _float_lattice, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
+    _compose_rules,
+)}
+
+
+def _cols(node, method, path, add, top):
+    if top and method.cols_required and "cols" not in node:
+        add(f"{path}.cols", "cols_required", f"{path}.cols: {node['method']} needs the output names", "add cols: a list of output names")
+    elif top and isinstance(node.get("cols"), list):
+        try:
+            count = len(method.out(node))
+        except (LookupError, TypeError, ValueError, AttributeError):  # ponytail: a malformed column is another rule's record
+            return
+        if len(node["cols"]) != count:
+            _bad(add, path, "cols", f"{node['method']} produces {count} output names, got {len(node['cols'])}", "cols_count")
+
+
+def _named(node, method, path, add, top):
+    for name in method.checks:
+        if name in CHECKS:
+            CHECKS[name](node, method, path, add)
+
+
+# T8 appends the pk and fk rules here; the walk never changes
+RULES = [_unknown, _missing, _types, _apply, _domain, _modifiers, _cols, _named]
 
 
 def _method(node, column, add):
@@ -103,6 +341,27 @@ def walk(node, path, add, top=True):
         rule(node, method, path, add, top)
 
 
+def stream_key(key):
+    r"""Return the crc32 of a spec key's bytes, its UTF-8 text or b"\xff" + str(key).encode(); the one decider of which columns share a stream."""
+    return zlib.crc32(key.encode() if isinstance(key, str) else b"\xff" + str(key).encode())
+
+
+def _frame(column, node, add, streams, names):
+    """Frame rules of one column: its stream key and each output name must be new."""
+    if (s := stream_key(column)) in streams:
+        add(str(column), "key_rule", f"{column}: the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
+    streams.setdefault(s, column)
+    cols = node.get("cols", [column]) if isinstance(node, dict) else []
+    for i, name in enumerate(cols if isinstance(cols, list) else ()):
+        try:
+            first = names.setdefault(name, (column, i))
+        except TypeError:
+            continue
+        if first != (column, i):
+            where = f"{column}.cols" if "cols" in node else str(column)
+            add(where, "duplicate_output", f"{where}: output {name!r} is already produced by {first[0]!r}", "give each output a name no other column has")
+
+
 def check(spec, engine):
     """Return the records of every defect in a flat spec for `engine` ("numpy" or "spark"); [] when it is valid. Never mutates `spec`."""
     out = []
@@ -110,8 +369,10 @@ def check(spec, engine):
         _recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
     elif not spec:
         _recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
+    streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         add = _recorder(out, column)
+        _frame(column, node, add, streams, names)
         if not isinstance(node, dict):
             add(str(column), "wrong_type", f"{column}: expected a dict", "write the column as {method: ...}")
         elif _method(node, column, add):
