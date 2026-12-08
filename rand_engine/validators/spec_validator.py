@@ -62,12 +62,12 @@ def _unknown(node, method, path, add, top):
             continue
         where = f"{path}.{name}"
         if name in RENAMED_KEYS:
-            add(where, "renamed", f"{where}: {name} was renamed", f"use {RENAMED_KEYS[name]}")
+            add(where, "renamed", f"{name} was renamed", f"use {RENAMED_KEYS[name]}")
         elif (name_of, name) in RENAMED_PARAMS:
-            add(where, "renamed", f"{where}: {name} was renamed", f"use {RENAMED_PARAMS[(name_of, name)]}")
+            add(where, "renamed", f"{name} was renamed", f"use {RENAMED_PARAMS[(name_of, name)]}")
         else:
             near = get_close_matches(str(name), sorted(known), n=1)
-            add(where, "unknown_param", f"{where}: {name_of} takes no {name}", f"use one of {', '.join(sorted(known))}", near[0] if near else None)
+            add(where, "unknown_param", f"{name_of} takes no {name}", f"use one of {', '.join(sorted(known))}", near[0] if near else None)
 
 
 def _flat(node):
@@ -90,32 +90,32 @@ def _legacy(node, method, path, add, top):
     if "kwargs" not in node:
         return
     flat = _flat(node)
-    add(f"{path}.kwargs", "legacy_kwargs", f"{path}.kwargs: kwargs is no longer accepted", f"write the column flat: {ascii(flat)}")
+    add(f"{path}.kwargs", "legacy_kwargs", "kwargs is no longer accepted", f"write the column flat: {ascii(flat)}")
 
 
 def _missing(node, method, path, add, top):
     for p in method.params:
         if p.required and p.name not in node:
-            add(f"{path}.{p.name}", "missing_param", f"{path}.{p.name}: required by {_label(node, path)}", f"add {p.name}")
+            add(f"{path}.{p.name}", "missing_param", f"required by {_label(node, path)}", f"add {p.name}")
 
 
 def _types(node, method, path, add, top):
     for p in (*method.params, *(COLUMN_PARAMS if top else ())):
         if p.name in node and not _type_ok(node[p.name], p.type):
-            add(f"{path}.{p.name}", "wrong_type", f"{path}.{p.name}: expected {_type_name(p.type)}", f"give {p.name} a {_type_name(p.type)}")
+            add(f"{path}.{p.name}", "wrong_type", f"expected {_type_name(p.type)}", f"give {p.name} a {_type_name(p.type)}")
 
 
 def _apply(node, method, path, add, top):
     if top and "apply" in node:
         if not isinstance(node["apply"], list):
-            add(f"{path}.apply", "apply_invalid", f"{path}.apply: expected a list of functions", "write apply as a list of functions")
+            add(f"{path}.apply", "apply_invalid", "expected a list of functions", "write apply as a list of functions")
         for i, fn in enumerate(node["apply"] if isinstance(node["apply"], list) else ()):
             if not callable(fn):
-                add(f"{path}.apply[{i}]", "apply_invalid", f"{path}.apply[{i}]: not callable", "put a function in apply")
+                add(f"{path}.apply[{i}]", "apply_invalid", "not callable", "put a function in apply")
 
 
-def _bad(add, path, name, why, code="out_of_domain"):
-    add(f"{path}.{name}", code, f"{path}.{name}: {why}", f"change {name}: {why}")
+def _bad(add, path, name, why, code="out_of_domain", fix=None):
+    add(f"{path}.{name}", code, why, fix or f"change {name}")
 
 
 def _args(node, method, *names):
@@ -164,7 +164,7 @@ def _modifiers(node, method, path, add, top):
     rate, values = node.get("anomaly_rate"), node.get("anomaly_values", [])
     if top and method.kind == "ordinary" and _type_ok(rate, NUMBER) and rate > 0:
         if not values:
-            _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param")
+            _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param", "add anomaly_values")
         elif isinstance(values, list) and not all(map(is_declared_scalar, values)):
             _bad(add, path, "anomaly_values", "every value must be a declared scalar")
 
@@ -213,7 +213,7 @@ def _date_directives(node, method, path, add):
     a = _args(node, method, "date_format")
     unsupported = a and set(re.findall(r"%.?", a["date_format"])) - set(DATE_DIRECTIVES)
     if unsupported:
-        _bad(add, path, "date_format", f"holds unsupported directives {sorted(unsupported)}; use {' '.join(DATE_DIRECTIVES)}")
+        _bad(add, path, "date_format", f"holds unsupported directives {sorted(unsupported)}", fix=f"use {' '.join(DATE_DIRECTIVES)}")
 
 
 def _mixed(values):
@@ -298,10 +298,10 @@ def _compose_rules(node, method, path, add):
     for i, part in enumerate(a["parts"]):
         where = f"{path}.parts[{i}]"
         if not isinstance(part, dict):
-            add(where, "wrong_type", f"{where}: expected a dict", "write the part as {method: ...}")
+            add(where, "wrong_type", "expected a dict", "write the part as {method: ...}")
         elif sub := _method(part, where, add):
             if sub.kind != "ordinary" or "numpy" not in sub.engines:
-                add(f"{where}.method", "unknown_method", f"{where}.method: {part['method']} cannot be a part", "use an ordinary NumPy method")
+                add(f"{where}.method", "unknown_method", f"{part['method']} cannot be a part", "use an ordinary NumPy method")
             else:
                 walk(part, where, add, top=False)
 
@@ -400,7 +400,7 @@ CHECKS = {f.__name__[1:]: f for f in (
 
 def _cols(node, method, path, add, top):
     if top and method.cols_required and "cols" not in node:
-        add(f"{path}.cols", "cols_required", f"{path}.cols: {node['method']} needs the output names", "add cols: a list of output names")
+        add(f"{path}.cols", "cols_required", f"{node['method']} needs the output names", "add cols: a list of output names")
     elif top and isinstance(node.get("cols"), list):
         try:
             count = len(method.out(node))
@@ -436,17 +436,17 @@ def _method(node, column, add):
     """Return the catalog entry a column names, or None after one record saying why not."""
     where = f"{column}.method"
     if "method" not in node and column == "constraints":
-        add(str(column), "renamed", f"{column}: {column} was renamed", f"use {RENAMED_KEYS[column]}")
+        add(str(column), "renamed", "a spec-level key was renamed", f"use {RENAMED_KEYS[column]}")
     elif "method" not in node:
-        add(where, "missing_method", f"{where}: a column needs a method", f"add method: one of {', '.join(METHOD_CATALOG)}")
+        add(where, "missing_method", "a column needs a method", f"add method: one of {', '.join(METHOD_CATALOG)}")
     elif not isinstance(node["method"], str):
-        add(where, "wrong_type", f"{where}: expected str", "name the method as a string")
+        add(where, "wrong_type", "expected str", "name the method as a string")
     elif node["method"] in RENAMED_METHODS:
-        add(where, "renamed", f"{where}: {node['method']} was renamed", f"use {RENAMED_METHODS[node['method']]}")
+        add(where, "renamed", f"{node['method']} was renamed", f"use {RENAMED_METHODS[node['method']]}")
         _legacy(node, None, str(column), add, True)
     elif node["method"] not in METHOD_CATALOG:
         near = get_close_matches(node["method"], METHOD_CATALOG, n=1)
-        add(where, "unknown_method", f"{where}: no method {node['method']}", f"use one of {', '.join(METHOD_CATALOG)}", near[0] if near else None)
+        add(where, "unknown_method", f"no method {node['method']}", f"use one of {', '.join(METHOD_CATALOG)}", near[0] if near else None)
     else:
         return METHOD_CATALOG[node["method"]]
     return None
@@ -467,7 +467,7 @@ def stream_key(key):
 def _frame(column, node, add, streams, names, engine):
     """Frame rules of one column: its stream key (NumPy only, Spark has no per-column stream) and each output name must be new."""
     if (s := stream_key(column)) in streams and engine == "numpy":
-        add(str(column), "key_rule", f"{column}: the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
+        add(str(column), "key_rule", f"the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
     streams.setdefault(s, column)
     cols = node.get("cols", [column]) if isinstance(node, dict) else []
     for i, name in enumerate(cols if isinstance(cols, list) else ()):
@@ -477,18 +477,18 @@ def _frame(column, node, add, streams, names, engine):
             continue
         if first != (column, i):
             where = f"{column}.cols" if "cols" in node else str(column)
-            add(where, "duplicate_output", f"{where}: output {name!r} is already produced by {first[0]!r}", "give each output a name no other column has")
+            add(where, "duplicate_output", "the output name is already produced by an earlier column", "give each output a name no other column has")
 
 
 def _spark(node, method, column, add):
     """Return the Spark reading of a column as (node, method), or None after one record when the method cannot run there."""
     where = str(column)
     if "spark" not in method.engines:
-        add(f"{where}.method", "unknown_method", f"{where}.method: {node['method']} has no Spark engine", f"use DataGenerator for {node['method']}")
+        add(f"{where}.method", "unknown_method", f"{node['method']} has no Spark engine", f"use DataGenerator for {node['method']}")
         return None
     for name in SPARK_REFUSED:
         if name in node:
-            add(f"{where}.{name}", "unknown_param", f"{where}.{name}: {node['method']} takes no {name} on Spark", f"use DataGenerator for {name}")
+            add(f"{where}.{name}", "unknown_param", f"{node['method']} takes no {name} on Spark", f"use DataGenerator for {name}")
     s = method.spark
     checks = s.get("checks", {})
     node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
@@ -519,12 +519,12 @@ def check(spec, engine):
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         if not isinstance(column, (str, int)) or isinstance(column, bool):
-            recorder(out, str(column))(str(column), "wrong_type", f"{column}: a column name is text or an integer", "name the column with text or an integer")
+            recorder(out, str(column))(str(column), "wrong_type", "a column name is text or an integer", "name the column with text or an integer")
             continue
         add = recorder(out, column)
         _frame(column, node, add, streams, names, engine)
         if not isinstance(node, dict):
-            add(str(column), "wrong_type", f"{column}: expected a dict", "write the column as {method: ...}")
+            add(str(column), "wrong_type", "expected a dict", "write the column as {method: ...}")
         elif method := _method(node, column, add):
             if view := _spark(node, method, column, add) if engine == "spark" else (node, method):
                 walk(view[0], str(column), add, method=view[1])
