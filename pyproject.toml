@@ -51,6 +51,7 @@ faker = "^28.4.1"
 pyspark = "^3.5.0"
 setuptools = ">=84.1.0"
 ruff = ">=0.17.1"
+jsonschema = "^4.23.0"
 
 [tool.poetry.group.docs]
 optional = true
