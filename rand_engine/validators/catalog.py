@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 import pyarrow as pa
 
-from rand_engine.core._np_core import NPCore
+from rand_engine.core._np_core import POISSON_LAM_MAX, NPCore
 
 COLUMN_KEYS = ("method", "cols", "apply", "null_rate", "anomaly_rate", "anomaly_values")
 NUMBER = (int, float)
@@ -58,6 +58,18 @@ def _integer_out(column):
     return (pa.type_for_alias(column.get("int_type") or _p(NPCore.gen_ints, "int_type", str).default),)
 
 
+def _pool_out(column):
+    return (pa.array(column["values"], from_pandas=True).type,)
+
+
+def _weights_out(column):
+    return (pa.array(list(column["weights"]), from_pandas=True).type,)
+
+
+def _constant_out(column):
+    return (pa.array([column["value"]], from_pandas=True).type,)
+
+
 def _m(name, gen, params, out, example, engines, **rest):
     return name, Method(gen, tuple(params), out, {"method": name, **example}, engines, **rest)
 
@@ -65,6 +77,8 @@ def _m(name, gen, params, out, example, engines, **rest):
 _INT_TYPES = ("int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64")
 _gi, _gf, _gn = NPCore.gen_ints, NPCore.gen_floats, NPCore.gen_floats_normal
 _ge, _gl, _gt = NPCore.gen_exponential, NPCore.gen_lognormal, NPCore.gen_unix_timestamps
+_gp, _gz, _gc, _gd, _gw, _gdt = (NPCore.gen_poisson, NPCore.gen_zipf, NPCore.gen_constant, NPCore.gen_distincts,
+                                  NPCore.gen_distincts_prop, NPCore.gen_dates)
 
 METHOD_CATALOG: dict[str, Method] = dict([
     _m("integer", _gi, [_p(_gi, "min", int), _p(_gi, "max", int), _p(_gi, "int_type", str, enum=_INT_TYPES)],
@@ -86,6 +100,16 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("lognormal", _gl, [_p(_gl, "mean", NUMBER), _p(_gl, "std", NUMBER, min=0),
                           _p(_gl, "decimals", int, min=0, max=FLOAT_DECIMALS)],
        _fixed(pa.float64()), {}, NUMPY),
+    _m("poisson", _gp, [_p(_gp, "mean", NUMBER, "lam", min=0, max=POISSON_LAM_MAX)], _fixed(pa.int64()), {}, NUMPY),
+    _m("zipf", _gz, [_p(_gz, "exponent", NUMBER, "a", gt=1)], _fixed(pa.int64()), {}, NUMPY),
+    _m("constant", _gc, [_p(_gc, "value", object)], _constant_out, {"value": None}, NUMPY),
+    _m("uuid4", NPCore.gen_uuid4, [], _fixed(pa.string()), {}, BOTH),
+    _m("choice", _gd, [_p(_gd, "values", list, "distincts")], _pool_out, {"values": ["free", "premium"]}, BOTH,
+       spark={"checks": ("pool",)}, checks=("pool_one_type",)),
+    _m("weighted_choice", _gw, [_p(_gw, "weights", dict, "distincts")], _weights_out,
+       {"weights": {"mobile": 70, "desktop": 30}}, BOTH, spark={"checks": ("pool",)}, checks=("weights",)),
+    _m("date_text", _gdt, [_p(_gdt, "start", str), _p(_gdt, "end", str), _p(_gdt, "date_format", str)],
+       _fixed(pa.string()), {"start": "1970-01-01", "end": "2023-01-01"}, BOTH, checks=("date_directives", "date_bounds")),
 ])
 
 
