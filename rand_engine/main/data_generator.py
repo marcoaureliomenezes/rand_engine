@@ -78,7 +78,7 @@ class DataGenerator:
   True
   """
       
-  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec, seed: int = None):
+  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None):
     self.lazy_random_spec = random_spec
     evaluated_spec = self.__evaluate_spec()
     if not callable(random_spec):

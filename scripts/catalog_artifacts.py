@@ -62,8 +62,8 @@ def schema() -> str:
   return json.dumps(document, indent=2) + "\n"
 
 
-PY_TYPES = {int: "int", float: "float", str: "str", bool: "bool", list: "list", dict: "dict[str, Any]",
-            Mapping: "dict[str, Any]", object: "Any"}
+PY_TYPES = {int: "int", float: "float", str: "str", bool: "bool", list: "list", dict: "dict",
+            Mapping: "dict", object: "Any"}
 
 
 def types() -> str:
@@ -79,7 +79,7 @@ def types() -> str:
     keys["apply"] = (False, "Any")
     lines += ["", f"class {cls}(TypedDict):", f'  """The `{name}` column."""', "", f"  method: Required[Literal[{name!r}]]"]
     lines += [f"  {k}: {'Required' if req else 'NotRequired'}[{t}]" for k, (req, t) in keys.items()]
-  return "\n".join([*lines, "", "", f"RandSpec = Mapping[str | int, {' | '.join(names)}]", ""])
+  return "\n".join([*lines, "", "", f"RandSpec = Mapping[Any, {' | '.join(names)}]", ""])
 
 
 WORDS = {int: "int", float: "number", str: "text", list: "list", dict: "dict", Mapping: "dict", object: "any"}

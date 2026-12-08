@@ -161,7 +161,7 @@ class WeightedChoiceSpec(TypedDict):
   """The `weighted_choice` column."""
 
   method: Required[Literal['weighted_choice']]
-  weights: Required[dict[str, Any]]
+  weights: Required[dict]
   cols: NotRequired[list]
   null_rate: NotRequired[int | float]
   anomaly_rate: NotRequired[int | float]
@@ -185,7 +185,7 @@ class ChoiceMapSpec(TypedDict):
   """The `choice_map` column."""
 
   method: Required[Literal['choice_map']]
-  map: Required[dict[str, Any]]
+  map: Required[dict]
   cols: NotRequired[list]
   null_rate: NotRequired[int | float]
   anomaly_rate: NotRequired[int | float]
@@ -196,7 +196,7 @@ class WeightedChoiceMapSpec(TypedDict):
   """The `weighted_choice_map` column."""
 
   method: Required[Literal['weighted_choice_map']]
-  map: Required[dict[str, Any]]
+  map: Required[dict]
   cols: NotRequired[list]
   null_rate: NotRequired[int | float]
   anomaly_rate: NotRequired[int | float]
@@ -207,7 +207,7 @@ class ChoiceLevelsSpec(TypedDict):
   """The `choice_levels` column."""
 
   method: Required[Literal['choice_levels']]
-  map: Required[dict[str, Any]]
+  map: Required[dict]
   cols: NotRequired[list]
   null_rate: NotRequired[int | float]
   anomaly_rate: NotRequired[int | float]
@@ -247,10 +247,10 @@ class FkSpec(TypedDict):
   """The `fk` column."""
 
   method: Required[Literal['fk']]
-  parent: Required[dict[str, Any]]
+  parent: Required[dict]
   parent_size: Required[int]
   skew: NotRequired[int | float]
-  born_before: NotRequired[dict[str, Any]]
+  born_before: NotRequired[dict]
   cols: NotRequired[list]
   null_rate: NotRequired[int | float]
   anomaly_rate: NotRequired[int | float]
@@ -258,4 +258,4 @@ class FkSpec(TypedDict):
   apply: NotRequired[Any]
 
 
-RandSpec = Mapping[str | int, IntegerSpec | FloatSpec | NormalSpec | BooleanSpec | DigitStringSpec | EpochSecondsSpec | ExponentialSpec | LognormalSpec | PoissonSpec | ZipfSpec | ConstantSpec | Uuid4Spec | ChoiceSpec | WeightedChoiceSpec | DateTextSpec | ChoiceMapSpec | WeightedChoiceMapSpec | ChoiceLevelsSpec | ComposeSpec | PkSpec | FkSpec]
+RandSpec = Mapping[Any, IntegerSpec | FloatSpec | NormalSpec | BooleanSpec | DigitStringSpec | EpochSecondsSpec | ExponentialSpec | LognormalSpec | PoissonSpec | ZipfSpec | ConstantSpec | Uuid4Spec | ChoiceSpec | WeightedChoiceSpec | DateTextSpec | ChoiceMapSpec | WeightedChoiceMapSpec | ChoiceLevelsSpec | ComposeSpec | PkSpec | FkSpec]
