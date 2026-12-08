@@ -62,7 +62,7 @@
       "title": "Publish the RandSpec JSON Schema and a generate CLI",
       "opened": "2026-10-24",
       "status": "idea",
-      "description": "Horizon: 0.9.0 rc-2, with dataset-spec-fk-references (order confirmed in the summary 2026-10-31). Operator answer (verbatim): \"JSON Schema + `generate` (Recomendado)\". Outcome: the RandSpec JSON Schema is published, and `rand-engine generate spec.json --rows N --format parquet --out DIR --seed S` writes data from a JSON spec, stdlib only. Out of scope: transformers, which stay Python-only; any new runtime dependency. Since 2026-10-31: the JSON Schema is one output of the declarative catalog (randspec-catalog-validation, rc-1); generate writes a whole dataset spec (dataset-spec-fk-references).",
+      "description": "Horizon: 0.9.0 rc-2, with dataset-spec-fk-references (order confirmed in the summary 2026-10-31). Operator answer (verbatim): \"JSON Schema + `generate` (Recomendado)\". Outcome: the RandSpec JSON Schema is published, and `rand-engine generate spec.json --rows N --format parquet --out DIR --seed S` writes data from a JSON spec, stdlib only. Out of scope: transformers, which stay Python-only; any new runtime dependency. Since 2026-10-31: the JSON Schema is one output of the declarative catalog (randspec-catalog-validation, rc-1); generate writes a whole dataset spec (dataset-spec-fk-references). The JSON Schema half is delivered by 0.8.2 rc-10 (FR66): rand_engine/randspec.schema.json, generated from the catalog and shipped in the wheel; the generate CLI half stays here.",
       "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"JSON Schema + `generate` (Recomendado)\"; operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract: summary \"Confirmo tudo (Recomendado)\"",
       "relates": [
         "docs-restructure"
@@ -108,45 +108,6 @@
       ]
     },
     {
-      "id": "seed-per-column",
-      "title": "Seed contract: one random generator per column, from the seed and the column name",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core). Operator answer (verbatim): \"Um gerador por coluna (Recomendado)\". Outcome: each column draws from its own generator derived from the seed and the column name, so adding a column leaves the other columns unchanged and batch generation (stream, maxRowsPerBatch) gives the get_df values for the chunk-invariant methods; every seeded value changes once in 0.9.0; the gen_* functions stay untouched. Measured at feature/0.8.1 3fcd389: adding a column in front changes every other column, and 1x1000 vs 10x100 rows differ for 14 of 15 ordinary methods (only constant equal); a prototype with one SeedSequence([seed, crc32(name)]) stream per column made 13 of 15 chunk-invariant, poisson and zipf still differing through _alias_draw's two draws per call (not operator code). The 0.9.0 SPEC revises invariant 4; ADR 0004 (seed contract) is proposed with its rc, its measured_by the chunk/column-independence contract test that rc writes, and the operator accepts it at that rc's closure. Out of scope: a seed guarantee across parallel processes or Spark partitions (a counter-based per-row seed is the 2.0 path).",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Qual contrato de seed congelamos na 1.0? Hoje, acrescentar uma coluna muda os valores das outras, e gerar em lotes (stream, maxRowsPerBatch) d\u00e1 valores diferentes do get_df.\" A \"Um gerador por coluna (Recomendado)\"",
-      "relates": [
-        "hardware-chunk-study",
-        "memory-budget-chunked-output",
-        "release-1-0"
-      ]
-    },
-    {
-      "id": "randspec-catalog-validation",
-      "title": "One declarative catalog as the grammar source, with a validation engine, a conformance corpus and a 1-row net",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core). Operator answer (verbatim): \"Cat\u00e1logo declarativo + rede (Recomendado)\". Outcome: one declarative catalog (METHOD_CATALOG) declares each method's constraints and generates the validator, the JSON Schema, the Python types, the docs reference and llms.txt; a validation engine checks a spec against those constraints; a 1-row generation net (planned for 0.8.2 rc-1, transformers excluded) covers what the constraints do not; a conformance corpus is the contract test: the 36 probed wrong specs, the repros of the 64 ledger bugs, and valid specs with seeded goldens. rand_engine/validators/ is rebuilt around the declared constraints; the as-is review lists every duplicated decider with path:line; a net shrink of validator code is expected, not promised. Measured: validators 1,260 lines (method_specs 550, advanced 438, common 272) vs the NumPy core 535 (_np_core 257, _keys 155, _py_core 123); 19 of the 64 bugs came from this duplication.",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Onde mora o contrato da gram\u00e1tica a partir da 0.9.0? Hoje o validador (1.260 linhas) repete \u00e0 m\u00e3o o que cada gen_* aceita, e 19 dos 64 bugs vieram dessa duplica\u00e7\u00e3o.\" A \"Cat\u00e1logo declarativo + rede (Recomendado)\"",
-      "relates": [
-        "randspec-json-schema-generate-cli",
-        "docs-restructure",
-        "release-1-0"
-      ]
-    },
-    {
-      "id": "randspec-rename-table",
-      "title": "Rename confusing RandSpec names once: one name per concept, no aliases",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core). Operator answer (verbatim): \"Renomear na 0.9.0, sem apelido (Recomendado)\". Outcome: one name per concept, renamed once in 0.9.0 with no aliases; the validator recognizes every old name and answers with the exact new spelling (precedent: 'args' removed in 0.7.0 with a guiding message). Cases the question names: 'distincts' is a method name, a kwarg and a key inside distincts_prop; 'transformers' on a column takes a per-value function and on the generator a function over the DataFrame; int_zfilled and dates return text while unix_timestamps returns an integer. The exact rename table goes in the 0.9.0 SPEC for the operator's approval; a read-only dd-researcher pre-mortem lists every consumer (docs, examples, llms.txt, skill, templates, tests) before that approval and the PLAN answers each hit. The eval measures whether agents write the new names.",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Nomes confusos antes do congelamento: 'distincts' \u00e9 nome de m\u00e9todo, de kwarg e de chave dentro do distincts_prop; 'transformers' na coluna recebe fun\u00e7\u00e3o por valor e no gerador recebe fun\u00e7\u00e3o sobre o DataFrame; int_zfilled e dates devolvem texto, e unix_timestamps devolve inteiro. Qual pol\u00edtica?\" A \"Renomear na 0.9.0, sem apelido (Recomendado)\"",
-      "relates": [
-        "randspec-catalog-validation",
-        "docs-restructure",
-        "release-1-0"
-      ]
-    },
-    {
       "id": "dataset-spec-fk-references",
       "title": "Dataset spec: tables and sizes, fk as 'table.column', compiled to the stateless keys",
       "opened": "2026-10-31",
@@ -156,32 +117,6 @@
       "relates": [
         "randspec-json-schema-generate-cli",
         "randspec-catalog-validation",
-        "release-1-0"
-      ]
-    },
-    {
-      "id": "structured-spec-errors",
-      "title": "Structured spec errors: SpecValidationError exported, with .errors",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core). Operator answer (verbatim): \"Erros estruturados (Recomendado)\". Outcome: SpecValidationError is exported from rand_engine and carries .errors = [{column, path, code, message, fix, did_you_mean}]; its text is plain, one line per error, no banner or emoji; the codes freeze at 1.0. Today it is one text with an 80 '=' banner and emojis, not importable from rand_engine. The public surface grows by one class and one attribute, an invariant 1 amendment in the 0.9.0 SPEC. The eval's E3 measures fix-on-first-try.",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Contrato de erro: hoje a SpecValidationError \u00e9 um texto \u00fanico, com banner de 80 '=' e emojis, e nem \u00e9 import\u00e1vel de rand_engine. Para agentes e iniciantes, como fica?\" A \"Erros estruturados (Recomendado)\"",
-      "relates": [
-        "randspec-catalog-validation",
-        "randspec-rename-table",
-        "release-1-0"
-      ]
-    },
-    {
-      "id": "randspec-types",
-      "title": "TypedDict types generated from the catalog, exported as RandSpec",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core). Operator answer (verbatim): \"Tipos gerados do cat\u00e1logo (Recomendado)\". Outcome: TypedDicts generated from the declarative catalog (randspec-catalog-validation) and exported as RandSpec, at zero runtime cost; today the public types are Dict[str, Any], so an IDE neither completes nor flags a dict spec. RandSpec joins the public surface, an invariant 1 amendment in the 0.9.0 SPEC. Out of scope: builder functions, which may come after 1.0, additively, if the eval shows the types are not enough.",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Experi\u00eancia do programador Python: hoje os tipos p\u00fablicos s\u00e3o Dict[str, Any], ent\u00e3o a IDE n\u00e3o completa nem aponta erro. O JSON Schema (j\u00e1 decidido) ajuda em arquivos JSON, n\u00e3o em dict Python. O que entra na 0.9.0?\" A \"Tipos gerados do cat\u00e1logo (Recomendado)\"",
-      "relates": [
-        "randspec-catalog-validation",
-        "docs-restructure",
         "release-1-0"
       ]
     },
@@ -254,43 +189,6 @@
       "provenance": "operator ruling on the main thread's rc-4 intake drain, 2026-11-11 (AskUserQuestion, verbatim): \"Ratify as proposed (Recommended)\"; the intake ruling record: \"Entry 10 is written as a backlog entry for 0.9.0\"; source intake report .dadaia/reports/rand-engine/0.8.2-rc4-intake.md, drain proposal row 10 (verbatim): \"text-perf-follow-ups item (1) is carried: dates with time directives, re-judged after native-datetime-output, with a by-name approval for gen_dates.\"; intake rows 136 (rc-4 closure, SPEC \"Out of scope\"); evidence .dadaia/reports/rand-engine/2026-11-11T135627Z-dd-sw-engineer-sr-rc5-as-is-review.md",
       "relates": [
         "native-datetime-output"
-      ]
-    },
-    {
-      "id": "randspec-flat-columns",
-      "title": "Flat column form: method arguments sit beside 'method', the 'kwargs' nesting is removed",
-      "opened": "2026-12-08",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-1 (contract core), in the same breaking change as randspec-rename-table. Operator answer (verbatim): \"Plana, forma \u00fanica (Recommended)\". Outcome: a column's method arguments sit beside \"method\" in the column dict, {'method': 'integers', 'min': 18, 'max': 80}; the \"kwargs\" key is removed; one form only, no alias and no deprecation window; a spec in the old nested form {'method': 'integers', 'kwargs': {'min': 18, 'max': 80}} is refused by the validator with a message that spells the same column in the flat form. Measured (spec-grammar lens of the 2026-12-02 full audit, verdict EVOLVE, finding F04): one integer column costs 63 characters today against 51 flat (50 with the integers->integer rename of randspec-rename-table) and 40 to 59 in the peers (Snowfakery 40, Mimesis 48, dbldatagen 51, Synth 59); the 28 kwarg names and the 7 column keys share no name, so flattening has no collision; today a flat input is refused as \"unknown column key 'min'\" with no hint. The rename table and the catalog (randspec-catalog-validation) carry the flat form; docs, examples, llms.txt, skill, templates and tests move with the randspec-rename-table pre-mortem.",
-      "provenance": "operator ruling 3, 2026-12-06, record .dadaia/reports/rand-engine/2026-12-06T143028Z-main-thread-grill-publish-flat-form.md (rulings table, row 3): Q \"0.9.0 breaks the grammar once before the 1.0 freeze. Does the flat column form {'method': 'integers', 'min': 18, 'max': 80} enter that break?\" A \"Plana, forma \u00fanica (Recommended)\"",
-      "intents": [
-        {
-          "subject": {
-            "kind": "catalog",
-            "ref": "rand-spec-grammar"
-          },
-          "change": "a column's method arguments sit beside 'method'; the 'kwargs' key leaves the grammar, with no alias"
-        },
-        {
-          "subject": {
-            "kind": "code",
-            "ref": "rand_engine/validators/common_validator.py#kwargs"
-          },
-          "change": "the column keys drop 'kwargs'; a nested-form column is refused with the same column spelled in the flat form"
-        },
-        {
-          "subject": {
-            "kind": "code",
-            "ref": "rand_engine/main/_rand_generator.py#kwargs"
-          },
-          "change": "the generator passes the column's non-reserved keys to the method instead of the 'kwargs' dict"
-        }
-      ],
-      "relates": [
-        "randspec-rename-table",
-        "randspec-catalog-validation",
-        "structured-spec-errors",
-        "release-1-0"
       ]
     }
   ]
