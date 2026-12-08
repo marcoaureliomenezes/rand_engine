@@ -80,7 +80,7 @@ The read-only `dd-researcher` pre-mortem (`dd-release-definition` §2, ruling A1
 
 | hit | consumer | what the candidate does | task, or why nothing is owed |
 |---|---|---|---|
-| H1 (HIGH) | `.github/workflows/eval.yml:83,142`: the `pk-fk-constraints` pypi leg installs the published package (0.8.1, no `from_dataset`; `evals/run.py:83`) against the task J3.T22 rewrites | nothing in this candidate: the workflow and its matrix are a gate, and a change to one needs the operator's ruling (root map, The flow); the leg is red on `from_dataset` until 1.0 publishes, and the `Agent Eval` gate is already red on `feature/0.8.2` (§2a risks) | none; open point for the main thread: rule the leg (leave it red until 1.0, or drop it from the matrix) before J3.T22 merges |
+| H1 (HIGH) | `.github/workflows/eval.yml:83,142`: the `pk-fk-constraints` pypi leg installs the published package (0.8.1, no `from_dataset`; `evals/run.py:83`) against the task J3.T22 rewrites | nothing: `evals/gate.py:93-97` fails a usage task only when the wheel passes fewer than `need` trials (`:67`) or fewer than the pypi leg, so a pypi leg at 0 passes the gate; nine of the ten usage tasks are already there since rc-10 changed the grammar, and push run 48174612192 (attempt 2) is green with `pk-fk-constraints` at wheel 3, pypi 0; ruling A19 (grill record): nothing is owed, no gate changes | none |
 | M1 | a consumer matching `record["message"]` or `record["fix"]` (`docs/errors.md:39`): AC75.5 and AC75.6 change both texts | state it in the migration: the `message` no longer starts with the path and the `fix` is an action | J6.T1 (`docs/errors.md` fields and outputs), J6.T2 (the FR75 bullet and the migration section; the SPEC's AC76.4/AC76.5 do not list it) |
 | M2 | `docs/1_DATA_GENERATOR.md:280`, `docs/compatibility.md:159`, `skills/rand-engine/SKILL.md:213` promise "a corrected example" that `spec_validator.py` never printed, and AC75.6 makes the fix an action | rewrite the three sentences: each record carries a fix | J6.T2 (the first two), J6.T3 (the third); AC75.6 |
 | M3 | a user who follows a `renamed` fix (`references`) in a constructor, or the `legacy_kwargs` fix of a 0.8 kwargs fk | none beyond PLAN §5: one `SpecValidationError` lists every record, and the `key_rule` record at the column carries the fix naming `from_dataset`, so the first fix is never alone; the migration teaches `from_dataset` | J6.T2 (migration section); AC70.4 pins the `key_rule` record |
@@ -158,7 +158,6 @@ Gate cost: no new gate, step, preflight, matrix or review round; the job gate is
 
 | risk | control |
 |---|---|
-| The `Docs` workflow is red on `feature/0.8.2` at `193b515`: `4_CONSTRAINTS.md` front matter line 2 fails the strict build ("mapping values are not allowed", run 48174612315); the `Agent Eval` gate is red too (run 48174612192) | commit order: while the last push CI of `feature/0.8.2` is red, a commit lands only as a revert, a `chore(bugs):` ledger commit or a `test(<id>)`/`fix(bugs)` of an open registered bug, so the main thread registers and fixes both reds before any implementation commit of this candidate; J3.T16 rebuilds the page and must leave valid front matter |
 | `EXAMPLE_PARENTS` and the document-form example make `out(example)` invalid for fk | §2.1, §2.2: the example-wide test runs `out` on fk's resolved form, one test pins it |
 | The compiled `references` dict hides under a text-typed parameter | it is never passed to `check`; `compile_table`'s output is the only producer and `call_args`/`out` the only readers (grep in the review) |
 | A table or file stem named `CON`, `NUL`, `AUX`, `PRN`, `COM1` passes an alphabet rule and names a device on Windows; two names equal ignoring case are one file on a case-insensitive file system | one function, `dataset.legal_name` (rulings A12, A13), called by `check_dataset` and by `generate` for a column map's stem; the same-fold pair is `duplicate_output` in `check_dataset` (J3.T5, J3.T6, J4.T2, J4.T3) |
@@ -212,4 +211,4 @@ Gate cost: no new gate, step, preflight, matrix or review round; the job gate is
 
 ### Asked of the operator beyond SPEC §6
 
-None added from the SPEC. One open point for the main thread, from the pre-mortem: the `pk-fk-constraints` pypi eval leg (§1.2, H1).
+None added from the SPEC; nothing is open beyond the SPEC's §6.
