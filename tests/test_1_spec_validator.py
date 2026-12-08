@@ -44,6 +44,11 @@ def triples(records):
     return {(r["code"], r["column"], r["path"]) for r in records}
 
 
+def identities(records):
+    """(column, path, code) with the column's type: the keys `1` and `"1"` are two columns."""
+    return {(type(r["column"]), r["column"], r["path"], r["code"]) for r in records}
+
+
 def spark_verdict(case):
     return (case["code"], case["column"], case["path"]) if case["spark"] == "same" else case["spark"]
 
@@ -75,7 +80,7 @@ RECORD_COUNTS = {
     "fx_wrong_param_type": 2, "fx_method_only": 2, "au_two_columns_first": 2, "au_two_columns_second": 2, "au_low_high": 4,
     "au_values_for_weights": 2, "au_old_distincts_param": 2, "lg_aware_date_bounds": 2, "lg_empty_levels_domain": 2, "lg_args_key": 3,
     "rl_legacy_kwargs_with_old_method_name": 2, "rl_old_method_name_beside_kwargs": 2, "rl_legacy_kwargs_on_a_0_8_compose": 2,
-    "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "compose_long_slot_beside_a_bad_part": 2,
+    "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "two_keys_one_text_both_wrong": 2, "compose_long_slot_beside_a_bad_part": 2,
     "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
     "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
     "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
@@ -91,7 +96,7 @@ def test_wrong_spec_gives_its_record_on_numpy(case):
     records = check(case["spec"], "numpy")
     assert (case["code"], case["column"], case["path"]) in triples(records)
     assert len(records) == RECORD_COUNTS.get(case["id"], 1)
-    assert len({(r["path"], r["code"]) for r in records}) == len(records)
+    assert len(identities(records)) == len(records)
     assert all(record["fix"] for record in records)
     for record in records:
         if (record["code"], record["column"], record["path"]) == (case["code"], case["column"], case["path"]):
@@ -105,11 +110,27 @@ def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
     verdict = spark_verdict(case)
     records = check(case["spec"], "spark")
-    assert len({(r["path"], r["code"]) for r in records}) == len(records)
+    assert len(identities(records)) == len(records)
     if verdict is None:
         assert records == []
     else:
         assert verdict in triples(records)
+
+
+TWO_KEYS = {1: {"method": "integer", "min": 0, "max": "x"}, "1": {"method": "integer", "min": 0, "max": "y"}}
+
+
+def test_two_columns_with_the_same_key_text_each_keep_their_record_on_numpy():
+    records = check(TWO_KEYS, "numpy")
+    assert [(r["column"], r["path"]) for r in records] == [(1, "1.max"), ("1", "1.max")]
+    assert {r["code"] for r in records} == {"wrong_type"}
+
+
+def test_two_columns_with_the_same_key_text_each_keep_their_record_on_spark():
+    pyspark_or_skip()
+    records = check(TWO_KEYS, "spark")
+    assert len(records) == 3
+    assert triples(records) == {("wrong_type", 1, "1.max"), ("wrong_type", "1", "1.max"), ("duplicate_output", "1", "1")}
 
 
 @pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
