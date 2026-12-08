@@ -94,7 +94,7 @@ def _table_rows(path: Path, headers: tuple[str, ...]) -> list[list[str]]:
 
 def skill_method_table() -> dict[str, str]:
   """Method name -> the Spark column's text, for every row of SKILL.md's method table."""
-  rows = _table_rows(SKILL, ("Method", "Required kwargs", "Optional kwargs", "Column fields", "Produces", "Spark"))
+  rows = _table_rows(SKILL, ("Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"))
   return {name: cells[-1] for cells in rows for name in re.findall(r"`(\w+)`", cells[0])}
 
 
