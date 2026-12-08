@@ -208,7 +208,19 @@ RULING_CASES = [
          {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.5, "anomaly_values": [[1, 2]]}},
          "out_of_domain", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate")),
     case("rl_apply_on_pk", {"id": {"method": "pk", "apply": [str]}}, "key_rule", "id", "id.apply", spark=no_modifier("id", "apply")),
-    case("rl_non_finite_mean", {"x": {"method": "normal", "mean": float("inf"), "std": 1}}, "out_of_domain", "x", "x.mean"),
+    case("rl_non_finite_mean", {"x": {"method": "normal", "mean": float("inf"), "std": 1}}, "out_of_domain", "x", "x.mean",
+         bug="ruling-14"),
+    case("rl_non_finite_std", {"x": {"method": "normal", "mean": 0, "std": float("nan")}}, "out_of_domain", "x", "x.std",
+         bug="ruling-14"),
+    case("rl_anomaly_values_on_fk", {"o": {**FK, "anomaly_values": [1]}}, "key_rule", "o", "o.anomaly_values",
+         spark=no_modifier("o", "anomaly_values"), bug="ruling-13"),
+    case("rl_anomaly_values_on_correlated",
+         {"c": {"method": "choice_map", "map": {"x": ["p"]}, "cols": ["k", "v"], "anomaly_values": [1]}},
+         "key_rule", "c", "c.anomaly_values", spark=no_spark("c"), bug="ruling-13"),
+    case("rl_null_rate_on_a_compose_part",
+         {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "integer", "min": 0, "max": 9, "null_rate": 0.1}]}},
+         "unknown_param", "c", "c.parts[0].null_rate", spark=no_spark("c"), bug="ruling-13"),
+    case("rl_two_names_on_pk", {"id": {"method": "pk", "cols": ["x", "y"]}}, "cols_count", "id", "id.cols", bug="ruling-13"),
     case("rl_levels_unequal_counts",
          {"c": {"method": "choice_levels", "map": {"a": [["b"], ["c"]], "d": [["e"]]}, "cols": ["k", "l", "m"]}},
          "out_of_domain", "c", "c.map", spark=no_spark("c")),
@@ -229,6 +241,12 @@ RULING_CASES = [
          "renamed", "constraints", "constraints", fix="pk and fk columns"),
 ]
 
+# a column name is text or an integer only; a bool is not an integer here
+NAME_CASES = [
+    case(f"rl_name_{label}", {key: {"method": "integer", "min": 0, "max": 9}}, "wrong_type", str(key), str(key), bug="ruling-15")
+    for label, key in [("float", 1.5), ("none", None), ("tuple", ("a", 1)), ("frozenset", frozenset({"a"})), ("bool", True)]
+]
+
 # pools the 0.8.1 Spark intake writes faithfully that NumPy refuses for holding two types
 SPARK_POOL_CASES = [
     case(f"sp_pool_{i}", {"c": {"method": "choice", "values": pool}}, "out_of_domain", "c", "c.values",
@@ -247,4 +265,4 @@ SPARK_INFERENCE_CASES = [
 ]
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
-         + SPARK_INFERENCE_CASES)
+         + SPARK_INFERENCE_CASES + NAME_CASES)
