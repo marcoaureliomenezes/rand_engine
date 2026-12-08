@@ -1,5 +1,6 @@
 """The method catalog: one entry per method, parameters read against the `gen_*` signatures."""
 import inspect
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -19,7 +20,10 @@ FLOAT_DECIMALS = 308  # float_decimals_supported: abs(decimals) <= 308
 
 @dataclass(frozen=True)
 class Param:
-    """A flat parameter. `arg` is the gen_* argument name; `min`/`max` are inclusive, `gt` exclusive, `enum` the allowed values."""
+    """A flat parameter. `arg` is the gen_* argument name; `min`/`max` are inclusive, `gt` exclusive, `enum` the allowed values.
+
+    `fields` are the parameters of a mapping-valued parameter, judged like the parameters of a column.
+    """
     name: str
     type: type | tuple[type, ...]
     required: bool
@@ -29,6 +33,7 @@ class Param:
     max: float | None = None
     gt: float | None = None
     enum: tuple | None = None
+    fields: tuple["Param", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -36,6 +41,7 @@ class Method:
     """`relations` are (a, op, b) between two parameters; `checks` name the rules data cannot say, decided by the engine.
 
     `kind` is "ordinary", "correlated" (takes no null_rate or anomaly_rate) or "key" (the same, and no apply);
+    `spark` holds `defaults`, `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
     `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`.
     """
     gen: Callable
@@ -48,6 +54,17 @@ class Method:
     checks: tuple[str, ...] = ()
     kind: str = "ordinary"
     cols_required: bool = False
+
+
+# the modifier keys with their types and bounds; `method` and `apply` are judged by the engine
+COLUMN_PARAMS = (
+    Param("cols", list, False), Param("null_rate", NUMBER, False, min=0, max=1),
+    Param("anomaly_rate", NUMBER, False, min=0, max=1), Param("anomaly_values", list, False),
+)
+BORN_BEFORE = (
+    Param("parent_start", NUMBER, True), Param("parent_rate", NUMBER, True, gt=0),
+    Param("child_start", NUMBER, True), Param("child_rate", NUMBER, True, gt=0),
+)
 
 
 def _p(gen, name, type, arg=None, **domain):
@@ -137,9 +154,9 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("constant", _gc, [_p(_gc, "value", object)], _constant_out, {"value": None}, NUMPY),
     _m("uuid4", NPCore.gen_uuid4, [], _fixed(pa.string()), {}, BOTH),
     _m("choice", _gd, [_p(_gd, "values", list, "distincts")], _pool_out, {"values": ["free", "premium"]}, BOTH,
-       spark={"checks": ("pool",)}, checks=("pool_one_type",)),
+       spark={"checks": {"pool": "pool_one_type"}}, checks=("pool_one_type",)),
     _m("weighted_choice", _gw, [_p(_gw, "weights", dict, "distincts")], _weights_out,
-       {"weights": {"mobile": 70, "desktop": 30}}, BOTH, spark={"checks": ("pool",)}, checks=("weights",)),
+       {"weights": {"mobile": 70, "desktop": 30}}, BOTH, spark={"checks": {"pool": None}}, checks=("weights",)),
     _m("date_text", _gdt, [_p(_gdt, "start", str), _p(_gdt, "end", str), _p(_gdt, "date_format", str)],
        _fixed(pa.string()), {"start": "1970-01-01", "end": "2023-01-01"}, BOTH, checks=("date_directives", "date_bounds")),
     _m("choice_map", _gm, [_p(_gm, "map", dict, "distincts")], _map_out, {"map": {"smartphone": ["android", "ios"]}, "cols": ["device", "os"]},
@@ -152,11 +169,11 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("compose", _gx, [_p(_gx, "pattern", str), _p(_gx, "slot", str, "replacement"), Param("parts", list, True, None, "templates")],
        _fixed(pa.string()), {"pattern": "x.x", "slot": "x", "parts": [{"method": "digit_string", "length": 3}, {"method": "choice", "values": ["a", "b"]}]},
        NUMPY, kind="correlated", checks=("compose_rules",)),
-    _m("pk", _gk, [_p(_kp, "style", str), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
+    _m("pk", _gk, [_p(_kp, "style", str, enum=("sequence", "permuted")), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
                    _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", checks=("pk_rules",)),
     _m("fk", _gfk, [_p(_gfk, "parent", dict), _p(_gfk, "parent_size", int, min=1), _p(_gfk, "skew", NUMBER, min=0),
-                    _p(_gfk, "born_before", dict)],
-       lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="key", checks=("fk_rules",)),
+                    _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
+       lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="correlated", checks=("fk_rules",)),
 ])
 
 RENAMED_METHODS = {
