@@ -29,7 +29,7 @@ class FileBatchWriter(FileWriter):
   >>> import os, tempfile
   >>> import pandas as pd
   >>> from rand_engine import DataGenerator
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> path = os.path.join(tempfile.mkdtemp(), "batch_ages.csv")
   >>> DataGenerator(spec, seed=42).size(10).write.format("csv").save(path)
   >>> len(pd.read_csv(path))
@@ -356,7 +356,7 @@ class FileBatchWriter(FileWriter):
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> path = os.path.join(tempfile.mkdtemp(), "save_parts")
     >>> DataGenerator(spec, seed=42).size(10).write.option("numFiles", 2).format("csv").save(path)
     >>> len(os.listdir(path))

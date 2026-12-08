@@ -18,7 +18,7 @@ class FileStreamWriter(FileWriter):
   Examples
   --------
   >>> from rand_engine import DataGenerator
-  >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+  >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
   >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3) is stream
   True
@@ -46,7 +46,7 @@ class FileStreamWriter(FileWriter):
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
     >>> stream.trigger(frequency=0.5) is stream
     True
@@ -88,7 +88,7 @@ class FileStreamWriter(FileWriter):
     >>> import os, tempfile
     >>> import pandas as pd
     >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> target = os.path.join(tempfile.mkdtemp(), "ages")
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
     >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3).start(target)

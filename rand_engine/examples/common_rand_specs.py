@@ -35,7 +35,7 @@ class CommonRandSpecs:
         seed: int | None = None,
     ) -> Dict[str, Any]:
         """
-        Build one materialized distincts spec with a local Faker instance.
+        Build one materialized choice spec with a local Faker instance.
 
         Parameters
         ----------
@@ -51,7 +51,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            A ``distincts`` RandSpec whose ``distincts`` list holds the pool.
+            A ``choice`` RandSpec whose ``values`` list holds the pool.
 
         Raises
         ------
@@ -65,8 +65,8 @@ class CommonRandSpecs:
         >>> from rand_engine import RandSpecs
         >>> spec = RandSpecs.faker_pool("city", pool_size=5, seed=1)
         >>> spec["method"]
-        'distincts'
-        >>> len(spec["kwargs"]["distincts"])
+        'choice'
+        >>> len(spec["values"])
         5
         """
         if isinstance(pool_size, bool) or not isinstance(pool_size, int) or pool_size < 1:
@@ -136,9 +136,9 @@ class CommonRandSpecs:
         >>> import pyarrow as pa
         >>> from rand_engine import DataGenerator, RandSpecs
         >>> schema = pa.schema([("id", pa.int32()), ("active", pa.bool_())])
-        >>> spec = RandSpecs.from_schema(schema, {"id": {"kwargs": {"max": 9}}})
+        >>> spec = RandSpecs.from_schema(schema, {"id": {"max": 9}})
         >>> {name: column["method"] for name, column in spec.items()}
-        {'id': 'integers', 'active': 'booleans'}
+        {'id': 'integer', 'active': 'boolean'}
         >>> DataGenerator(spec, seed=1).size(5).get_df().shape
         (5, 2)
         """
@@ -206,7 +206,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 6 fields to its method and kwargs.
+            RandSpec mapping each of the 6 fields to its method and parameters.
 
         Examples
         --------
@@ -215,20 +215,18 @@ class CommonRandSpecs:
         ['customer_id', 'age', 'city', 'total_spent', 'is_premium', 'registration_date']
         """
         return {
-            "customer_id": {"method": "uuid4", "kwargs": {}},
-            "age": {"method": "integers", "kwargs": {"min": 18, "max": 80, "int_type": "int32"}},
+            "customer_id": {"method": "uuid4"},
+            "age": {"method": "integer", "min": 18, "max": 80, "int_type": "int32"},
             "city": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["São Paulo", "Rio de Janeiro", "Belo Horizonte",
-                                "Salvador", "Brasília", "Curitiba", "Porto Alegre"]
-                }
+                "method": "choice",
+                "values": ["São Paulo", "Rio de Janeiro", "Belo Horizonte",
+                            "Salvador", "Brasília", "Curitiba", "Porto Alegre"]
             },
-            "total_spent": {"method": "floats_normal", "kwargs": {"mean": 1500.0, "std": 500.0, "decimals": 2}},
-            "is_premium": {"method": "booleans", "kwargs": {"true_prob": 0.15}},
+            "total_spent": {"method": "normal", "mean": 1500.0, "std": 500.0, "decimals": 2},
+            "is_premium": {"method": "boolean", "true_rate": 0.15},
             "registration_date": {
-                "method": "dates",
-                "kwargs": {"start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             }
         }
 
@@ -240,7 +238,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 7 fields to its method and kwargs.
+            RandSpec mapping each of the 7 fields to its method and parameters.
 
         Examples
         --------
@@ -249,25 +247,21 @@ class CommonRandSpecs:
         ['product_id', 'sku', 'name', 'price', 'stock_quantity', 'category', 'is_active']
         """
         return {
-            "product_id": {"method": "uuid4", "kwargs": {}},
-            "sku": {"method": "int_zfilled", "kwargs": {"length": 8}},
+            "product_id": {"method": "uuid4"},
+            "sku": {"method": "digit_string", "length": 8},
             "name": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["Laptop Pro", "Wireless Mouse", "USB-C Cable",
-                                "Mechanical Keyboard", "Monitor 27inch", "Webcam HD",
-                                "Headset Gaming", "SSD 1TB", "RAM 16GB", "Charger USB"]
-                }
+                "method": "choice",
+                "values": ["Laptop Pro", "Wireless Mouse", "USB-C Cable",
+                            "Mechanical Keyboard", "Monitor 27inch", "Webcam HD",
+                            "Headset Gaming", "SSD 1TB", "RAM 16GB", "Charger USB"]
             },
-            "price": {"method": "floats", "kwargs": {"min": 9.99, "max": 2999.99, "decimals": 2}},
-            "stock_quantity": {"method": "integers", "kwargs": {"min": 0, "max": 500, "int_type": "int32"}},
+            "price": {"method": "float", "min": 9.99, "max": 2999.99, "decimals": 2},
+            "stock_quantity": {"method": "integer", "min": 0, "max": 500, "int_type": "int32"},
             "category": {
-                "method": "distincts_prop",
-                "kwargs": {
-                    "distincts": {"Electronics": 40, "Accessories": 30, "Computers": 20, "Peripherals": 10}
-                }
+                "method": "weighted_choice",
+                "weights": {"Electronics": 40, "Accessories": 30, "Computers": 20, "Peripherals": 10}
             },
-            "is_active": {"method": "booleans", "kwargs": {"true_prob": 0.85}}
+            "is_active": {"method": "boolean", "true_rate": 0.85}
         }
 
     @classmethod
@@ -278,7 +272,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 6 fields to its method and kwargs.
+            RandSpec mapping each of the 6 fields to its method and parameters.
 
         Examples
         --------
@@ -287,20 +281,20 @@ class CommonRandSpecs:
         ['order_id', 'customer_id', 'amount', 'order_timestamp', 'status', 'payment_method']
         """
         return {
-            "order_id": {"method": "uuid4", "kwargs": {}},
-            "customer_id": {"method": "uuid4", "kwargs": {}},
-            "amount": {"method": "floats_normal", "kwargs": {"mean": 200.0, "std": 100.0, "decimals": 2}},
+            "order_id": {"method": "uuid4"},
+            "customer_id": {"method": "uuid4"},
+            "amount": {"method": "normal", "mean": 200.0, "std": 100.0, "decimals": 2},
             "order_timestamp": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
             "status": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"completed": 70, "pending": 20, "cancelled": 10}}
+                "method": "weighted_choice",
+                "weights": {"completed": 70, "pending": 20, "cancelled": 10}
             },
             "payment_method": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["credit_card", "debit_card", "pix", "boleto"]}
+                "method": "choice",
+                "values": ["credit_card", "debit_card", "pix", "boleto"]
             }
         }
 
@@ -312,7 +306,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 7 fields to its method and kwargs.
+            RandSpec mapping each of the 7 fields to its method and parameters.
 
         Examples
         --------
@@ -321,19 +315,19 @@ class CommonRandSpecs:
         ['transaction_id', 'account_id', 'amount', 'transaction_type', 'timestamp', 'is_approved', 'fee']
         """
         return {
-            "transaction_id": {"method": "uuid4", "kwargs": {}},
-            "account_id": {"method": "uuid4", "kwargs": {}},
-            "amount": {"method": "floats", "kwargs": {"min": 10.0, "max": 5000.0, "decimals": 2}},
+            "transaction_id": {"method": "uuid4"},
+            "account_id": {"method": "uuid4"},
+            "amount": {"method": "float", "min": 10.0, "max": 5000.0, "decimals": 2},
             "transaction_type": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["deposit", "withdrawal", "transfer", "payment"]}
+                "method": "choice",
+                "values": ["deposit", "withdrawal", "transfer", "payment"]
             },
             "timestamp": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "is_approved": {"method": "booleans", "kwargs": {"true_prob": 0.90}},
-            "fee": {"method": "floats", "kwargs": {"min": 0.0, "max": 50.0, "decimals": 2}}
+            "is_approved": {"method": "boolean", "true_rate": 0.90},
+            "fee": {"method": "float", "min": 0.0, "max": 50.0, "decimals": 2}
         }
 
     @classmethod
@@ -344,7 +338,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 8 fields to its method and kwargs.
+            RandSpec mapping each of the 8 fields to its method and parameters.
 
         Examples
         --------
@@ -353,26 +347,24 @@ class CommonRandSpecs:
         ['employee_id', 'department', 'position', 'salary', 'hire_date', 'age', 'is_remote', 'performance_score']
         """
         return {
-            "employee_id": {"method": "uuid4", "kwargs": {}},
+            "employee_id": {"method": "uuid4"},
             "department": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Engineering": 50, "Product": 20, "Data": 15, "Operations": 15}}
+                "method": "weighted_choice",
+                "weights": {"Engineering": 50, "Product": 20, "Data": 15, "Operations": 15}
             },
             "position": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["Software Engineer", "Data Analyst", "Product Manager",
-                                "DevOps Engineer", "QA Engineer", "Designer"]
-                }
+                "method": "choice",
+                "values": ["Software Engineer", "Data Analyst", "Product Manager",
+                            "DevOps Engineer", "QA Engineer", "Designer"]
             },
-            "salary": {"method": "floats_normal", "kwargs": {"mean": 50000.0, "std": 15000.0, "decimals": 2}},
+            "salary": {"method": "normal", "mean": 50000.0, "std": 15000.0, "decimals": 2},
             "hire_date": {
-                "method": "dates",
-                "kwargs": {"start": "2018-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2018-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "age": {"method": "integers", "kwargs": {"min": 22, "max": 65, "int_type": "int32"}},
-            "is_remote": {"method": "booleans", "kwargs": {"true_prob": 0.30}},
-            "performance_score": {"method": "floats", "kwargs": {"min": 0.0, "max": 10.0, "decimals": 1}}
+            "age": {"method": "integer", "min": 22, "max": 65, "int_type": "int32"},
+            "is_remote": {"method": "boolean", "true_rate": 0.30},
+            "performance_score": {"method": "float", "min": 0.0, "max": 10.0, "decimals": 1}
         }
 
     @classmethod
@@ -383,7 +375,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 7 fields to its method and kwargs.
+            RandSpec mapping each of the 7 fields to its method and parameters.
 
         Examples
         --------
@@ -392,16 +384,16 @@ class CommonRandSpecs:
         ['sensor_id', 'device_name', 'temperature', 'humidity', 'battery_level', 'timestamp', 'is_online']
         """
         return {
-            "sensor_id": {"method": "uuid4", "kwargs": {}},
-            "device_name": {"method": "int_zfilled", "kwargs": {"length": 6}},
-            "temperature": {"method": "floats_normal", "kwargs": {"mean": 25.0, "std": 5.0, "decimals": 1}},
-            "humidity": {"method": "floats", "kwargs": {"min": 30.0, "max": 90.0, "decimals": 1}},
-            "battery_level": {"method": "integers", "kwargs": {"min": 0, "max": 100, "int_type": "int32"}},
+            "sensor_id": {"method": "uuid4"},
+            "device_name": {"method": "digit_string", "length": 6},
+            "temperature": {"method": "normal", "mean": 25.0, "std": 5.0, "decimals": 1},
+            "humidity": {"method": "float", "min": 30.0, "max": 90.0, "decimals": 1},
+            "battery_level": {"method": "integer", "min": 0, "max": 100, "int_type": "int32"},
             "timestamp": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "is_online": {"method": "booleans", "kwargs": {"true_prob": 0.95}}
+            "is_online": {"method": "boolean", "true_rate": 0.95}
         }
 
     @classmethod
@@ -412,7 +404,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 7 fields to its method and kwargs.
+            RandSpec mapping each of the 7 fields to its method and parameters.
 
         Examples
         --------
@@ -421,19 +413,19 @@ class CommonRandSpecs:
         ['user_id', 'username', 'signup_date', 'login_count', 'subscription_plan', 'is_active', 'engagement_score']
         """
         return {
-            "user_id": {"method": "uuid4", "kwargs": {}},
-            "username": {"method": "int_zfilled", "kwargs": {"length": 10}},
+            "user_id": {"method": "uuid4"},
+            "username": {"method": "digit_string", "length": 10},
             "signup_date": {
-                "method": "dates",
-                "kwargs": {"start": "2023-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2023-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "login_count": {"method": "integers", "kwargs": {"min": 0, "max": 1000, "int_type": "int32"}},
+            "login_count": {"method": "integer", "min": 0, "max": 1000, "int_type": "int32"},
             "subscription_plan": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"free": 60, "basic": 25, "premium": 10, "enterprise": 5}}
+                "method": "weighted_choice",
+                "weights": {"free": 60, "basic": 25, "premium": 10, "enterprise": 5}
             },
-            "is_active": {"method": "booleans", "kwargs": {"true_prob": 0.80}},
-            "engagement_score": {"method": "floats", "kwargs": {"min": 0.0, "max": 100.0, "decimals": 1}}
+            "is_active": {"method": "boolean", "true_rate": 0.80},
+            "engagement_score": {"method": "float", "min": 0.0, "max": 100.0, "decimals": 1}
         }
 
     @classmethod
@@ -444,7 +436,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 6 fields to its method and kwargs.
+            RandSpec mapping each of the 6 fields to its method and parameters.
 
         Examples
         --------
@@ -453,23 +445,21 @@ class CommonRandSpecs:
         ['event_id', 'event_type', 'timestamp', 'duration_ms', 'is_error', 'severity']
         """
         return {
-            "event_id": {"method": "uuid4", "kwargs": {}},
+            "event_id": {"method": "uuid4"},
             "event_type": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["user_login", "user_logout", "page_view",
-                                "api_call", "database_query", "file_upload"]
-                }
+                "method": "choice",
+                "values": ["user_login", "user_logout", "page_view",
+                            "api_call", "database_query", "file_upload"]
             },
             "timestamp": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "duration_ms": {"method": "integers", "kwargs": {"min": 0, "max": 5000, "int_type": "int32"}},
-            "is_error": {"method": "booleans", "kwargs": {"true_prob": 0.10}},
+            "duration_ms": {"method": "integer", "min": 0, "max": 5000, "int_type": "int32"},
+            "is_error": {"method": "boolean", "true_rate": 0.10},
             "severity": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"info": 70, "warning": 20, "error": 8, "critical": 2}}
+                "method": "weighted_choice",
+                "weights": {"info": 70, "warning": 20, "error": 8, "critical": 2}
             }
         }
 
@@ -481,7 +471,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 8 fields to its method and kwargs.
+            RandSpec mapping each of the 8 fields to its method and parameters.
 
         Examples
         --------
@@ -490,23 +480,21 @@ class CommonRandSpecs:
         ['transaction_id', 'sale_id', 'product_id', 'amount', 'quantity', 'sales_rep', 'sale_date', 'is_wholesale']
         """
         return {
-            "transaction_id": {"method": "uuid4", "kwargs": {}},
-            "sale_id": {"method": "int_zfilled", "kwargs": {"length": 10}},
-            "product_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-            "amount": {"method": "floats_normal", "kwargs": {"mean": 500.0, "std": 200.0, "decimals": 2}},
-            "quantity": {"method": "integers", "kwargs": {"min": 1, "max": 50, "int_type": "int32"}},
+            "transaction_id": {"method": "uuid4"},
+            "sale_id": {"method": "digit_string", "length": 10},
+            "product_id": {"method": "digit_string", "length": 8},
+            "amount": {"method": "normal", "mean": 500.0, "std": 200.0, "decimals": 2},
+            "quantity": {"method": "integer", "min": 1, "max": 50, "int_type": "int32"},
             "sales_rep": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["Alice Smith", "Bob Johnson", "Carol Williams",
-                                "David Brown", "Emma Davis", "Frank Miller"]
-                }
+                "method": "choice",
+                "values": ["Alice Smith", "Bob Johnson", "Carol Williams",
+                            "David Brown", "Emma Davis", "Frank Miller"]
             },
             "sale_date": {
-                "method": "dates",
-                "kwargs": {"start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2025-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
-            "is_wholesale": {"method": "booleans", "kwargs": {"true_prob": 0.20}}
+            "is_wholesale": {"method": "boolean", "true_rate": 0.20}
         }
 
     @classmethod
@@ -517,7 +505,7 @@ class CommonRandSpecs:
         Returns
         -------
         dict
-            RandSpec mapping each of the 7 fields to its method and kwargs.
+            RandSpec mapping each of the 7 fields to its method and parameters.
 
         Examples
         --------
@@ -526,20 +514,20 @@ class CommonRandSpecs:
         ['device_id', 'serial_number', 'firmware_version', 'uptime_hours', 'status', 'is_critical', 'last_seen']
         """
         return {
-            "device_id": {"method": "uuid4", "kwargs": {}},
-            "serial_number": {"method": "int_zfilled", "kwargs": {"length": 12}},
+            "device_id": {"method": "uuid4"},
+            "serial_number": {"method": "digit_string", "length": 12},
             "firmware_version": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0", "v2.1.0"]}
+                "method": "choice",
+                "values": ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0", "v2.1.0"]
             },
-            "uptime_hours": {"method": "floats_normal", "kwargs": {"mean": 500.0, "std": 200.0, "decimals": 1}},
+            "uptime_hours": {"method": "normal", "mean": 500.0, "std": 200.0, "decimals": 1},
             "status": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"online": 80, "offline": 10, "maintenance": 7, "error": 3}}
+                "method": "weighted_choice",
+                "weights": {"online": 80, "offline": 10, "maintenance": 7, "error": 3}
             },
-            "is_critical": {"method": "booleans", "kwargs": {"true_prob": 0.15}},
+            "is_critical": {"method": "boolean", "true_rate": 0.15},
             "last_seen": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             }
         }

@@ -14,13 +14,13 @@ spark = SparkSession.builder.getOrCreate()
 # Describe the users with supported methods only.
 
 spec = {
-  "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-  "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}},
-  "score": {"method": "floats", "kwargs": {"min": 0, "max": 100, "decimals": 2}},
-  "is_active": {"method": "booleans", "kwargs": {"true_prob": 0.7}},
-  "plan": {"method": "distincts", "kwargs": {"distincts": ["free", "pro", "team"]}},
-  "signup": {"method": "dates", "kwargs": {"start": "2020-01-01", "end": "2023-12-31", "date_format": "%Y-%m-%d"}},
-  "last_seen": {"method": "unix_timestamps", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
+  "user_id": {"method": "digit_string", "length": 8},
+  "age": {"method": "integer", "min": 18, "max": 80},
+  "score": {"method": "float", "min": 0, "max": 100, "decimals": 2},
+  "is_active": {"method": "boolean", "true_rate": 0.7},
+  "plan": {"method": "choice", "values": ["free", "pro", "team"]},
+  "signup": {"method": "date_text", "start": "2020-01-01", "end": "2023-12-31", "date_format": "%Y-%m-%d"},
+  "last_seen": {"method": "epoch_seconds", "start": "2024-01-01", "end": "2024-12-31"},
 }
 
 # COMMAND ----------

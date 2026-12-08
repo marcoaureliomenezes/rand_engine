@@ -5,10 +5,10 @@
 from rand_engine import DataGenerator
 
 spec = {
-  "order_id": {"method": "pk", "kwargs": {"start": 1}},
-  "amount": {"method": "floats", "kwargs": {"min": 5, "max": 200, "decimals": 2},
+  "order_id": {"method": "pk", "start": 1},
+  "amount": {"method": "float", "min": 5, "max": 200, "decimals": 2,
              "null_rate": 0.05, "anomaly_rate": 0.02, "anomaly_values": [-1.0, 9999.0]},
-  "category": {"method": "distincts", "kwargs": {"distincts": ["books", "games", "food"]}},
+  "category": {"method": "choice", "values": ["books", "games", "food"]},
 }
 
 # Generate 1 000 rows into df. The seed makes every run produce the same rows.
