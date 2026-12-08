@@ -219,7 +219,7 @@ Main-thread ruling M16 (2026-12-08): J5.T2 and J5.T6 carry the findings of Job 2
 
 | task | who | AC | `W:` | outcome |
 |---|---|---|---|---|
-| J6.T1 | jr | AC66.2 | `pyproject.toml`, `poetry.lock` | `jsonschema` in `[tool.poetry.group.test.dependencies]` only, `poetry lock` re-recorded; the wheel `Requires-Dist` test stays green (this task needs network; if the sandbox has none it reports, and the main thread runs it) |
+| J6.T1 | jr | AC66.2 | `pyproject.toml`, `poetry.lock`, `.github/workflows/test_on_push.yml`, `.github/workflows/pr_to_development.yml`, `.github/workflows/pr_to_master.yml`, `.github/workflows/auto_tag_publish_master.yml` | `jsonschema` in `[tool.poetry.group.test.dependencies]` only, `poetry lock` re-recorded; the wheel `Requires-Dist` test stays green (this task needs network; if the sandbox has none it reports, and the main thread runs it) |
 | J6.T2 | sr | AC65.1, AC65.2, AC66.1-66.3, AC67.1, AC67.2 | `tests/test_docs.py`, `tests/integrations/test_public_api.py` | RED: drift tests (types, schema, marker blocks), `RandSpec` export and keys, the schema against `jsonschema` on the corpus subset, wheel resource read, one `agent.md.txt` entry in `test_doc_python_blocks_execute_in_order`; the old pin tests `:125-137,:320-358` removed in the same commit because the blocks replace them, the commit body naming each |
 | J6.T3 | sr | AC66.1 | `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json` | schema generator; draft 2020-12, one `if/then` per method; ~100 lines (est) |
 | J6.T4 | sr | AC65.1-65.3 | `scripts/catalog_artifacts.py`, `rand_engine/randspec_types.py`, `rand_engine/__init__.py`, `rand_engine/main/data_generator.py` | `TypedDict` generator, `RandSpec` export, the annotation at `:81`; ~70 lines (est) |
