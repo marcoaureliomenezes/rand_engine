@@ -1077,6 +1077,22 @@ def test_marker_block_has_exactly_one_begin_and_one_end_line(artifact, name):
   assert lines.count(f"<!-- catalog:{name}:end -->") == 1
 
 
+def test_catalog_method_summary_is_one_unique_line_and_the_skill_produces_cell_equals_it():
+  """Each catalog method has a one-line summary of at most 60 characters, no two share one, and each SKILL row's Produces cell is that summary."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  summaries = {name: method.summary for name, method in METHOD_CATALOG.items()}
+  for name, summary in summaries.items():
+    assert isinstance(summary, str) and summary, name
+    assert "\n" not in summary and len(summary) <= 60 and not summary.endswith("."), name
+  assert len(set(summaries.values())) == len(summaries)
+  rows = _table_rows(SKILL, ("Method", "Required parameters", "Optional parameters", "Column fields", "Produces", "Spark"))
+  produces = {name: cells[4] for cells in rows for name in re.findall(r"`(\w+)`", cells[0])}
+  assert produces
+  for name, cell in produces.items():
+    assert cell == summaries[name], name
+
+
 def _schema() -> dict:
   return json.loads(SCHEMA.read_text(encoding="utf-8"))
 
