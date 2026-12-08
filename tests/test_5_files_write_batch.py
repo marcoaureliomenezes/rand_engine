@@ -1190,3 +1190,16 @@ def test_sqlite_refuses_out_of_signed_64_bit_integer_before_changing_destination
     assert _sqlite_rows(path, "keep") == [(91,)]
   else:
     assert not path.exists()
+
+
+def test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link_and_leaves_no_backup(tmp_path):
+  real = tmp_path / "real"
+  real.mkdir()
+  (real / "old.txt").write_text("old")
+  (tmp_path / "out").symlink_to(real, target_is_directory=True)
+  spec = {"id": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+  DataGenerator(spec, seed=1).size(10).write.option("numFiles", 2).format("csv").save(str(tmp_path / "out"))
+  assert sorted(p.name for p in tmp_path.iterdir()) == ["out", "real"]
+  assert not (tmp_path / "out").is_symlink()
+  assert [p.name for p in real.iterdir()] == ["old.txt"]
+  assert sum(len(pd.read_csv(p)) for p in (tmp_path / "out").iterdir()) == 10
