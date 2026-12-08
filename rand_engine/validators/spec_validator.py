@@ -29,7 +29,7 @@ SPARK_REFUSED = tuple(k for k in COLUMN_KEYS if k != "method")  # every column k
 
 def recorder(out, column):
     def add(path, code, message, fix, did_you_mean=None):
-        if not any(r["path"] == path and r["code"] == code for r in out):  # one record per (path, code), the first
+        if not any(type(r["column"]) is type(column) and r["column"] == column and r["path"] == path and r["code"] == code for r in out):  # one record per (column, path, code), the first
             out.append({"column": column, "path": path, "code": code, "message": message, "fix": fix, "did_you_mean": did_you_mean})
     return add
 
