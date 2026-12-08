@@ -27,7 +27,7 @@ OPS = {"<=": operator.le, "<": operator.lt}
 SPARK_REFUSED = tuple(k for k in COLUMN_KEYS if k not in ("method", "cols"))  # the modifier keys and apply
 
 
-def _recorder(out, column):
+def recorder(out, column):
     def add(path, code, message, fix, did_you_mean=None):
         out.append({"column": column, "path": path, "code": code, "message": message, "fix": fix, "did_you_mean": did_you_mean})
     return add
@@ -44,12 +44,17 @@ def _type_name(expected):
 
 
 def _known(method, top):
-    return {"method", *(p.name for p in method.params), *(COLUMN_KEYS if top else ())}
+    """Names a node may carry: its parameters, the column keys on a column, and `method` unless the node is a mapping-valued parameter."""
+    return {*(p.name for p in method.params), *(COLUMN_KEYS if top else () if method.kind == "fields" else ("method",))}
+
+
+def _label(node, path):
+    return str(node.get("method") or path.rsplit(".", 1)[-1])
 
 
 def _unknown(node, method, path, add, top):
     """Names the method does not take: `kwargs`, an old name, or a stranger with its nearest known name."""
-    name_of = node["method"]
+    name_of = _label(node, path)
     known = _known(method, top)
     for name in node:
         if name in known or name == "kwargs":
@@ -64,21 +69,33 @@ def _unknown(node, method, path, add, top):
             add(where, "unknown_param", f"{where}: {name_of} takes no {name}", f"use one of {', '.join(sorted(known))}", near[0] if near else None)
 
 
+def _flat(node):
+    """Return the column spelled flat, renamed in one pass: its method, `kwargs` lifted, parameters, `transformers`, and each nested parent and part."""
+    if not isinstance(node, Mapping):
+        return node
+    name = RENAMED_METHODS.get(str(node.get("method")), node.get("method"))
+    inner = node["kwargs"] if isinstance(node.get("kwargs"), Mapping) else {}
+    rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in ("kwargs", "method")}}
+    flat = {"apply" if k == "transformers" else RENAMED_PARAMS.get((str(name), k), k): v for k, v in rest.items()}
+    if "parent" in flat:
+        flat["parent"] = _flat(flat["parent"])
+    if isinstance(flat.get("parts"), list):
+        flat["parts"] = [_flat(part) for part in flat["parts"]]
+    return flat
+
+
 def _legacy(node, method, path, add, top):
-    """One record for `kwargs`: the column spelled flat, its method and parameter names already renamed."""
+    """One record for `kwargs`: the whole column spelled flat."""
     if "kwargs" not in node:
         return
-    name = RENAMED_METHODS.get(str(node.get("method")), node.get("method"))
-    inner = node["kwargs"] if isinstance(node["kwargs"], dict) else {}
-    rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in ("kwargs", "method")}}
-    flat = {RENAMED_PARAMS.get((str(name), k), k): v for k, v in rest.items()}
+    flat = _flat(node)
     add(f"{path}.kwargs", "legacy_kwargs", f"{path}.kwargs: kwargs is no longer accepted", f"write the column flat: {ascii(flat)}")
 
 
 def _missing(node, method, path, add, top):
     for p in method.params:
         if p.required and p.name not in node:
-            add(f"{path}.{p.name}", "missing_param", f"{path}.{p.name}: required by {node['method']}", f"add {p.name}")
+            add(f"{path}.{p.name}", "missing_param", f"{path}.{p.name}: required by {_label(node, path)}", f"add {p.name}")
 
 
 def _types(node, method, path, add, top):
@@ -390,17 +407,17 @@ def _named(node, method, path, add, top):
 
 
 def _excluded(node, method, path, add, top):
-    """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a key column."""
+    """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a pk."""
     for name in SPARK_REFUSED if top and method.kind != "ordinary" else ():
-        if name in node and (name != "apply" or method.kind == "key"):
+        if name in node and (name != "apply" or node["method"] == "pk"):
             _bad(add, path, name, f"{node['method']} takes no {name}", "key_rule")
 
 
 def _fields(node, method, path, add, top):
     """Judge each mapping-valued parameter by its nested parameters, as a column of its own."""
     for p in method.params:
-        if p.fields and isinstance(node.get(p.name), Mapping):  # the node's own `method` is the parameter's name
-            walk({**node[p.name], "method": p.name}, f"{path}.{p.name}", add, top=False, method=replace(method, params=p.fields, relations=(), checks=()))
+        if p.fields and isinstance(node.get(p.name), Mapping):
+            walk(node[p.name], f"{path}.{p.name}", add, top=False, method=replace(method, params=p.fields, relations=(), checks=(), kind="fields"))
 
 
 RULES = [_legacy, _unknown, _missing, _types, _apply, _domain, _fields, _modifiers, _cols, _excluded, _named]
@@ -409,7 +426,7 @@ RULES = [_legacy, _unknown, _missing, _types, _apply, _domain, _fields, _modifie
 def _method(node, column, add):
     """Return the catalog entry a column names, or None after one record saying why not."""
     where = f"{column}.method"
-    if "method" not in node and column in RENAMED_KEYS:
+    if "method" not in node and column == "constraints":
         add(str(column), "renamed", f"{column}: {column} was renamed", f"use {RENAMED_KEYS[column]}")
     elif "method" not in node:
         add(where, "missing_method", f"{where}: a column needs a method", f"add method: one of {', '.join(METHOD_CATALOG)}")
@@ -429,7 +446,7 @@ def _method(node, column, add):
 def walk(node, path, add, top=True, method=None):
     """Run every rule on one method node, `method` being the catalog's unless an engine overlays it; nested nodes reuse it with top=False."""
     method = method or METHOD_CATALOG[node["method"]]
-    for rule in RULES:
+    for rule in RULES[:2] if "kwargs" in node else RULES:  # a column holding `kwargs` is judged for its names only
         rule(node, method, path, add, top)
 
 
@@ -487,15 +504,15 @@ def check(spec, engine):
         raise ValueError(f"engine must be one of {', '.join(BOTH)}, got {engine!r}")
     out = []
     if not isinstance(spec, dict):
-        _recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
+        recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
     elif not spec:
-        _recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
+        recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         if not isinstance(column, (str, int)) or isinstance(column, bool):
-            _recorder(out, str(column))(str(column), "wrong_type", f"{column}: a column name is text or an integer", "name the column with text or an integer")
+            recorder(out, str(column))(str(column), "wrong_type", f"{column}: a column name is text or an integer", "name the column with text or an integer")
             continue
-        add = _recorder(out, column)
+        add = recorder(out, column)
         _frame(column, node, add, streams, names, engine)
         if not isinstance(node, dict):
             add(str(column), "wrong_type", f"{column}: expected a dict", "write the column as {method: ...}")

@@ -40,7 +40,7 @@ class Param:
 class Method:
     """`relations` are (a, op, b) between two parameters; `checks` name the rules data cannot say, decided by the engine.
 
-    `kind` is "ordinary", "correlated" (takes no null_rate or anomaly_rate) or "key" (the same, and no apply);
+    `kind` is "ordinary", "correlated" (takes no null_rate or anomaly_rate) or "key" (a pk or fk: the same; a pk takes no apply);
     `spark` holds `defaults`, `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
     `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`.
     """
@@ -173,7 +173,7 @@ METHOD_CATALOG: dict[str, Method] = dict([
                    _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", checks=("pk_rules",)),
     _m("fk", _gfk, [_p(_gfk, "parent", dict), _p(_gfk, "parent_size", int, min=1), _p(_gfk, "skew", NUMBER, min=0),
                     _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
-       lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="correlated", checks=("fk_rules",)),
+       lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="key", checks=("fk_rules",)),
 ])
 
 RENAMED_METHODS = {
