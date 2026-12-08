@@ -12,6 +12,7 @@ from rand_engine.main.spark_generator import SparkGenerator
 from rand_engine.validators import exceptions
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import CODES, check
+from tests.fixtures.f1_corpus_wrong import WRONG
 
 KEYS = {"column", "path", "code", "message", "fix", "did_you_mean"}
 
@@ -110,3 +111,21 @@ def test_str_has_one_ascii_line_per_record_without_a_banner():
     assert len(text.splitlines()) == len(error.errors)
     assert "=" * 10 not in text
     assert text.isascii()
+
+
+def corpus_records():
+    return [(c["id"], r) for c in WRONG for engine in ("numpy", "spark") for r in check(c["spec"], engine)]
+
+
+def test_every_corpus_line_holds_its_path_exactly_once():
+    records = [r for _, r in corpus_records()]
+    lines = str(SpecValidationError(records)).splitlines()
+    assert len(lines) == len(records)
+    assert [(r["path"], line.count(r["path"])) for r, line in zip(records, lines) if r["path"] and line.count(r["path"]) != 1] == []
+
+
+def test_every_corpus_fix_is_neither_the_reason_nor_contains_it():
+    def reason(r):
+        return r["message"].removeprefix(r["path"] + ": ")
+
+    assert [(i, r["code"], r["fix"]) for i, r in corpus_records() if r["fix"] == reason(r) or reason(r) in r["fix"]] == []
