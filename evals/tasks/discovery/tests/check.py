@@ -17,7 +17,7 @@ def surface(event):
     blob = json.dumps(event["input"])
     if event["name"] == "WebSearch":
         return "search"
-    if "pypi.org" in blob:
+    if re.search(r"pypi\.org", blob):
         return "PyPI"
     if re.search(r"readthedocs|github\.io|docs\.", blob):
         return "docs site"
