@@ -1,12 +1,16 @@
 """Contract of the method catalog: one entry per method, parameters read against the `gen_*` signatures."""
 import copy
 import inspect
+from collections.abc import Mapping
 
 import numpy as np
 import pyarrow as pa
 import pytest
 
-from rand_engine.validators.catalog import COLUMN_KEYS, METHOD_CATALOG, call_args, is_declared_scalar
+from rand_engine.core._np_core import float_decimals_supported, width_beyond_double
+from rand_engine.validators import catalog
+from rand_engine.validators.catalog import COLUMN_KEYS, FLOAT_DECIMALS, METHOD_CATALOG, call_args, is_declared_scalar
+from rand_engine.validators.spec_validator import check
 
 SKIP = {"cls", "size", "rng"}
 
@@ -39,12 +43,17 @@ SPARK_METHODS = {
 }
 
 # the as-is Spark differences: int_type default and refusal, the width bound, the length bound, the pool probe
+# (`checks` maps the Spark check to the NumPy check it replaces, None when it replaces none)
 SPARK_OVERLAY = {
     "integer": {"defaults": {"int_type": "int64"}, "refuse": {"int_type": ("uint64",)}, "limits": {"width": 2 ** 53}},
     "digit_string": {"limits": {"length": 15}},
-    "choice": {"checks": ("pool",)},
-    "weighted_choice": {"checks": ("pool",)},
+    "choice": {"checks": {"pool": "pool_one_type"}},
+    "weighted_choice": {"checks": {"pool": None}},
 }
+
+
+# the correlated methods return one array per output column
+COLUMN_COUNTS = {"choice_map": 2, "weighted_choice_map": 2, "choice_levels": 3}
 
 
 def _entries():
@@ -114,6 +123,50 @@ def test_spark_overlay_holds_only_the_listed_differences():
     assert {n: dict(m.spark) for n, m in _entries() if m.spark} == SPARK_OVERLAY
 
 
+def test_float_decimals_bound_sits_where_the_core_decider_does():
+    assert float_decimals_supported(FLOAT_DECIMALS) and float_decimals_supported(-FLOAT_DECIMALS)
+    assert not float_decimals_supported(FLOAT_DECIMALS + 1) and not float_decimals_supported(-FLOAT_DECIMALS - 1)
+    bounds = {(n, p.name): (p.min, p.max) for n, m in _entries() for p in m.params if p.name == "decimals"}
+    assert bounds == {
+        ("float", "decimals"): (-308, 308), ("normal", "decimals"): (-308, 308),
+        ("exponential", "decimals"): (0, 308), ("lognormal", "decimals"): (0, 308),
+    }
+
+
+def test_spark_width_limit_is_the_last_width_the_core_decider_accepts():
+    limit = METHOD_CATALOG["integer"].spark["limits"]["width"]
+    assert not width_beyond_double(limit)
+    assert width_beyond_double(limit + 1)
+
+
+def test_spark_length_limit_is_the_longest_digit_string_the_core_decider_accepts():
+    limit = METHOD_CATALOG["digit_string"].spark["limits"]["length"]
+    assert not width_beyond_double(10 ** limit)
+    assert width_beyond_double(10 ** (limit + 1))
+
+
+def test_pk_style_is_an_enum():
+    (style,) = [p for p in METHOD_CATALOG["pk"].params if p.name == "style"]
+    assert style.enum == ("sequence", "permuted")
+
+
+def test_column_keys_beyond_method_and_apply_are_parameters_with_their_bounds():
+    assert {p.name: (p.type, p.required, p.min, p.max) for p in catalog.COLUMN_PARAMS} == {
+        "cols": (list, False, None, None), "null_rate": ((int, float), False, 0, 1),
+        "anomaly_rate": ((int, float), False, 0, 1), "anomaly_values": (list, False, None, None),
+    }
+    assert set(COLUMN_KEYS) == {"method", "apply"} | {p.name for p in catalog.COLUMN_PARAMS}
+
+
+def test_born_before_is_a_mapping_whose_four_fields_are_nested_parameters():
+    (born,) = [p for p in METHOD_CATALOG["fk"].params if p.name == "born_before"]
+    assert born.type is Mapping
+    assert {p.name: (p.type, p.required, p.gt) for p in born.fields} == {
+        "parent_start": ((int, float), True, None), "parent_rate": ((int, float), True, 0),
+        "child_start": ((int, float), True, None), "child_rate": ((int, float), True, 0),
+    }
+
+
 def test_engines_name_spark_exactly_for_the_spark_methods():
     spark = {n for n, m in _entries() if "spark" in m.engines}
     assert spark == SPARK_METHODS
@@ -155,8 +208,10 @@ def _structurally_valid(column):
             assert isinstance(column[p.name], p.type), (column["method"], p.name)
 
 
-@pytest.mark.parametrize("name", sorted(NAMES))
-def test_every_flat_example_validates(name):
+@pytest.mark.parametrize("name, engine", [(n, e) for n, m in sorted(METHOD_CATALOG.items()) for e in m.engines])
+def test_every_flat_example_validates(name, engine):
+    if engine == "spark":
+        pytest.importorskip("pyspark")
     example = METHOD_CATALOG[name].example
     assert example["method"] == name
     _structurally_valid(example)
@@ -165,15 +220,15 @@ def test_every_flat_example_validates(name):
             _structurally_valid(part)
     if name == "fk":
         _structurally_valid(example["parent"])
+    assert check({"c": example}, engine) == []
 
 
 @pytest.mark.parametrize("name", sorted(NAMES - {"pk", "fk", "compose"}))
 def test_every_example_generates_through_call_args(name):
     method = METHOD_CATALOG[name]
     values = method.gen(5, rng=np.random.default_rng(0), **call_args(method.example))
-    outs = method.out(method.example)
-    columns = [values] if len(outs) == 1 else values
-    assert len(columns) == len(outs) and all(len(c) == 5 for c in columns)
+    columns = values if name in COLUMN_COUNTS else [values]
+    assert len(columns) == COLUMN_COUNTS.get(name, 1) and all(len(c) == 5 for c in columns)
 
 
 def test_call_args_maps_names_and_drops_the_method_key():
