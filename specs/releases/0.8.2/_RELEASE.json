@@ -1,7 +1,7 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "CLOSURE",
+  "phase": "DEFINITION",
   "defined": {
     "ts": "2026-12-06T17:10:18Z"
   },
@@ -510,6 +510,12 @@
       "kind": "summary",
       "candidate": "rc-9",
       "text": "delivered: rc-9 SPEC FR55-FR58, every AC, one word of the need sentence tightened after approval as AC55.1 allows (\"J1.T2 may tighten it\"). Origin operator-demand: ruling 4, 2026-12-06, verbatim \"rc-9 só da 1ª tela, hoje (Recommended)\", and ruling 5, verbatim \"Aprovar SPEC e PLAN (Recommended)\" (grill record 2026-12-06T143028Z-main-thread-grill-publish-flat-form.md). Job 1, one job, reviewed APPROVED at 9a2777d (verdict 2026-12-06T172837Z-dd-code-reviewer-rc9-job1-rereview); the main thread's merge gate ran the repo's verify line, 1822 passed. FR55 (fd22cb9 test(J1.T1), ea37137, c682fcd and 9a2777d docs(J1.T2)): README.md lines 1-39 are replaced by one need sentence with no digit and no link, the four badges unchanged, the install lines, three examples each followed by a text fence holding its printed output (seed 42, 1,000,000 rows, 49805 null amounts; seeds 1 and 2, orphans: 0; seed 7, three dict events) and a which-tool table for rand-engine, Faker, Mimesis and dbldatagen; git grep -nE '39153239357|4\\.8|×' -- README.md prints nothing and no line from ## Get-started starters to the end changed. The approved need sentence said \"related tables whose foreign keys always match\"; 9a2777d makes it \"foreign keys match\", because the job review reproduced orphans when parent_size exceeds the parent rows generated (docs/4_CONSTRAINTS.md:67-68 states that condition). FR56 (ea37137): the PyPI summary in pyproject.toml and the first line of rand_engine/__init__.py read \"Synthetic test data from one Python dict: pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams for Kafka, and related tables with foreign keys.\" (160 characters, no \"fast\"); rand_engine/llms.txt:9 describes the new README. git diff 1ce4125 -- rand_engine changes those two lines only. FR57 (f76b7d7 docs(J1.T3)): CHANGELOG.md dates 0.8.2 2026-12-06 and its README bullet describes the new first screen, the 4.8x figure kept in the comparison page. Net lines of the candidate against 1ce4125, outside specs/ (git diff --numstat 1ce4125..HEAD -- . ':!specs'): 87 added, 24 deleted, net +63 over 6 files (README.md 65/14, tests/test_docs.py 17/5, CHANGELOG.md 2/2, pyproject.toml 1/1, rand_engine/__init__.py 1/1, rand_engine/llms.txt 1/1); the growth is the three output fences, the three examples and the which-tool table the SPEC requires. tests/test_docs.py: 99 passed; with tests/integrations/test_public_api.py: 187 passed, at 92f5554 (Java 17, the shared poetry venv). FR58: the memory pass changed documentation (the landing README order, the need sentence, the which-tool table, the printed-output rule) and reviewed public-api unchanged, catalog regenerated (e3214fc, 92f5554); this summary (AC58.2). Findings below HIGH of the job review are records in the intake report 0.8.2-rc4-intake.md rows 230-234, not carried work; carried: setuptools-ghsa-xmj3-open-on-master (CRITICAL) stays open and closes at the 0.8.2 promote (the master merge); backlog exits: none (Origin operator-demand)"
+    },
+    {
+      "ts": "2026-12-08T14:36:45Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
     }
   ]
 }
