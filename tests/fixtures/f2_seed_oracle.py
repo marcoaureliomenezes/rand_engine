@@ -22,10 +22,10 @@ THIRTEEN = {
 ANOMALIES = {"integers": [-1, 10**7], "distincts": ["ZZ", "YY"], "floats_normal": [1e9, -1e9]}
 
 
-def streams(seed: int, key: str) -> list[np.random.Generator]:
-  """The column's four generators: values, null mask, anomaly mask, anomaly pick."""
+def streams(seed: int, key) -> list[np.random.Generator]:
+  """The column's four generators: values, null mask, anomaly mask, anomaly pick; a non-str key hashes 0xFF then str(key)."""
   root = np.random.SeedSequence(seed)
-  return [np.random.default_rng(s) for s in np.random.SeedSequence([root.entropy, zlib.crc32(key.encode())]).spawn(4)]
+  return [np.random.default_rng(s) for s in np.random.SeedSequence([root.entropy, zlib.crc32(key.encode() if isinstance(key, str) else b"\xff" + str(key).encode())]).spawn(4)]
 
 
 def _pylist(values):

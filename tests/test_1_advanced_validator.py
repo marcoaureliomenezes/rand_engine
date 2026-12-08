@@ -1013,8 +1013,8 @@ def test_non_string_cols_names_validate_and_generate(spec, columns):
   ({"c": {"method": "distincts_map", "cols": [None, "None"], "kwargs": _MAP}},
    {None: ["x", "x"], "None": ["y", "y"]}),
   ({1: _INT, "c": {"method": "distincts_map", "cols": ["1", "b"], "kwargs": _MAP}},
-   {1: [4, 5], "1": ["x", "x"], "b": ["y", "y"]}),
-  ({1: _INT, "1": _INT}, {1: [4, 5], "1": [7, 9]}),
+   {1: [1, 3], "1": ["x", "x"], "b": ["y", "y"]}),
+  ({1: _INT, "1": _INT}, {1: [1, 3], "1": [8, 4]}),
 ])
 def test_output_names_equal_as_strings_but_distinct_as_keys_validate_and_generate(spec, expected):
   assert AdvancedValidator.validate(spec) == []

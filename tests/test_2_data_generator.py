@@ -795,6 +795,13 @@ def test_column_values_are_independent_of_other_columns():
   assert all(n is None or n == e for n, e in zip(nulled["a"], expected["a"]))
 
 
+def test_non_str_spec_key_streams_differ_from_its_text_key():
+  col = {"method": "integers", "kwargs": {"min": 0, "max": 10**6, "int_type": "int64"}}
+  got = _rows(DataGenerator({1: col, "1": col}, seed=5).size(50).get_df())
+  assert got == {1: oracle.column(5, 1, 50, col), "1": oracle.column(5, "1", 50, col)}
+  assert got[1] != got["1"]
+
+
 @pytest.mark.parametrize("method", sorted(oracle.THIRTEEN))
 def test_chunked_get_df_equals_one_call_for_the_thirteen_methods(method):
   spec = {"c": {"method": method, "kwargs": oracle.THIRTEEN[method]}}
