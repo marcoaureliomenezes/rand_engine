@@ -1,5 +1,5 @@
 ---
-description: Exception reference: the error classes, the 17 spec error codes and a catch example.
+description: Exception reference with the error classes, the 17 spec error codes and a catch example.
 ---
 # Errors
 

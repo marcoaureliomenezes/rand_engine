@@ -1,5 +1,5 @@
 ---
-description: Stateless pk and fk keys: pk parameters, foreign keys with skew, born_before event-time eligibility, row-index continuation across streams and Spark.
+description: Stateless pk and fk keys, with pk parameters, foreign keys with skew, born_before event-time eligibility, row-index continuation across streams and Spark.
 ---
 # Keys — related tables with `pk` and `fk`
 

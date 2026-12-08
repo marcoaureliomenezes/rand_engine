@@ -1,5 +1,5 @@
 ---
-description: DataGenerator guide: the call table, seeds, every column method and its parameters, float, null and anomaly rules, maps, transformers, streaming.
+description: DataGenerator guide with the call table, seeds, every column method and its parameters, float, null and anomaly rules, maps, transformers, streaming.
 ---
 # DataGenerator — pandas DataFrames from a RandSpec
 
