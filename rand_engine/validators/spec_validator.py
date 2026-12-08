@@ -24,12 +24,13 @@ CODES = (
 )
 BOUNDS = (("min", "at least", operator.lt), ("max", "at most", operator.gt), ("gt", "greater than", operator.le))
 OPS = {"<=": operator.le, "<": operator.lt}
-SPARK_REFUSED = tuple(k for k in COLUMN_KEYS if k not in ("method", "cols"))  # the modifier keys and apply
+SPARK_REFUSED = tuple(k for k in COLUMN_KEYS if k != "method")  # every column key the Spark view refuses
 
 
 def recorder(out, column):
     def add(path, code, message, fix, did_you_mean=None):
-        out.append({"column": column, "path": path, "code": code, "message": message, "fix": fix, "did_you_mean": did_you_mean})
+        if not any(r["path"] == path and r["code"] == code for r in out):  # one record per (path, code), the first
+            out.append({"column": column, "path": path, "code": code, "message": message, "fix": fix, "did_you_mean": did_you_mean})
     return add
 
 
@@ -417,7 +418,7 @@ def _named(node, method, path, add, top):
 def _excluded(node, method, path, add, top):
     """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a pk."""
     for name in SPARK_REFUSED if top and method.kind != "ordinary" else ():
-        if name in node and (name != "apply" or node["method"] == "pk"):
+        if name in node and name != "cols" and (name != "apply" or node["method"] == "pk"):
             _bad(add, path, name, f"{node['method']} takes no {name}", "key_rule")
 
 
