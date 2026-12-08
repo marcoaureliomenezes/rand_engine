@@ -399,3 +399,31 @@ def test_distincts_map_non_text_level_keeps_object_dtype_and_values_as_080(level
     assert df["v"].dtype == object
     assert df["v"].tolist() == expected
     assert df["k"].tolist() == ["x"] * 8
+
+
+_INT_999 = {"method": "integers", "kwargs": {"min": 0, "max": 999}}
+
+
+@pytest.mark.parametrize("method, distincts, expected", [
+    ("gen_distincts_map", {"a": ["x", "y"], "b": ["z", "w", "v"]}, [
+        ["a", "a", "b", "b", "b", "b", "b", "a", "b", "a", "b", "b"],
+        ["x", "x", "w", "z", "z", "w", "w", "x", "z", "x", "z", "v"]]),
+    ("gen_distincts_multi_map", {"a": [["p", "q"], ["r", "s", "t"]], "b": [["u"], ["v", "w"]]}, [
+        ["a", "a", "b", "a", "a", "a", "a", "a", "a", "a", "a", "b"],
+        ["p", "p", "u", "q", "q", "q", "q", "p", "q", "p", "q", "u"],
+        ["s", "s", "v", "r", "s", "s", "t", "r", "r", "s", "r", "w"]]),
+    ("gen_distincts_map_prop", {"a": [("x", 3), ("y", 1)], "b": [("x", 2), ("z", 2)]}, [
+        ["a", "a", "b", "a", "b", "b", "b", "a", "a", "a", "a", "b"],
+        ["x", "x", "z", "y", "x", "x", "x", "x", "y", "x", "y", "z"]]),
+], ids=["map", "multi_map", "map_prop"])
+def test_map_family_injected_rng_golden(method, distincts, expected):
+    result = getattr(PyCore, method)(size=12, distincts=distincts, rng=np.random.default_rng(11))
+    assert _levels(result) == expected
+
+
+def test_gen_complex_distincts_injected_rng_golden():
+    templates = [{"method": "distincts", "kwargs": {"distincts": ["A", "B", "C"]}}, _INT_999]
+    result = PyCore.gen_complex_distincts(12, pattern="x-x#", replacement="x", templates=templates,
+                                          rng=np.random.default_rng(11))
+    assert result.to_pylist() == ["A-547#", "A-70#", "C-542#", "B-129#", "B-754#", "B-948#",
+                                  "C-979#", "A-621#", "B-868#", "A-368#", "B-145#", "C-511#"]
