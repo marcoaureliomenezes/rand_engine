@@ -5,7 +5,7 @@
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-11/SPEC.md` (97fccb4)
 
-Sources: the as-is review `.dadaia/reports/rand-engine/2026-12-08-dd-sw-engineer-sr-rc11-asis.md` (written at `193b515`), the grill record `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md` (rulings A1-A11 and A12-A18 hold wherever a position and a ruling disagree), the SPEC. Every `path:line` below was re-read at this tree's HEAD: `git diff --stat 193b515..HEAD -- rand_engine tests scripts benchmarks evals docs` prints nothing (HEAD adds only the SPEC and the birth of `rc-11`), and `git log 193b515..HEAD -- specs/bugs` prints nothing, so no ledger row moved. A row marked **changed** differs from the as-is review; the evidence is in `why`. ADR 0005 is proposed in `specs/ADRs/decisions.jsonl` (its text amends 0002; the `amends` field stays null until the operator accepts, because `doctor` refuses a proposed record that names an accepted one); the operator rules it at the closure.
+Sources: the as-is review `.dadaia/reports/rand-engine/2026-12-08-dd-sw-engineer-sr-rc11-asis.md` (written at `193b515`), the grill record `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md` (rulings A1-A11 and A12-A18 hold wherever a position and a ruling disagree), the SPEC. Every `path:line` below was re-read at this tree's HEAD: `git diff --stat 193b515..HEAD -- rand_engine tests scripts benchmarks evals docs` prints nothing (HEAD adds only the SPEC and the birth of `rc-11`) apart from two bug fixes: `constant-text-declared-large-string-on-pandas-3` (`_constant_out`, `rand_engine/validators/catalog.py:100`, one assert added at `tests/test_1_catalog.py:209`) and `docs-description-colon-breaks-site-build` (the `description:` line of `docs/4_CONSTRAINTS.md`, `docs/errors.md` and `docs/1_DATA_GENERATOR.md`, a tightened assert at `tests/test_docs.py:1039-1041`), and `git log 193b515..HEAD --oneline -- specs/bugs` prints four commits, the report and the resolve of each of those two bugs, so two ledger rows moved and no other. Both fixes are KEEP: the tasks that edit `rand_engine/validators/catalog.py` (Job 2, Job 3) keep the `_constant_out` fix and its assert, and the tasks that edit the three pages (J3.T16, J6.T1, J6.T2) keep a `description:` value that parses as one YAML value, under the tightened `tests/test_docs.py` assert. A row marked **changed** differs from the as-is review; the evidence is in `why`. ADR 0005 is proposed in `specs/ADRs/decisions.jsonl` (its text amends 0002; the `amends` field stays null until the operator accepts, because `doctor` refuses a proposed record that names an accepted one); the operator rules it at the closure.
 
 ## 1. As-is review
 
@@ -98,7 +98,7 @@ The read-only `dd-researcher` pre-mortem (`dd-release-definition` §2, ruling A1
 
 ### 2.2 The fk example and the probes that read it (as-is finding 5)
 
-`scripts/catalog_artifacts.py` calls `check` on each method's example in two places: `_accepts` (:47-49, "no record names `c.<key>`") and `_spark` (:117-119, prints `refused` when any record exists). `tests/test_docs.py:100-105,112,314` and `tests/test_1_catalog.py:233` do the same.
+`scripts/catalog_artifacts.py` calls `check` on each method's example in two places: `_accepts` (:47-49, "no record names `c.<key>`") and `_spark` (:117-119, prints `refused` when any record exists). `tests/test_docs.py:100-105,112,314` and `tests/test_1_catalog.py:234` do the same.
 
 - `_accepts` is unaffected by construction: the refusal of an fk outside a dataset is one `key_rule` at path `c`, and `_accepts` filters on `c.<key>`.
 - `_spark` and `spark_outcome` would print `refused` for fk, which is false (Spark builds fk through `from_dataset`). The one decider: `catalog.EXAMPLE_PARENTS = {"customers.id": ({"method": "pk"}, 10)}` beside the fk entry whose example is `{"references": "customers.id"}`, and every caller writes `check({"c": example}, engine, EXAMPLE_PARENTS)`: the script's `_accepts` and `_spark`, `test_docs.spark_outcome`, `test_every_flat_example_validates`. Four call sites, one constant; the generated Spark table keeps `fk | yes`. Why `parents=None` and the constant: the constructors (`data_generator.py:114`, `spark_generator.py:46`) and `examples/common_rand_specs.py:179` keep their two-argument call and must refuse an fk (the contract of AC70.4), so `None` is the constructor's answer and only a dataset passes a map; the four example callers already call `check` on one example and gain one argument each. The alternative with no new argument, an fk exemption by name in each caller, is four name-keyed branches, the pattern AC75.9 deletes.
@@ -147,7 +147,7 @@ The tasks of each job live in `tasks/job<n>.md` (`dd-release-definition` §5); t
 
 41 tasks in 6 jobs (the as-is had 37: Job 3 grows from 15 to 22 by splitting its RED and corpus work, separating the removal of the 13 corpus rows (J3.T20) and the test and source halves of the benchmark and eval rows (J3.T18/T21, J3.T19/T22), and adding `test_docs.py`, Job 4 from 2 to 3, Job 2 loses one to Job 3, Jobs 1, 5 and 6 hold). Junior tasks, each stated whole by its AC and `W:`: 20 (J1.T2, T4, T6; J2.T1, T2, T4, T5; J3.T1, T11-T17, T20; J5.T2; J6.T1-T3). Everything that designs or states a new contract is `sr`.
 
-Gate cost: no new gate, step, preflight, matrix or review round; the job gate is the repo's `verify:`. The drift tests join the existing `ARTIFACTS` parametrization (`tests/test_docs.py:1052`); the benchmark rows exist.
+Gate cost: no new gate, step, preflight, matrix or review round; the job gate is the repo's `verify:`. The drift tests join the existing `ARTIFACTS` parametrization (`tests/test_docs.py:1054`); the benchmark rows exist.
 
 ## 2a. Gates
 
@@ -205,7 +205,7 @@ Gate cost: no new gate, step, preflight, matrix or review round; the job gate is
 ## 5. Where this PLAN and the SPEC differ
 
 - AC70.4 pins no `fix` for the `legacy_kwargs` record of the kept 0.8 fk row: `_flat` (`spec_validator.py:73-85`) spells it, and after `parent` becomes a rename and its nested branch leaves, that text reads `{'method': 'fk', 'references': {...}, 'parent_size': 100, ...}`, a spelling that is itself refused. The row asserts code and path only; the `key_rule` record at `o` carries the useful fix.
-- SPEC Sources say the as-is was read at "this tree's HEAD"; HEAD is `97fccb4` and the code is identical to `193b515`.
+- SPEC Sources say the as-is was read at "this tree's HEAD"; the code is identical to `193b515` but for the two bug fixes of the first paragraph (SPEC and this PLAN were written on a tree before them).
 - SPEC AC76.1 names the runnable fk blocks but not the printed `orders.head(3)` block of `README.md:49-54`, which changes with the table seed (J3.T15).
 - SPEC AC76.4 and AC76.5 omit four pre-mortem items the PLAN assigns: the record `message`/`fix` change (M1, J6.T2), the "corrected example" sentences (M2, J6.T2/T3), the ordinary-column difference from a constructor (M4, J6.T2), and `catalog.json` in AC77.5's reconcile list (L4).
 
