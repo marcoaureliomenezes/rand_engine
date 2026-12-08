@@ -78,7 +78,7 @@ RECORD_COUNTS = {
     "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "compose_long_slot_beside_a_bad_part": 2,
     "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
     "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
-    "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 2, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
+    "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
     "float_decimals_text": 3, "normal_mean_text": 3, "normal_std_text": 3, "normal_decimals_text": 3, "exponential_scale_text": 2,
     "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
     "anomaly_rate_above_one": 2, "dm_param_beside_a_non_string_name": 2, "three_defects_wrong_type": 3,
@@ -91,6 +91,7 @@ def test_wrong_spec_gives_its_record_on_numpy(case):
     records = check(case["spec"], "numpy")
     assert (case["code"], case["column"], case["path"]) in triples(records)
     assert len(records) == RECORD_COUNTS.get(case["id"], 1)
+    assert len({(r["path"], r["code"]) for r in records}) == len(records)
     assert all(record["fix"] for record in records)
     for record in records:
         if (record["code"], record["column"], record["path"]) == (case["code"], case["column"], case["path"]):
@@ -104,6 +105,7 @@ def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
     verdict = spark_verdict(case)
     records = check(case["spec"], "spark")
+    assert len({(r["path"], r["code"]) for r in records}) == len(records)
     if verdict is None:
         assert records == []
     else:

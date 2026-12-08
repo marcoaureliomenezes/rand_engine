@@ -91,7 +91,7 @@ RIGHT = [
     ok("several_columns",
        {"id": PK, "age": {"method": "integer", "min": 18, "max": 80}, "c": {"method": "choice", "values": ["a", "b"]}}),
     ok("cols_with_a_number", {"c": {"method": "integer", "min": 0, "max": 9, "cols": [1]}},
-       bug="cols-rule-refuses-non-string-names"),
+       spark=no_modifier("c", "cols"), bug="cols-rule-refuses-non-string-names"),
     ok("spark_integer_width_2_pow_53", {"x": {"method": "integer", "min": 0, "max": 2**53, "int_type": "int64"}},
        spark=("out_of_domain", "x", "x.max"), bug="spark-integers-width-2pow53-validates-then-raises"),
     ok("spark_uint64", {"x": {"method": "integer", "min": 0, "max": 100, "int_type": "uint64"}},
