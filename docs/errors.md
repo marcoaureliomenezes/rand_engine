@@ -78,7 +78,8 @@ The rules of the list:
 - `not_a_dict`: the spec itself is not a dict.
 - `empty_spec`: the spec has no columns.
 - `missing_method`: a column has no `method`.
-- `unknown_method`: `method` names no method of the engine; on Spark a method with no Spark engine is also unknown.
+- `unknown_method`: `method` names no method of the engine; on Spark a method with no Spark engine is also
+  unknown; so is a catalog method that cannot be a `compose` part, such as `pk`.
 - `unknown_key`: `RandSpecs.from_schema` receives an override for a field the schema does not have.
 - `unknown_param`: a column carries a key its method does not take, or a modifier that Spark does not support.
 - `renamed`: a method, column key or parameter uses a name that was renamed; the fix names the new one.
@@ -89,7 +90,9 @@ The rules of the list:
 - `cols_required`: a method that produces named outputs has no `cols`.
 - `cols_count`: the length of `cols` differs from the number of outputs the method produces.
 - `duplicate_output`: two columns produce the same output name.
-- `key_rule`: a key column (`pk` or `fk`) carries a key its method does not take, such as `null_rate`; NumPy reports this code.
+- `key_rule`: one of four triggers: a modifier on `pk` or `fk` (NumPy; Spark `unknown_param`); a `pk`
+  value rule, such as `step` 0 (both engines); a modifier on `choice_map` (NumPy; Spark `unknown_method`);
+  two column names with the same crc32 stream key (NumPy only).
 - `apply_invalid`: `apply` is not a list of callables.
 - `cannot_generate`: the spec passes validation but a column cannot generate its values, such as anomaly values of another dtype. Only the construction check of `DataGenerator` raises it.
 
