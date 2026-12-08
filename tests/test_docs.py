@@ -727,7 +727,9 @@ def test_module_docstring_examples_run(module, tmp_path, monkeypatch):
 def test_reference_directive_names_the_canonical_documented_object():
   """reference.md's `:::` directives are exactly the defining paths of the `rand_engine.__all__` objects, each with a docstring."""
   import rand_engine
-  objs = [getattr(rand_engine, n) for n in rand_engine.__all__]
+  exports = {n: getattr(rand_engine, n) for n in rand_engine.__all__}
+  objs = [o for o in exports.values() if inspect.isclass(o) or inspect.isfunction(o)]
+  assert sorted(n for n, o in exports.items() if o not in objs) == ["RandSpec"]
   directives = re.findall(r"^::: (\S+)\s*$", (DOCS / "reference.md").read_text(encoding="utf-8"), re.M)
   assert sorted(directives) == sorted(f"{o.__module__}.{o.__qualname__}" for o in objs)
   assert [o for o in objs if not inspect.getdoc(o)] == []

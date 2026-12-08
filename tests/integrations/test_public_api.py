@@ -48,7 +48,7 @@ class TestPublicAPI:
         assert "SparkGenerator" in rand_engine.__all__
         assert "RandSpecs" in rand_engine.__all__
         assert "SpecValidationError" in rand_engine.__all__
-        assert len(rand_engine.__all__) == 4
+        assert len(rand_engine.__all__) == 5
         print(f"\n✓ rand_engine.__all__ = {rand_engine.__all__}")
     
     
@@ -424,7 +424,7 @@ def import_without_faker(name, globals=None, locals=None, fromlist=(), level=0):
 
 builtins.__import__ = import_without_faker
 import rand_engine
-assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError"]
+assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]
 assert not any(name == "faker" or name.startswith("faker.") for name in sys.modules)
 """
     env = os.environ.copy()
