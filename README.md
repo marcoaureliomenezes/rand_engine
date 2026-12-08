@@ -30,11 +30,11 @@ print(df.head(3))
 print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
 ```
 ```text
-   order_id  amount status         day
-0         1   22.40   paid  2024-10-16
-1         2  155.92   paid  2024-06-17
-2         3  132.64   paid  2024-11-08
-1000000 rows, 49805 null amounts
+   order_id  amount    status         day
+0         1  115.43  refunded  2024-02-01
+1         2  112.55      paid  2024-10-07
+2         3  155.24      paid  2024-08-04
+1000000 rows, 49750 null amounts
 ```
 
 ## Related tables: every order points at a real customer
@@ -73,9 +73,9 @@ for event in islice(events, 3):
     print(json.dumps(event))        # or producer.send("events", json.dumps(event).encode())
 ```
 ```text
-{"event_id": 1, "kind": "buy", "amount": 206.12}
-{"event_id": 2, "kind": "view", "amount": 109.02}
-{"event_id": 3, "kind": "buy", "amount": 193.33}
+{"event_id": 1, "kind": "click", "amount": 214.26}
+{"event_id": 2, "kind": "click", "amount": 101.15}
+{"event_id": 3, "kind": "view", "amount": 271.0}
 ```
 
 ## Which tool?
