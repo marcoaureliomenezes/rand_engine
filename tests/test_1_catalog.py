@@ -8,6 +8,7 @@ import pyarrow as pa
 import pytest
 
 from rand_engine.core._np_core import float_decimals_supported, width_beyond_double
+from rand_engine.core._py_core import METHODS
 from rand_engine.validators import catalog
 from rand_engine.validators.catalog import COLUMN_KEYS, FLOAT_DECIMALS, METHOD_CATALOG, call_args, is_declared_scalar
 from rand_engine.validators.spec_validator import check
@@ -67,6 +68,23 @@ def _gen_params(method):
 
 def test_catalog_holds_exactly_the_twenty_one_methods():
     assert set(METHOD_CATALOG) == NAMES
+
+
+def test_catalog_names_equal_the_py_core_map_plus_pk_and_fk():
+    assert set(METHOD_CATALOG) == set(METHODS) | {"pk", "fk"}
+    assert not set(METHODS) & {"pk", "fk"}
+
+
+def test_spark_generator_map_names_equal_the_spark_enabled_catalog_subset():
+    pytest.importorskip("pyspark")
+    from rand_engine import SparkGenerator
+
+    generator = SparkGenerator(None, None, {"a": {"method": "integer", "min": 0, "max": 9}})
+    assert set(generator.map_methods()) == {n for n, m in METHOD_CATALOG.items() if "spark" in m.engines}
+
+
+def test_pk_and_fk_are_the_key_methods():
+    assert {n for n, m in METHOD_CATALOG.items() if m.kind == "key"} == {"pk", "fk"}
 
 
 @pytest.mark.parametrize("name", sorted(NAMES))

@@ -4,8 +4,8 @@ Each case names the record the engine returns for NumPy: its `code`, `column`
 and `path` (`<column>.<name>`, `[i]` for a list item, `""` for the spec itself).
 `spark` is "same" (the same record on Spark), None (Spark accepts it) or the
 `(code, column, path)` Spark returns instead. `bug` names the ledger bug whose
-repro the case translates; `fix` is a substring of the record's `fix`;
-`did_you_mean` is the record's suggestion.
+repro the case translates; `ruling` names the operator ruling it pins; `fix` is
+a substring of the record's `fix`; `did_you_mean` is the record's suggestion.
 """
 
 from datetime import date
@@ -15,10 +15,10 @@ import numpy as np
 import pandas as pd
 
 
-def case(id, spec, code, column, path, spark="same", bug=None, fix="", did_you_mean=None):
+def case(id, spec, code, column, path, spark="same", bug=None, fix="", did_you_mean=None, ruling=None):
     return {
         "id": id, "spec": spec, "code": code, "column": column, "path": path,
-        "spark": spark, "bug": bug, "fix": fix, "did_you_mean": did_you_mean,
+        "spark": spark, "bug": bug, "ruling": ruling, "fix": fix, "did_you_mean": did_you_mean,
     }
 
 
@@ -209,18 +209,18 @@ RULING_CASES = [
          "out_of_domain", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate")),
     case("rl_apply_on_pk", {"id": {"method": "pk", "apply": [str]}}, "key_rule", "id", "id.apply", spark=no_modifier("id", "apply")),
     case("rl_non_finite_mean", {"x": {"method": "normal", "mean": float("inf"), "std": 1}}, "out_of_domain", "x", "x.mean",
-         bug="ruling-14"),
+         ruling="ruling-14"),
     case("rl_non_finite_std", {"x": {"method": "normal", "mean": 0, "std": float("nan")}}, "out_of_domain", "x", "x.std",
-         bug="ruling-14"),
+         ruling="ruling-14"),
     case("rl_anomaly_values_on_fk", {"o": {**FK, "anomaly_values": [1]}}, "key_rule", "o", "o.anomaly_values",
-         spark=no_modifier("o", "anomaly_values"), bug="ruling-13"),
+         spark=no_modifier("o", "anomaly_values"), ruling="ruling-13"),
     case("rl_anomaly_values_on_correlated",
          {"c": {"method": "choice_map", "map": {"x": ["p"]}, "cols": ["k", "v"], "anomaly_values": [1]}},
-         "key_rule", "c", "c.anomaly_values", spark=no_spark("c"), bug="ruling-13"),
+         "key_rule", "c", "c.anomaly_values", spark=no_spark("c"), ruling="ruling-13"),
     case("rl_null_rate_on_a_compose_part",
          {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "integer", "min": 0, "max": 9, "null_rate": 0.1}]}},
-         "unknown_param", "c", "c.parts[0].null_rate", spark=no_spark("c"), bug="ruling-13"),
-    case("rl_two_names_on_pk", {"id": {"method": "pk", "cols": ["x", "y"]}}, "cols_count", "id", "id.cols", bug="ruling-13"),
+         "unknown_param", "c", "c.parts[0].null_rate", spark=no_spark("c"), ruling="ruling-13"),
+    case("rl_two_names_on_pk", {"id": {"method": "pk", "cols": ["x", "y"]}}, "cols_count", "id", "id.cols", ruling="ruling-13"),
     case("rl_levels_unequal_counts",
          {"c": {"method": "choice_levels", "map": {"a": [["b"], ["c"]], "d": [["e"]]}, "cols": ["k", "l", "m"]}},
          "out_of_domain", "c", "c.map", spark=no_spark("c")),
@@ -237,13 +237,24 @@ RULING_CASES = [
          "renamed", "a", "a.method", fix="integer"),
     case("rl_legacy_kwargs_with_old_param_name", {"b": {"method": "boolean", "kwargs": {"true_prob": 0.3}}},
          "legacy_kwargs", "b", "b.kwargs", fix="{'method': 'boolean', 'true_rate': 0.3}"),
+    case("rl_born_before_method_key", born(method="fk"), "unknown_param", "o", "o.born_before.method", ruling="ruling-13"),
+    case("rl_legacy_kwargs_on_a_0_8_fk", {"o": {"method": "fk", "kwargs": {
+             "parent": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5}}},
+         "legacy_kwargs", "o", "o.kwargs"),
+    case("rl_legacy_kwargs_on_a_0_8_compose", {"c": {"method": "complex_distincts", "transformers": [], "kwargs": {
+             "pattern": "x-x", "replacement": "x", "templates": [
+                 {"method": "integers", "kwargs": {"min": 0, "max": 9}}, {"method": "booleans", "kwargs": {"true_prob": 0.3}}]}}},
+         "legacy_kwargs", "c", "c.kwargs"),
+    case("rl_column_named_args_without_a_method", {"args": {"min": 0, "max": 9}}, "missing_method", "args", "args.method"),
+    case("rl_column_named_transformers_without_a_method", {"transformers": {"min": 0}},
+         "missing_method", "transformers", "transformers.method"),
     case("rl_spec_level_constraints", {"constraints": {"pk": "id"}, "a": {"method": "integer", "min": 0, "max": 1}},
          "renamed", "constraints", "constraints", fix="pk and fk columns"),
 ]
 
 # a column name is text or an integer only; a bool is not an integer here
 NAME_CASES = [
-    case(f"rl_name_{label}", {key: {"method": "integer", "min": 0, "max": 9}}, "wrong_type", str(key), str(key), bug="ruling-15")
+    case(f"rl_name_{label}", {key: {"method": "integer", "min": 0, "max": 9}}, "wrong_type", str(key), str(key), ruling="ruling-15")
     for label, key in [("float", 1.5), ("none", None), ("tuple", ("a", 1)), ("frozenset", frozenset({"a"})), ("bool", True)]
 ]
 

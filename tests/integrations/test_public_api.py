@@ -1057,3 +1057,21 @@ def test_every_eval_workflow_checkout_sets_persist_credentials_false():
     steps = _workflow()[0].split("uses: actions/checkout@")[1:]
     assert len(steps) == 3
     assert [s for s in steps if "persist-credentials: false" not in s.split("\n\n")[0]] == []
+
+
+FLAT_AGE = {"age": {"method": "integer", "min": 18, "max": 80}}
+
+
+def test_a_flat_column_generates_on_data_generator():
+    from rand_engine import DataGenerator
+
+    df = DataGenerator(FLAT_AGE, seed=1).size(50).get_df()
+    assert list(df.columns) == ["age"] and len(df) == 50 and df["age"].between(18, 80).all()
+
+
+def test_a_flat_column_generates_on_spark_generator(spark_session, spark_functions):
+    from rand_engine import SparkGenerator
+
+    df = SparkGenerator(spark_session, spark_functions, FLAT_AGE, seed=1).size(50).get_df()
+    ages = [row["age"] for row in df.collect()]
+    assert len(ages) == 50 and all(18 <= a <= 80 for a in ages)
