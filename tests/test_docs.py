@@ -1117,27 +1117,68 @@ def _is_json(spec) -> bool:
     return False
 
 
-def _declared_domain(row) -> bool:
-  """True when the row's path names a parameter whose catalog entry declares a min, max, gt or enum."""
-  from rand_engine.validators.catalog import METHOD_CATALOG
+def _node_at(row):
+  """The node the row's path ends in, its method's parameters, and the last path name; None when the path leaves the data."""
+  from rand_engine.validators.catalog import COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG
 
-  column = row["column"]
-  node = row["spec"].get(column) if column and isinstance(row["spec"], dict) else None
-  if not isinstance(node, dict) or node.get("method") not in METHOD_CATALOG:
-    return False
-  params, param = METHOD_CATALOG[node["method"]].params, None
-  for segment in (re.sub(r"\[\d+\]", "", part) for part in row["path"].split(".")[1:]):
-    param = next((p for p in params if p.name == segment), None)
-    if param is None:
-      return False
-    params = param.fields
-  return param is not None and any(v is not None for v in (param.min, param.max, param.gt, param.enum))
+  spec, column = row["spec"], row["column"]
+  node = spec.get(column) if isinstance(spec, dict) else None
+  *walk, last = row["path"].split(".")[1:] or [None]
+  if last is None or not isinstance(node, dict):
+    return None
+  params = ()
+  for segment in (*walk, None):
+    method = METHOD_CATALOG.get(node.get("method")) if isinstance(node.get("method"), str) and not params else None
+    if method is not None:
+      known = {p.name: p for p in (*method.params, *COLUMN_PARAMS)}
+    else:
+      known = {p.name: p for p in params}
+    if segment is None:
+      return node, method, known, last, bool(method) and method.cols_required, set(COLUMN_KEYS) if method else set()
+    name, index = re.fullmatch(r"(\w+)(?:\[(\d+)\])?", segment).groups()
+    child = node.get(name)
+    if index is not None and isinstance(child, list) and int(index) < len(child):
+      child = child[int(index)]
+    if not isinstance(child, dict):
+      return None
+    params = known[name].fields if name in known else ()
+    node = child
 
 
 def _expressible(row) -> bool:
-  from rand_engine.validators.spec_validator import CODES
+  """True when the catalog, read on the value at the row's path, says the schema can refuse the row; spec-level codes stay as the code says."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+  from rand_engine.validators.spec_validator import BOUNDS
 
-  return row["code"] in CODES[:CODES.index("wrong_type") + 1] or (row["code"] == "out_of_domain" and _declared_domain(row))
+  code = row["code"]
+  if code == "wrong_type" and row["path"] == row["column"]:
+    return not isinstance(row["spec"][row["column"]], dict)
+  if code == "wrong_type" and row["path"].endswith(".method") and row["path"].count(".") == 1:
+    return not isinstance(row["spec"][row["column"]]["method"], str)
+  if code not in ("missing_param", "unknown_method", "unknown_param", "wrong_type", "out_of_domain"):
+    return code in ("not_a_dict", "empty_spec", "missing_method", "unknown_key", "renamed", "legacy_kwargs")
+  found = _node_at(row)
+  if found is None:
+    return False
+  node, method, known, name, cols_required, keys = found
+  if code == "missing_param":
+    param = known.get(name)
+    return name not in node and (name == "method" or (param is not None and param.required) or (name == "cols" and cols_required))
+  if code == "unknown_method":
+    return name == "method" and not (isinstance(node.get("method"), str) and node["method"] in METHOD_CATALOG)
+  if code == "unknown_param":
+    return name in node and name not in known and name not in keys
+  param, value = known.get(name), node.get(name)
+  if param is None or name not in node or param.type is object:
+    return False
+  types = param.type if isinstance(param.type, tuple) else (param.type,)
+  typed = isinstance(value, param.type) and not (isinstance(value, bool) and bool not in types)
+  if code == "wrong_type":
+    return not typed
+  if not typed:
+    return False
+  return any(getattr(param, attr) is not None and bad(value, getattr(param, attr)) for attr, _, bad in BOUNDS) or (
+    param.enum is not None and value not in param.enum)
 
 
 def test_schema_accepts_every_valid_json_corpus_spec():
@@ -1155,6 +1196,6 @@ def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express()
   from tests.fixtures.f1_corpus_wrong import WRONG
 
   rows = [row for row in _json_rows(WRONG) if _expressible(row)]
-  assert len(rows) >= 120
+  assert len(rows) >= 113
   validator = jsonschema.Draft202012Validator(_schema())
   assert [row["id"] for row in rows if validator.is_valid(row["spec"])] == []

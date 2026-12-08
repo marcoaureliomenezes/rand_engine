@@ -392,8 +392,8 @@ def test_randspec_maps_a_column_name_to_the_union_of_the_method_typeddicts():
     from rand_engine import RandSpec, randspec_types
 
     args = typing.get_args(RandSpec)
-    assert typing.get_origin(RandSpec) in (dict, Mapping)
-    assert args[0] is str
+    assert typing.get_origin(RandSpec) is Mapping
+    assert set(typing.get_args(args[0])) == {str, int}
     assert set(typing.get_args(args[1])) == {c for c in vars(randspec_types).values() if typing.is_typeddict(c) and
                                              typing.get_origin(typing.get_type_hints(c).get("method")) is typing.Literal}
 
