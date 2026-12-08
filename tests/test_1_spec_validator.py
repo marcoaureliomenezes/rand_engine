@@ -33,7 +33,7 @@ LEDGER_BUGS = {
 CODE_SET = {
     "not_a_dict", "empty_spec", "missing_method", "unknown_method", "unknown_key", "unknown_param",
     "renamed", "legacy_kwargs", "missing_param", "wrong_type", "out_of_domain", "cols_required",
-    "cols_count", "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
+    "cols_count", "duplicate_output", "key_rule", "apply_invalid", "cannot_generate", "stream_collision",
 }
 
 # raised by from_schema and the generation net, never by the engine
@@ -57,8 +57,8 @@ def pyspark_or_skip():
     pytest.importorskip("pyspark")
 
 
-def test_codes_are_the_seventeen_members():
-    assert len(CODES) == 17
+def test_codes_are_the_eighteen_members():
+    assert len(CODES) == 18
     assert set(CODES) == CODE_SET
 
 
@@ -157,7 +157,7 @@ def test_every_code_the_corpus_raises_belongs_to_codes():
 def test_the_two_crc32_equal_names_of_the_corpus_collide():
     assert zlib.crc32(b"plumless") == zlib.crc32(b"buckeroo")
     spec = {"plumless": {"method": "integer", "min": 0, "max": 9}, "buckeroo": {"method": "integer", "min": 0, "max": 9}}
-    assert ("key_rule", "buckeroo", "buckeroo") in triples(check(spec, "numpy"))
+    assert ("stream_collision", "buckeroo", "buckeroo") in triples(check(spec, "numpy"))
 
 
 def test_check_leaves_the_spec_unchanged():
@@ -258,7 +258,7 @@ def test_legacy_kwargs_fix_of_a_nested_column_is_the_whole_column_flat_and_renam
 
 def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
     assert "apply_on_fk" in {c["id"] for c in RIGHT}
-    assert ("key_rule", "id", "id.apply") in {(c["code"], c["column"], c["path"]) for c in WRONG if c["id"] == "rl_apply_on_pk"}
+    assert ("unknown_param", "id", "id.apply") in {(c["code"], c["column"], c["path"]) for c in WRONG if c["id"] == "rl_apply_on_pk"}
 
 
 GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate"]

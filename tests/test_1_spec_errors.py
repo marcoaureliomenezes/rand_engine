@@ -19,7 +19,7 @@ KEYS = {"column", "path", "code", "message", "fix", "did_you_mean"}
 CODE_SET = {
     "not_a_dict", "empty_spec", "missing_method", "unknown_method", "unknown_key", "unknown_param",
     "renamed", "legacy_kwargs", "missing_param", "wrong_type", "out_of_domain", "cols_required",
-    "cols_count", "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
+    "cols_count", "duplicate_output", "key_rule", "apply_invalid", "cannot_generate", "stream_collision",
 }
 
 WRONG_SPEC = {"a": {"method": "integer", "mim": 1, "max": 3}, "b": {"method": "integr"}}
@@ -38,8 +38,8 @@ def test_export_is_the_exceptions_module_class_and_a_rand_engine_error():
         DataGenerator({})
 
 
-def test_codes_are_the_closed_set_of_17():
-    assert len(CODES) == 17
+def test_codes_are_the_closed_set_of_18():
+    assert len(CODES) == 18
     assert set(CODES) == CODE_SET
 
 
