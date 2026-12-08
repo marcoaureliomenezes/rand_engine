@@ -759,3 +759,68 @@ def test_callable_spec_gone_bad_is_refused_at_each_call_that_evaluates_it(bad, c
   with pytest.raises(SpecValidationError, match=column):
     next(generator.stream_dict(1000, 1000))
   assert not out.exists()
+
+
+# Seed contract: each column draws from its own streams, so a column's values depend on the seed and its spec key only.
+from tests.fixtures import f2_seed_oracle as oracle
+
+
+def _rows(df):
+  return {c: [None if pd.isna(v) else v for v in df[c].tolist()] for c in df.columns}
+
+
+def _chunked(spec, seed=11, parts=10, rows=100):
+  generator = DataGenerator(spec, seed=seed).size(rows)
+  frames = [generator.get_df() for _ in range(parts)]
+  return _rows(pd.concat(frames, ignore_index=True))
+
+
+def test_column_values_are_independent_of_other_columns():
+  a = {"method": "integers", "kwargs": {"min": 0, "max": 10**6, "int_type": "int64"}}
+  b = {"method": "floats_normal", "kwargs": {"mean": 0, "std": 10**6, "decimals": 2}}
+  c = {"method": "distincts", "kwargs": {"distincts": ["A", "B", "C", "D", "E"]}}
+  expected = {k: oracle.column(5, k, 200, v) for k, v in {"a": a, "b": b, "c": c}.items()}
+  layouts = {
+    "append": {"a": a, "b": b, "c": c},
+    "insert": {"c": c, "a": a, "b": b},
+    "reorder": {"b": b, "a": a},
+  }
+  for name, spec in layouts.items():
+    got = _rows(DataGenerator(spec, seed=5).size(200).get_df())
+    assert got == {k: expected[k] for k in spec}, name
+  nulled = _rows(DataGenerator({"a": {**a, "null_rate": 0.3}, "b": b, "c": c}, seed=5).size(200).get_df())
+  assert nulled["b"] == expected["b"] and nulled["c"] == expected["c"]
+  assert nulled["a"] == oracle.column(5, "a", 200, {**a, "null_rate": 0.3})
+  assert any(v is None for v in nulled["a"])
+  assert all(n is None or n == e for n, e in zip(nulled["a"], expected["a"]))
+
+
+@pytest.mark.parametrize("method", sorted(oracle.THIRTEEN))
+def test_chunked_get_df_equals_one_call_for_the_thirteen_methods(method):
+  spec = {"c": {"method": method, "kwargs": oracle.THIRTEEN[method]}}
+  one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
+  assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
+
+
+@pytest.mark.parametrize("method", sorted(oracle.ANOMALIES))
+def test_chunked_get_df_equals_one_call_with_null_and_anomaly_rate(method):
+  spec = {"c": {"method": method, "kwargs": oracle.THIRTEEN[method], "null_rate": 0.2,
+                "anomaly_rate": 0.1, "anomaly_values": oracle.ANOMALIES[method]}}
+  one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
+  assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
+  assert any(v is None for v in one_call["c"]) and any(v in oracle.ANOMALIES[method] for v in one_call["c"])
+
+
+@pytest.mark.parametrize("fmt", ["csv", "parquet"])
+def test_max_rows_per_batch_files_equal_get_df(fmt, tmp_path):
+  spec = {
+    "i": {"method": "integers", "kwargs": oracle.THIRTEEN["integers"], "null_rate": 0.2},
+    "f": {"method": "floats_normal", "kwargs": oracle.THIRTEEN["floats_normal"]},
+    "d": {"method": "distincts", "kwargs": oracle.THIRTEEN["distincts"]},
+    "u": {"method": "uuid4", "kwargs": {}},
+  }
+  expected = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
+  path = tmp_path / f"out.{fmt}"
+  DataGenerator(spec, seed=11).size(1000).write.format(fmt).option("maxRowsPerBatch", 100).save(str(path))
+  read = pd.read_csv(path) if fmt == "csv" else pd.read_parquet(path)
+  assert _rows(read) == expected

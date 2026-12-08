@@ -1,0 +1,45 @@
+"""Expected seeded columns, computed without DataGenerator: the core gen_* functions driven by the documented per-column streams."""
+import zlib
+import numpy as np
+import pyarrow as pa
+from rand_engine.core._py_core import METHODS
+
+THIRTEEN = {
+  "integers": {"min": 0, "max": 10**6, "int_type": "int64"},
+  "int_zfilled": {"length": 10},
+  "floats": {"min": 0, "max": 10**6, "decimals": 2},
+  "floats_normal": {"mean": 0, "std": 10**6, "decimals": 2},
+  "booleans": {"true_prob": 0.3},
+  "distincts": {"distincts": ["A", "B", "C", "D", "E"]},
+  "distincts_prop": {"distincts": {"gold": 10, "silver": 30, "bronze": 60}},
+  "unix_timestamps": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "dates": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "exponential": {"scale": 1.0, "decimals": 2},
+  "lognormal": {"mean": 0.0, "std": 1.0, "decimals": 2},
+  "constant": {"value": "fixed"},
+  "uuid4": {},
+}
+ANOMALIES = {"integers": [-1, 10**7], "distincts": ["ZZ", "YY"], "floats_normal": [1e9, -1e9]}
+
+
+def streams(seed: int, key: str) -> list[np.random.Generator]:
+  """The column's four generators: values, null mask, anomaly mask, anomaly pick."""
+  root = np.random.SeedSequence(seed)
+  return [np.random.default_rng(s) for s in np.random.SeedSequence([root.entropy, zlib.crc32(key.encode())]).spawn(4)]
+
+
+def _pylist(values):
+  return values.to_pylist() if isinstance(values, (pa.Array, pa.ChunkedArray)) else values.tolist()
+
+
+def column(seed: int, key: str, n: int, config: dict) -> list:
+  """The n rows of one single-column spec entry; a masked row is None."""
+  values, null_mask, anomaly_mask, pick = streams(seed, key)
+  out = _pylist(METHODS[config["method"]](n, rng=values, **config.get("kwargs", {})))
+  if config.get("anomaly_rate"):
+    pool = config["anomaly_values"]
+    hits = np.flatnonzero(anomaly_mask.random(n) < config["anomaly_rate"])
+    for i, j in zip(hits.tolist(), pick.choice(len(pool), size=len(hits)).tolist()): out[i] = pool[j]
+  if config.get("null_rate"):
+    for i in np.flatnonzero(null_mask.random(n) < config["null_rate"]).tolist(): out[i] = None
+  return out
