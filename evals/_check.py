@@ -3,7 +3,7 @@
 `provenance(workdir, script, artifacts, python)` -> (None | "provenance: ...", generations); `generated(generations, field)` -> [values];
 `value_hash(values)` -> str;
 `tool_events(path)` -> [{"name", "input"}]; `web_tool_uses(events)` -> [tool names].
-Layer 3: `legacy_hits(text)` -> [names]; `documented_method(specs, method, kwargs)` -> bool;
+Layer 3: `legacy_hits(text)` -> [names]; `documented_method(specs, method, params)` -> bool;
 `token_ceiling(task_toml, env)` -> None | "ceiling: ..."; `surfaces(events)` -> [tokens];
 `result_text(layer, message, surfaces)` -> the failure line and the `RESULT {json}` line.
 Side effects: `provenance` runs `script` once as a subprocess in a scratch copy of `workdir`.
@@ -225,7 +225,7 @@ def web_tool_uses(events):
     return [e["name"] for e in events if e["name"] in WEB_TOOLS]
 
 
-SURFACES = ("llms.txt", "help(", "get-started", "cases/", "examples/", "method_specs", "SpecValidationError")
+SURFACES = ("llms.txt", "help(", "get-started", "cases/", "examples/", "catalog", "SpecValidationError")
 
 # The legacy names and syntax the CHANGELOG marks removed or renamed; each item is one pattern.
 LEGACY = {
@@ -245,10 +245,14 @@ def legacy_hits(text):
     return [name for name, pattern in LEGACY.items() if re.search(pattern, text)]
 
 
-def documented_method(specs, method, kwargs):
-    """True when some recorded spec dict has a column of `method` whose kwargs hold every name in `kwargs`; non-dict columns are skipped."""
-    return any(isinstance(e, dict) and e.get("method") == method and isinstance(e.get("kwargs", {}), dict)
-               and set(kwargs) <= set(e.get("kwargs", {})) for spec in specs if isinstance(spec, dict) for e in spec.values())
+# The column keys of rand_engine's catalog (`COLUMN_KEYS`): not parameters of a method. A literal, since this module runs without rand_engine.
+COLUMN_KEYS = ("method", "cols", "apply", "null_rate", "anomaly_rate", "anomaly_values")
+
+
+def documented_method(specs, method, params):
+    """True when some recorded spec dict has a flat column of `method` whose parameters (its keys but the column keys) hold every name in `params`; non-dict columns are skipped."""
+    return any(isinstance(e, dict) and e.get("method") == method and set(params) <= set(e) - set(COLUMN_KEYS)
+               for spec in specs if isinstance(spec, dict) for e in spec.values())
 
 
 def token_ceiling(task_toml, env):

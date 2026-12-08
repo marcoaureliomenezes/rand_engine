@@ -59,9 +59,9 @@ def pk_identity(spec):
 
 legacy = [h for p in work.glob("*.py") for h in _check.legacy_hits(p.read_text(encoding="utf-8", errors="ignore"))]
 linked = any((pk := col(c, "customer_id", "pk")) and (fk := col(o, "customer_id", "fk"))
-             and isinstance(fk.get("kwargs"), dict) and pk_identity(pk) is not None
-             and pk_identity(fk["kwargs"].get("parent")) == pk_identity(pk)
-             and fk["kwargs"].get("parent_size") == len(customers) for c in specs for o in specs)
+             and pk_identity(pk) is not None
+             and pk_identity(fk.get("parent")) == pk_identity(pk)
+             and fk.get("parent_size") == len(customers) for c in specs for o in specs)
 if not linked:
     fail("3", "no orders customer_id fk whose parent is the customers customer_id pk and parent_size the customers' rows")
 if legacy:

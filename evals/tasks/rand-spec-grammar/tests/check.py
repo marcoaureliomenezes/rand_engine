@@ -1,7 +1,7 @@
 """Check of rand-spec-grammar, run in the trial directory with the trial venv's python.
 
 Layer 1: `out.parquet` holds 1,000 rows and the columns id, name, amount, status. Layer 2: a re-run of `make.py`
-regenerates it through rand_engine. Layer 3: the recorded spec has an `integers` column, the agent's .py files use no
+regenerates it through rand_engine. Layer 3: the recorded spec has an `integer` column, the agent's .py files use no
 legacy name, no web tool, within the ceiling.
 """
 import os
@@ -30,8 +30,8 @@ def verdict():
     if msg:
         return "2", msg, seen
     specs = _check.generated(generations, "spec")
-    if not _check.documented_method(specs, "integers", ["min", "max"]):
-        return "3", "the recorded spec has no `integers` column with min and max", seen
+    if not _check.documented_method(specs, "integer", ["min", "max"]):
+        return "3", "the recorded spec has no `integer` column with min and max", seen
     if hits := _check.legacy_hits("\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in Path(".").glob("*.py"))):
         return "3", f"legacy names used: {hits}", seen
     if web := _check.web_tool_uses(events):

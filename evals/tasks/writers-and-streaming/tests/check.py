@@ -1,7 +1,7 @@
 """Writers-and-streaming check, run in the trial directory.
 Layer 1: customers.csv.gz holds 1000 rows of age, country, amount; stream_out holds part files with those columns.
 Layer 2: the batch file's columns match what a re-run of solve.py generated through rand_engine (the stream is time-bound: no provenance).
-Layer 3: the recorded spec uses the integers method, the re-run actually called a batch writer's save() and a stream writer's start() (recorded by `_check.provenance`), no legacy names, no web use, within the ceiling."""
+Layer 3: the recorded spec uses the integer method, the re-run actually called a batch writer's save() and a stream writer's start() (recorded by `_check.provenance`), no legacy names, no web use, within the ceiling."""
 import os
 import sys
 from pathlib import Path
@@ -27,8 +27,8 @@ def run(events):
     if msg:
         return "2", msg
     specs, calls = _check.generated(generations, "spec"), _check.generated(generations, "entry")
-    if not _check.documented_method(specs, "integers", ["min", "max"]):
-        return "3", "the recorded spec has no integers column with min and max"
+    if not _check.documented_method(specs, "integer", ["min", "max"]):
+        return "3", "the recorded spec has no integer column with min and max"
     if not {"save", "start"} <= set(calls):
         return "3", f"the script did not write through rand-engine's file writers (writer calls that ran: {sorted(set(calls))}): expected the batch writer's save() and the stream writer's start(), not pandas I/O"
     if (hits := {h for p in Path(".").glob("*.py") for h in _check.legacy_hits(p.read_text(encoding="utf-8", errors="ignore"))}):
