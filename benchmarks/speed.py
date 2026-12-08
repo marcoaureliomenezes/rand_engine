@@ -21,58 +21,57 @@ from pathlib import Path
 
 import numpy as np
 
-PK = {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}
+PK = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
 SAMPLE_KWARGS = {
-  "integers": {"min": 0, "max": 10**6, "int_type": "int64"},
-  "int_zfilled": {"length": 10},
-  "floats": {"min": 0, "max": 10**6, "decimals": 2},
-  "floats_normal": {"mean": 0, "std": 10**6, "decimals": 2},
+  "integer": {"min": 0, "max": 10**6, "int_type": "int64"},
+  "digit_string": {"length": 10},
+  "float": {"min": 0, "max": 10**6, "decimals": 2},
+  "normal": {"mean": 0, "std": 10**6, "decimals": 2},
   "exponential": {"scale": 1.0, "decimals": 2},
   "lognormal": {"mean": 0.0, "std": 1.0, "decimals": 2},
-  "poisson": {"lam": 1.0},
-  "zipf": {"a": 2.0},
+  "poisson": {"mean": 1.0},
+  "zipf": {"exponent": 2.0},
   "constant": {"value": "fixed"},
-  "distincts": {"distincts": ["A", "B", "C", "D", "E"]},
-  "distincts_prop": {"distincts": {"gold": 10, "silver": 30, "bronze": 60}},
-  "unix_timestamps": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "choice": {"values": ["A", "B", "C", "D", "E"]},
+  "weighted_choice": {"weights": {"gold": 10, "silver": 30, "bronze": 60}},
+  "epoch_seconds": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
   "uuid4": {},
-  "booleans": {"true_prob": 0.5},
-  "dates": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
-  "distincts_map": {"distincts": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}},
-  "distincts_multi_map": {"distincts": {"tech": [["software", "hardware"], ["small", "medium", "large"]]}},
-  "distincts_map_prop": {"distincts": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}},
-  "complex_distincts": {"pattern": "x.x.x.x", "replacement": "x", "templates": [
-    {"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}},
-    {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-    {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-    {"method": "integers", "kwargs": {"min": 1, "max": 254}}]},
-  "pk": PK["kwargs"],
+  "boolean": {"true_rate": 0.5},
+  "date_text": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "choice_map": {"map": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}},
+  "choice_levels": {"map": {"tech": [["software", "hardware"], ["small", "medium", "large"]]}},
+  "weighted_choice_map": {"map": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}},
+  "compose": {"pattern": "x.x.x.x", "slot": "x", "parts": [
+    {"method": "choice", "values": ["192", "172", "10"]},
+    {"method": "integer", "min": 0, "max": 255},
+    {"method": "integer", "min": 0, "max": 255},
+    {"method": "integer", "min": 1, "max": 254}]},
+  "pk": {k: v for k, v in PK.items() if k != "method"},
   "fk": {"parent": PK, "parent_size": 1000},
 }
 # CommonRandSpecs.customers, copied so both trees write one spec
 SINK_SPEC = {
-  "customer_id": {"method": "uuid4", "kwargs": {}},
-  "age": {"method": "integers", "kwargs": {"min": 18, "max": 80, "int_type": "int32"}},
-  "city": {"method": "distincts", "kwargs": {"distincts": [
-    "São Paulo", "Rio de Janeiro", "Belo Horizonte", "Salvador", "Brasília", "Curitiba", "Porto Alegre"]}},
-  "total_spent": {"method": "floats_normal", "kwargs": {"mean": 1500.0, "std": 500.0, "decimals": 2}},
-  "is_premium": {"method": "booleans", "kwargs": {"true_prob": 0.15}},
-  "registration_date": {"method": "dates", "kwargs": {"start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}},
+  "customer_id": {"method": "uuid4"},
+  "age": {"method": "integer", "min": 18, "max": 80, "int_type": "int32"},
+  "city": {"method": "choice", "values": ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Salvador", "Brasília", "Curitiba", "Porto Alegre"]},
+  "total_spent": {"method": "normal", "mean": 1500.0, "std": 500.0, "decimals": 2},
+  "is_premium": {"method": "boolean", "true_rate": 0.15},
+  "registration_date": {"method": "date_text", "start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"},
 }
-COLS = {"distincts_map": ["a", "b"], "distincts_map_prop": ["a", "b"], "distincts_multi_map": ["a", "b", "c"]}
+COLS = {"choice_map": ["a", "b"], "weighted_choice_map": ["a", "b"], "choice_levels": ["a", "b", "c"]}
 SINKS = ("csv", "parquet", "json", "stream_dict")
 RUNS, LIMIT, CAP_S = 3, 1.3, 15 * 60
 METHOD_SIBLINGS = {
-  "poisson": "floats_normal",
-  "zipf": "floats_normal",
-  "exponential": "floats_normal",
-  "lognormal": "floats_normal",
+  "poisson": "normal",
+  "zipf": "normal",
+  "exponential": "normal",
+  "lognormal": "normal",
 }
 SIBLING_LIMIT = 1.5
 MODIFIERS = {
-  "null_rate": {"method": "integers", "null_rate": 0.1},
+  "null_rate": {"method": "integer", "null_rate": 0.1},
   "anomaly_rate": {
-    "method": "integers",
+    "method": "integer",
     "anomaly_rate": 0.1,
     "anomaly_values": [-1],
   },
@@ -88,7 +87,7 @@ def timed(fn):
 
 
 def column(method, modifier=None):
-  col = {"method": method, "kwargs": SAMPLE_KWARGS[method]}
+  col = {"method": method, **SAMPLE_KWARGS[method]}
   if method in COLS: col["cols"] = COLS[method]
   if modifier: col.update({k: v for k, v in MODIFIERS[modifier].items() if k != "method"})
   return col
@@ -102,6 +101,7 @@ def drain_stream(gen, rows):
 def serve(req):
   from rand_engine.main._rand_generator import RandGenerator
   from rand_engine.main.data_generator import DataGenerator
+  from rand_engine.validators.catalog import call_args
   row, rows = req.get("extra") or req["row"], req["rows"]
   if row in SINKS:
     gen = DataGenerator(SINK_SPEC, seed=42).size(rows)
@@ -111,7 +111,7 @@ def serve(req):
   gen = DataGenerator({"c": column(row, req.get("modifier"))}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
   core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[row]
-  core_s = statistics.median(timed(lambda: core(rows, **SAMPLE_KWARGS[row])) for _ in range(RUNS))
+  core_s = statistics.median(timed(lambda: core(rows, **call_args(column(row)))) for _ in range(RUNS))
   tracemalloc.start(); gen.get_df(); peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
   return {"core_s": core_s, "peak_mib": peak / 2**20}
 
