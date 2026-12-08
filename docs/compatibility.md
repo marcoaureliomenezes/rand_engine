@@ -124,19 +124,23 @@ else:
 
 1.0 newly refuses these specs, which 0.8 accepted:
 
-- A key that the method never reads, such as `bogus` on `integer`, with code `unknown_param`.
-- A non-finite number (`nan` or `inf`) in a number parameter, with code `out_of_domain`.
-- A column name that is neither text nor an integer, with code `wrong_type`.
-- On Spark, two keys with the same text, such as `1` and `"1"`, with code `duplicate_output`.
-- On Spark, the `cols` key, with code `unknown_param`; its `fix` names `DataGenerator`.
-- A number too large for a float on a float parameter, such as `10**400` as `min`, with code `out_of_domain`.
+- A number 0.8 did not look at. On `normal`, a `mean` or `std` that is `nan` or `inf`, or a
+  `mean` too large for a float such as `10**400`, with code `out_of_domain`.
+- A modifier where the column cannot carry it. `null_rate` inside a `compose` part gets code
+  `unknown_param`; `anomaly_values` on a `pk` column gets code `key_rule`.
+- A column name that is neither text nor an integer, such as the tuple `("a",)`, with code
+  `wrong_type`.
+- On Spark, a key Spark never read and two names with the same text. The `cols` key gets code
+  `unknown_param`, and its `fix` names `DataGenerator`; the keys `1` and `"1"` get code
+  `duplicate_output`.
 
-The seed contract changes once in 1.0. Each column draws from its own random stream, keyed by
+The seed contract changes once in 1.0. Each column draws from its own random streams, keyed by
 its spec key, so a column's values do not change when another column is added, inserted or
-reordered. Every seeded `DataGenerator` value changes once, including nulls, anomalies, writer
-output and `stream_dict` output. A seed gives different values in 1.0 than in 0.8, so regenerate
-any seeded snapshot once. These stay byte-identical: `pk` and `fk` values, `constant`, unseeded
-output and all `SparkGenerator` output.
+reordered. Renaming a column changes its seeded values, because its key changes. Every seeded
+`DataGenerator` value changes once, including nulls, anomalies, writer output and `stream_dict`
+output, except `pk` and `fk` values and `constant`, which are byte-identical to 0.8 for the same
+seed. A seed gives different values in 1.0 than in 0.8, so regenerate any seeded snapshot once.
+`SparkGenerator` and unseeded output behave as in 0.8, and ordinary Spark columns stay unseeded.
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
 `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`,
