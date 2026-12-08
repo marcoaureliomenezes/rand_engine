@@ -9,6 +9,10 @@ repro the case translates; `fix` is a substring of the record's `fix`;
 """
 
 from datetime import date
+from decimal import Decimal
+
+import numpy as np
+import pandas as pd
 
 
 def case(id, spec, code, column, path, spark="same", bug=None, fix="", did_you_mean=None):
@@ -136,16 +140,12 @@ LEDGER_CASES = [
     case("lg_weights_all_zero", {"c": {"method": "weighted_choice", "weights": {"a": 0, "b": 0}}},
          "out_of_domain", "c", "c.weights", bug="validated-specs-fail-in-generation"),
     case("lg_choice_mixed_types", {"c": {"method": "choice", "values": ["a", 1]}},
-         "out_of_domain", "c", "c.values", bug="validated-specs-fail-in-generation"),
+         "out_of_domain", "c", "c.values", spark=None, bug="validated-specs-fail-in-generation"),
     case("lg_compose_long_slot",
          {"c": {"method": "compose", "pattern": "ab-ab", "slot": "ab", "parts": [{"method": "choice", "values": ["1", "2"]}] * 2}},
          "out_of_domain", "c", "c.slot", spark=no_spark("c"), bug="validated-specs-fail-in-generation"),
     case("lg_negative_weight", {"c": {"method": "weighted_choice", "weights": {"a": -1, "b": 2}}},
          "out_of_domain", "c", "c.weights", bug="distincts-prop-negative-weight-drops-value"),
-    case("lg_anomaly_values_dtype",
-         {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.1, "anomaly_values": ["x"]}},
-         "out_of_domain", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate"),
-         bug="anomaly-values-dtype-validates-then-raises"),
     case("lg_non_string_name", {"c": {"method": "integer", "min": 0, "max": 9, 7: 1}},
          "unknown_param", "c", "c.7", bug="validator-non-string-kwarg-raises-typeerror"),
     case("lg_spark_pool_with_none", {"c": {"method": "choice", "values": ["x", "y", None]}},
@@ -166,7 +166,7 @@ RULE_CASES = [
          "cols_count", "a", "a.cols", spark=no_spark("a")),
     case("rl_two_names_on_ordinary", {"a": {"method": "integer", "min": 0, "max": 1, "cols": ["x", "y"]}},
          "cols_count", "a", "a.cols"),
-    case("rl_pk_unknown_style", {"id": {"method": "pk", "style": "random"}}, "key_rule", "id", "id.style"),
+    case("rl_pk_unknown_style", {"id": {"method": "pk", "style": "random"}}, "out_of_domain", "id", "id.style"),
     case("rl_pk_permuted_without_domain", {"id": {"method": "pk", "style": "permuted"}},
          "key_rule", "id", "id.domain"),
     case("rl_pk_step_zero", {"id": {"method": "pk", "step": 0}}, "key_rule", "id", "id.step"),
@@ -178,7 +178,7 @@ RULE_CASES = [
          "out_of_domain", "o", "o.parent_size"),
     case("rl_crc32_equal_names",
          {"plumless": {"method": "integer", "min": 0, "max": 9}, "buckeroo": {"method": "integer", "min": 0, "max": 9}},
-         "key_rule", "buckeroo", "buckeroo"),
+         "key_rule", "buckeroo", "buckeroo", spark=None),
     case("rl_part_out_of_domain",
          {"c": {"method": "compose", "pattern": "x-x", "slot": "x",
                 "parts": [PARTS[0], {"method": "integer", "min": 5, "max": 1}]}},
@@ -190,4 +190,61 @@ RULE_CASES = [
          "unknown_method", "c", "c.parts[0].method", spark=no_spark("c")),
 ]
 
-WRONG = FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES
+FK = {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10}
+BORN = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}
+
+
+def born(**changes):
+    return {"o": {**FK, "born_before": {**BORN, **changes}}}
+
+
+# the rules the first review's mutations left alive, and the grill's rulings on anomaly values, apply and legacy kwargs
+RULING_CASES = [
+    case("rl_anomaly_rate_without_values", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.5}},
+         "missing_param", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate")),
+    case("rl_anomaly_values_empty", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.5, "anomaly_values": []}},
+         "missing_param", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate")),
+    case("rl_anomaly_value_not_scalar",
+         {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.5, "anomaly_values": [[1, 2]]}},
+         "out_of_domain", "a", "a.anomaly_values", spark=no_modifier("a", "anomaly_rate")),
+    case("rl_apply_on_pk", {"id": {"method": "pk", "apply": [str]}}, "key_rule", "id", "id.apply", spark=no_modifier("id", "apply")),
+    case("rl_non_finite_mean", {"x": {"method": "normal", "mean": float("inf"), "std": 1}}, "out_of_domain", "x", "x.mean"),
+    case("rl_levels_unequal_counts",
+         {"c": {"method": "choice_levels", "map": {"a": [["b"], ["c"]], "d": [["e"]]}, "cols": ["k", "l", "m"]}},
+         "out_of_domain", "c", "c.map", spark=no_spark("c")),
+    case("rl_born_before_missing_field", {"o": {**FK, "born_before": {k: v for k, v in BORN.items() if k != "child_rate"}}},
+         "missing_param", "o", "o.born_before.child_rate"),
+    case("rl_born_before_bool", born(parent_start=True), "wrong_type", "o", "o.born_before.parent_start"),
+    case("rl_born_before_non_finite", born(child_start=float("inf")), "out_of_domain", "o", "o.born_before.child_start"),
+    case("rl_born_before_rate_zero", born(parent_rate=0), "out_of_domain", "o", "o.born_before.parent_rate"),
+    case("rl_born_before_extra_name", born(extra=1), "unknown_param", "o", "o.born_before.extra"),
+    case("rl_born_before_not_a_mapping", {"o": {**FK, "born_before": [1]}}, "wrong_type", "o", "o.born_before"),
+    case("rl_legacy_kwargs_with_old_method_name", {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}},
+         "legacy_kwargs", "a", "a.kwargs", fix="{'method': 'integer', 'min': 0, 'max': 9}"),
+    case("rl_old_method_name_beside_kwargs", {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}},
+         "renamed", "a", "a.method", fix="integer"),
+    case("rl_legacy_kwargs_with_old_param_name", {"b": {"method": "boolean", "kwargs": {"true_prob": 0.3}}},
+         "legacy_kwargs", "b", "b.kwargs", fix="{'method': 'boolean', 'true_rate': 0.3}"),
+    case("rl_spec_level_constraints", {"constraints": {"pk": "id"}, "a": {"method": "integer", "min": 0, "max": 1}},
+         "renamed", "constraints", "constraints", fix="pk and fk columns"),
+]
+
+# pools the 0.8.1 Spark intake writes faithfully that NumPy refuses for holding two types
+SPARK_POOL_CASES = [
+    case(f"sp_pool_{i}", {"c": {"method": "choice", "values": pool}}, "out_of_domain", "c", "c.values",
+         spark=None, bug="spark-mixed-type-pool-refused")
+    for i, pool in enumerate([
+        [1, 2.5], ["x", None], [1, "x"], [True, "x"], ["x", 1, 2.5], [True, "x", 2.5], [True, None],
+        [date(2020, 1, 1), None], [1, 2.5, None], [Decimal("1.5"), "x"], [np.int64(1), 1], [np.float64(2.5), 2.5],
+        [True, np.True_], [pd.Timestamp("2020-01-01"), None], [2**70, "x"],
+    ])
+]
+
+# pools Spark's own inference refuses, one of them past the one-type rule NumPy and Spark share
+SPARK_INFERENCE_CASES = [
+    case("sp_merge_bool_and_float", {"c": {"method": "choice", "values": [True, 2.5]}}, "out_of_domain", "c", "c.values"),
+    case("sp_date_beside_text", {"c": {"method": "choice", "values": [date(2020, 1, 1), "x"]}}, "out_of_domain", "c", "c.values"),
+]
+
+WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
+         + SPARK_INFERENCE_CASES)

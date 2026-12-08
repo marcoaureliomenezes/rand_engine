@@ -2,12 +2,22 @@
 
 Each is accepted on NumPy. `spark` is None (accepted on Spark too) or the
 `(code, column, path)` record Spark returns. `bug` names the ledger bug whose
-repro the spec translates.
+repro the spec translates. `net` is "cannot_generate" for a spec the engine
+accepts and the generator's one-row net refuses (the dtype fit of an anomaly
+value is the generator's, not the engine's).
 """
 
+from datetime import date, datetime
+from decimal import Decimal
+from fractions import Fraction
+from types import MappingProxyType
 
-def ok(id, spec, spark=None, bug=None):
-    return {"id": id, "spec": spec, "spark": spark, "bug": bug}
+import numpy as np
+import pandas as pd
+
+
+def ok(id, spec, spark=None, bug=None, net=None):
+    return {"id": id, "spec": spec, "spark": spark, "bug": bug, "net": net}
 
 
 def no_spark(column):
@@ -19,6 +29,18 @@ def no_modifier(column, key):
 
 
 PK = {"method": "pk", "start": 1}
+BORN = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}
+POOL_REFUSED_BY_SPARK = ("out_of_domain", "c", "c.values")
+
+# the pools the 0.8.1 Spark intake writes faithfully and NumPy also accepts (one type), then its weighted pools
+SPARK_POOLS = [
+    [datetime(2020, 1, 1, 3)], [Decimal("1.5")], [b"a", b"b"], [np.True_], [np.True_, np.False_], [pd.Timestamp("2020-01-01")],
+    [np.datetime64("2020-01-01")], [np.float32(1.5)], [np.uint64(5)], [2**63 - 1, -2**63], [np.timedelta64(1, "D")],
+]
+SPARK_WEIGHTS = [
+    {"x": 1, 1: 1, 2.5: 1}, {date(2020, 1, 1): 0, "x": 3}, {date(2020, 1, 1): 1, "x": 0, 1: 0},
+    {True: 0, 2.5: 1, "x": 1}, {np.True_: 1, np.False_: 1},
+]
 
 RIGHT = [
     ok("integer", {"age": {"method": "integer", "min": 18, "max": 80}}),
@@ -71,4 +93,20 @@ RIGHT = [
        spark=("out_of_domain", "x", "x.int_type")),
     ok("spark_digit_string_length_16", {"z": {"method": "digit_string", "length": 16}},
        spark=("out_of_domain", "z", "z.length")),
+    ok("anomaly_values_dtype", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.1, "anomaly_values": ["x"]}},
+       spark=no_modifier("a", "anomaly_rate"), bug="anomaly-values-dtype-validates-then-raises", net="cannot_generate"),
+    ok("apply_on_fk", {"id": PK, "o": {"method": "fk", "parent": PK, "parent_size": 10, "apply": [str]}}, spark=no_modifier("o", "apply")),
+    ok("fk_born_before_any_mapping", {"o": {"method": "fk", "parent": PK, "parent_size": 100, "born_before": MappingProxyType(BORN)}}),
+    ok("crc32_equal_names_on_spark",
+       {"plumless": {"method": "integer", "min": 0, "max": 9}, "buckeroo": {"method": "integer", "min": 0, "max": 9}}),
+    ok("spark_pool_np_uint64_beyond_int64", {"c": {"method": "choice", "values": [np.uint64(2**63)]}},
+       spark=POOL_REFUSED_BY_SPARK, bug="spark-pool-types-fail-or-corrupt"),
+    ok("spark_pool_int_beyond_int64", {"c": {"method": "choice", "values": [2**70]}}, spark=POOL_REFUSED_BY_SPARK),
+    ok("spark_pool_without_a_type_to_infer", {"c": {"method": "choice", "values": [Fraction(1, 2)]}}, spark=POOL_REFUSED_BY_SPARK),
+] + [
+    ok(f"spark_pool_{i}", {"c": {"method": "choice", "values": pool}}, bug="spark-mixed-type-pool-refused")
+    for i, pool in enumerate(SPARK_POOLS)
+] + [
+    ok(f"spark_weights_{i}", {"c": {"method": "weighted_choice", "weights": weights}}, bug="spark-mixed-type-pool-refused")
+    for i, weights in enumerate(SPARK_WEIGHTS)
 ]

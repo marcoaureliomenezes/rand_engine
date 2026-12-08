@@ -4,7 +4,8 @@ import zlib
 
 import pytest
 
-from rand_engine.validators.spec_validator import CODES, check
+from rand_engine.validators.catalog import METHOD_CATALOG
+from rand_engine.validators.spec_validator import CHECKS, CODES, check
 from tests.fixtures.f1_corpus_right import RIGHT
 from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, RULE_CASES, WRONG
 
@@ -110,3 +111,22 @@ def test_check_leaves_the_spec_unchanged():
     before = repr(spec)
     check(spec, "numpy")
     assert repr(spec) == before
+
+
+def test_the_dtype_fit_of_an_anomaly_value_is_left_to_the_generators_net():
+    fits = {c["id"]: c["net"] for c in RIGHT if c["net"]}
+    assert fits == {"anomaly_values_dtype": "cannot_generate"}
+    assert check(next(c["spec"] for c in RIGHT if c["id"] in fits), "numpy") == []
+
+
+def test_every_check_a_catalog_entry_names_has_a_decider_in_the_engine():
+    spark = [m.spark.get("checks", {}) for m in METHOD_CATALOG.values()]
+    named = {c for m in METHOD_CATALOG.values() for c in m.checks} | {c for s in spark for c in (*s, *s.values()) if c}
+    assert named <= set(CHECKS)
+
+
+@pytest.mark.parametrize("engine", ["Spark", "NumPy", "", None, "pandas"])
+def test_an_engine_outside_numpy_and_spark_raises(engine):
+    with pytest.raises(ValueError):
+        check({"a": {"method": "integer", "min": 0, "max": 1}}, engine)
+
