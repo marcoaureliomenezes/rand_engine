@@ -70,10 +70,28 @@ def test_the_operator_rulings_sit_in_their_own_field_not_in_bug():
     assert not any(str(c["bug"]).startswith("ruling") for c in WRONG)
 
 
+# the specs that carry more than one defect: how many records each gives, one per defect; every other row gives exactly one
+RECORD_COUNTS = {
+    "fx_wrong_param_type": 2, "fx_method_only": 2, "au_two_columns_first": 2, "au_two_columns_second": 2, "au_low_high": 4,
+    "au_values_for_weights": 2, "au_old_distincts_param": 2, "lg_aware_date_bounds": 2, "lg_empty_levels_domain": 2, "lg_args_key": 3,
+    "rl_legacy_kwargs_with_old_method_name": 2, "rl_old_method_name_beside_kwargs": 2, "rl_legacy_kwargs_on_a_0_8_compose": 2,
+    "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "compose_long_slot_beside_a_bad_part": 2,
+    "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
+    "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
+    "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 2, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
+    "float_decimals_text": 3, "normal_mean_text": 3, "normal_std_text": 3, "normal_decimals_text": 3, "exponential_scale_text": 2,
+    "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
+    "anomaly_rate_above_one": 2, "dm_param_beside_a_non_string_name": 2, "three_defects_wrong_type": 3,
+    "three_defects_missing_param": 3, "three_defects_renamed": 3,
+}
+
+
 @pytest.mark.parametrize("case", WRONG, ids=[c["id"] for c in WRONG])
 def test_wrong_spec_gives_its_record_on_numpy(case):
     records = check(case["spec"], "numpy")
     assert (case["code"], case["column"], case["path"]) in triples(records)
+    assert len(records) == RECORD_COUNTS.get(case["id"], 1)
+    assert all(record["fix"] for record in records)
     for record in records:
         if (record["code"], record["column"], record["path"]) == (case["code"], case["column"], case["path"]):
             assert case["fix"] in record["fix"]
@@ -224,14 +242,23 @@ GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate"]
 SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None]
 
 
+def declared_names(spec):
+    """The output names a spec declares, in order: a column's `cols`, else its key."""
+    return [name for key, column in spec.items() for name in (column["cols"] if "cols" in column else [key])]
+
+
 @pytest.mark.parametrize("case", GENERATES, ids=[c["id"] for c in GENERATES])
 def test_valid_spec_generates_on_data_generator(case):
-    assert len(DataGenerator(case["spec"], seed=1).size(5).get_df()) == 5
+    df = DataGenerator(case["spec"], seed=1).size(5).get_df()
+    assert len(df) == 5
+    assert list(df.columns) == list(pd.DataFrame({name: [] for name in declared_names(case["spec"])}).columns)
 
 
 @pytest.mark.parametrize("case", SPARK_GENERATES, ids=[c["id"] for c in SPARK_GENERATES])
 def test_valid_spark_enabled_spec_generates_on_spark_generator(case, spark_session, spark_functions):
-    assert SparkGenerator(spark_session, spark_functions, case["spec"], seed=1).size(5).get_df().count() == 5
+    df = SparkGenerator(spark_session, spark_functions, case["spec"], seed=1).size(5).get_df()
+    assert df.count() == 5
+    assert df.columns == [str(key) for key in case["spec"]]
 
 
 def test_a_spec_the_engine_accepts_but_cannot_generate_is_refused_at_construction():
@@ -241,6 +268,12 @@ def test_a_spec_the_engine_accepts_but_cannot_generate_is_refused_at_constructio
         DataGenerator(case["spec"])
     (record,) = error.value.errors
     assert (record["code"], record["column"]) == ("cannot_generate", "a")
+    with pytest.raises(SpecValidationError) as engine:
+        DataGenerator({1: {"method": "zzz"}})
+    assert [r["column"] for r in engine.value.errors] == [1]
+    with pytest.raises(SpecValidationError) as net:
+        DataGenerator({1: case["spec"]["a"]})
+    assert [(r["code"], r["column"]) for r in net.value.errors] == [("cannot_generate", 1)]
 
 
 # the behaviours the two 0.8 validator test files pinned beyond a verdict on one spec
@@ -368,3 +401,50 @@ def test_integer_range_of_equal_and_ordered_bounds_generates_its_dtype(kwargs, e
     values = DataGenerator({"value": {"method": "integer", **kwargs}}, seed=11).size(6).get_df()["value"]
     assert values.tolist() == expected
     assert str(values.dtype) == dtype
+
+
+def right(case_id):
+    return next(c["spec"] for c in RIGHT if c["id"] == case_id)
+
+
+@pytest.mark.parametrize("case_id, columns", [
+    ("cols_with_a_number", [1]), ("choice_map_int_cols", [1, 2]), ("choice_map_text_and_int_cols", ["a", 2]),
+])
+def test_non_string_cols_names_are_the_frame_columns_as_they_are(case_id, columns):
+    assert list(DataGenerator(right(case_id), seed=1).size(2).get_df().columns) == columns
+
+
+@pytest.mark.parametrize("case_id, expected", [
+    ("choice_map_int_and_its_text", {1: ["x", "x"], "1": ["y", "y"]}),
+    ("choice_map_none_and_its_text", {None: ["x", "x"], "None": ["y", "y"]}),
+    ("int_key_beside_a_map_of_its_text", {1: [1, 3], "1": ["x", "x"], "b": ["y", "y"]}),
+    ("int_key_beside_the_text_key", {1: [1, 3], "1": [8, 4]}),
+])
+def test_output_names_equal_as_text_but_distinct_as_keys_stay_two_columns_with_their_values(case_id, expected):
+    frame = DataGenerator(right(case_id), seed=1).size(2).get_df()
+    assert frame.to_dict("list") == pd.DataFrame(expected).to_dict("list")
+
+
+@pytest.mark.parametrize("case_id, expected", [("compose_date_text_part", {"<2024-01-01>"}), ("compose_weighted_choice_part", {"<a>"})])
+def test_a_compose_part_fills_the_slot_with_its_own_values(case_id, expected):
+    assert set(DataGenerator(right(case_id), seed=1).size(20).get_df()["c"]) == expected
+
+
+def test_poisson_at_the_mean_ceiling_draws_positive_counts():
+    assert DataGenerator(right("poisson_mean_ceiling"), seed=1).size(10).get_df()["v"].min() > 0
+
+
+def test_two_extra_born_before_names_of_different_types_are_two_records():
+    born = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0, 7: 1, "extra": 1}
+    records = check({"o": {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10, "born_before": born}}, "numpy")
+    assert [(r["code"], r["path"]) for r in records] == [("unknown_param", "o.born_before.7"), ("unknown_param", "o.born_before.extra")]
+
+
+def test_a_bad_slot_and_a_bad_part_are_reported_together_in_that_order():
+    spec = {"c": {"method": "compose", "pattern": "ab-ab", "slot": "ab", "parts": [INT, {"method": "integer", "max": 9}]}}
+    assert [(r["code"], r["path"]) for r in check(spec, "numpy")] == [("out_of_domain", "c.slot"), ("missing_param", "c.parts[1].min")]
+
+
+def test_defects_in_three_columns_give_a_record_for_each_column():
+    spec = {"a": {"method": "integer", "min": 0}, "b": {"method": "zzz"}, "c": {"min": 0, "max": 9}}
+    assert [(r["code"], r["column"]) for r in check(spec, "numpy")] == [("missing_param", "a"), ("unknown_method", "b"), ("missing_method", "c")]
