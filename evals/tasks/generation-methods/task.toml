@@ -1,7 +1,7 @@
 schema_version = "1.4"
 
 [metadata]
-description = "Named use: a skewed-popularity column from a pandas-only method with its kwargs"
+description = "Named use: a skewed-popularity column from a pandas-only method with its parameters"
 
 [task]
 round = "usage"

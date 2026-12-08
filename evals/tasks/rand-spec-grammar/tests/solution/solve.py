@@ -3,7 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-Path("spec.py").write_text(Path("spec.py").read_text().replace('"integer"', '"integers"'))
+Path("spec.py").write_text(Path("spec.py").read_text().replace('"integers"', '"integer"'))
 Path("make.py").write_text(
     "from rand_engine import DataGenerator\n"
     "from spec import spec\n\n"

@@ -9,8 +9,8 @@ from rand_engine import SparkGenerator
 
 spark = SparkSession.builder.master("local[1]").getOrCreate()
 spec = {
-    "order_id": {"method": "pk", "kwargs": {"style": "sequence", "start": 1}},
-    "order_ref": {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "format": "ORD-{:06d}"}},
+    "order_id": {"method": "pk", "style": "sequence", "start": 1},
+    "order_ref": {"method": "pk", "style": "sequence", "start": 1, "format": "ORD-{:06d}"},
 }
 df = SparkGenerator(spark, F, spec, seed=42).size(1000).get_df()
 df.toPandas().to_parquet("orders.parquet", index=False)
