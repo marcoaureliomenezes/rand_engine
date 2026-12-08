@@ -471,3 +471,22 @@ def test_a_bad_slot_and_a_bad_part_are_reported_together_in_that_order():
 def test_defects_in_three_columns_give_a_record_for_each_column():
     spec = {"a": {"method": "integer", "min": 0}, "b": {"method": "zzz"}, "c": {"min": 0, "max": 9}}
     assert [(r["code"], r["column"]) for r in check(spec, "numpy")] == [("missing_param", "a"), ("unknown_method", "b"), ("missing_method", "c")]
+
+
+@pytest.mark.parametrize("length", [19, 16])
+def test_spark_digit_string_length_past_15_gives_one_record_with_the_spark_limit(length):
+    pyspark_or_skip()
+    records = check({"z": {"method": "digit_string", "length": length}}, "spark")
+    assert [(r["code"], r["path"], r["message"]) for r in records] == [("out_of_domain", "z.length", "must be at most 15 on Spark")]
+
+
+def test_digit_string_length_15_is_valid_on_spark_and_16_on_numpy():
+    pyspark_or_skip()
+    assert check({"z": {"method": "digit_string", "length": 15}}, "spark") == []
+    assert check({"z": {"method": "digit_string", "length": 16}}, "numpy") == []
+
+
+def test_spark_columns_whose_cols_name_one_output_get_unknown_param_and_no_duplicate_output():
+    pyspark_or_skip()
+    spec = {"a": {**INT, "cols": ["k"]}, "b": {**INT, "cols": ["k"]}}
+    assert triples(check(spec, "spark")) == {("unknown_param", "a", "a.cols"), ("unknown_param", "b", "b.cols")}
