@@ -18,6 +18,13 @@
 
 Prior candidate: rc-10, whose review judged five fixes KEEP. rc-10's window, `git log d52b6e5..193b515 -- specs/bugs` (rc-10's first SPEC commit to its last commit), prints nothing: no bug was registered, updated or resolved during rc-10, and no `fix(bugs)` or `refactor(bugs)` commit lies in that range. Open: `setuptools-ghsa-xmj3-open-on-master` (CRITICAL, default branch only; it closes at the 1.0.0 promote, rc-10 PLAN R4).
 
+After rc-10's merge the work branch moved to `45f0b09`, this tree's base. The window since rc-10's last commit, `git log --oneline 193b515..HEAD -- specs/bugs`, prints four commits: `41163ac` and `8de9173` (report), `3629bd1` and `45f0b09` (resolve). Two bugs, both HIGH, both caused by rc-10 tasks, each fixed by a REBUILD after its own `test(` commit:
+
+| bug | RED test | fix | pattern hit | verdict | why | rc-11 tasks on the same files |
+|---|---|---|---|---|---|---|
+| `constant-text-declared-large-string-on-pandas-3` (caused by J5.T6) | `23207e3`, +1 assert in `tests/test_1_catalog.py` `test_out_follows_the_flat_column`: `out({"method": "constant", "value": "x"}) == (pa.string(),)` | `fef34b4` REBUILD `_constant_out`, `rand_engine/validators/catalog.py` +1/−1 | a new branch | KEEP | the branch is `gen_constant`'s own rule (`rand_engine/core/_np_core.py:215`, `isinstance(value, str)`), so the declared type is the emitted one; the single pandas inference it replaces is what declared `large_string` on pandas 3; no assert changed, no test value special-cased | `catalog.py`: J2.T5, J3.T1, J3.T4, J3.T6; the test file: J3.T2. Each keeps the `isinstance(value, str)` branch of `_constant_out` and the added assert |
+| `docs-description-colon-breaks-site-build` (caused by J5.T15, J7.T2) | `d2daea6`, `tests/test_docs.py` `test_every_nav_page_but_home_has_its_own_search_description` +3/−1: an unquoted description holding `: ` or ` #` is refused; no assert loosened | `cdd255e` REBUILD the `description:` line of `docs/4_CONSTRAINTS.md`, `docs/errors.md`, `docs/1_DATA_GENERATOR.md`, 3 lines reworded without a colon | none | KEEP | text only, no code path; the test now reads the rule the strict site build enforces | `docs/4_CONSTRAINTS.md`: J3.T16; `docs/errors.md`: J6.T1; `docs/1_DATA_GENERATOR.md`: J3.T14, J6.T2; `tests/test_docs.py`: J2.T1, J2.T2, J2.T3, J3.T13, J5.T1, J6.T2, J6.T3. Each keeps a description with no unquoted `: ` or ` #` and the added assert |
+
 Fixes on units this candidate touches (the ledger slice, read per the standing order), each judged against the overfitting patterns:
 
 | bug | fix | pattern hit | verdict | why |
