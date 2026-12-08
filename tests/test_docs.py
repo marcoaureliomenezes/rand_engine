@@ -1127,10 +1127,10 @@ def test_generated_tables_and_card_list_every_method_once_with_the_catalog_param
     rows = _table_rows(path, headers)
     assert sorted(cells[0].strip("`") for cells in rows) == sorted(METHOD_CATALOG), path.name
     assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2]), cells[3]) for cells in rows} == expected, path.name
-  cards = {line.split(": ", 1)[0]: line for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines()
-           if line.split(": ", 1)[0] in METHOD_CATALOG}
-  assert sorted(cards) == sorted(METHOD_CATALOG)
-  for name, line in cards.items():
+  cards = [(line.split(": ", 1)[0], line) for line in _text(ROOT / "rand_engine" / "llms.txt").splitlines()
+           if line.split(": ", 1)[0] in METHOD_CATALOG]
+  assert sorted(name for name, _ in cards) == sorted(METHOD_CATALOG)
+  for name, line in cards:
     required, optional, column_fields = expected[name]
     assert _card_params(line) == (required | ({"cols"} if column_fields != "—" else set()), optional), name
 
