@@ -97,7 +97,7 @@ def _weights_out(column):
 
 
 def _constant_out(column):
-    return (pa.Array.from_pandas(pd.Series([column["value"]])).type,)
+    return (pa.string() if isinstance(column["value"], str) else pa.Array.from_pandas(pd.Series([column["value"]])).type,)
 
 
 def _map_out(column):
