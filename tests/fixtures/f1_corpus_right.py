@@ -84,7 +84,9 @@ RIGHT = [
        spark=no_modifier("a", "null_rate")),
     ok("anomaly_values_alone", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]}},
        spark=no_modifier("a", "anomaly_values")),
-    ok("int_key_beside_the_text_key", {1: {"method": "integer", "min": 0, "max": 9}, "1": {"method": "integer", "min": 0, "max": 9}}),
+    ok("int_key_beside_the_text_key", {1: {"method": "integer", "min": 0, "max": 9}, "1": {"method": "integer", "min": 0, "max": 9}},
+       spark=("duplicate_output", "1", "1")),
+    ok("int_named_column_beside_a_pk_and_an_fk", {"id": PK, 1: {"method": "integer", "min": 0, "max": 9}, "o": {"method": "fk", "parent": PK, "parent_size": 10}}),
     ok("apply", {"n": {"method": "choice", "values": ["a", "b"], "apply": [str.upper]}}, spark=no_modifier("n", "apply")),
     ok("several_columns",
        {"id": PK, "age": {"method": "integer", "min": 18, "max": 80}, "c": {"method": "choice", "values": ["a", "b"]}}),
@@ -110,4 +112,82 @@ RIGHT = [
 ] + [
     ok(f"spark_weights_{i}", {"c": {"method": "weighted_choice", "weights": weights}}, bug="spark-mixed-type-pool-refused")
     for i, weights in enumerate(SPARK_WEIGHTS)
+]
+
+INT = {"method": "integer", "min": 0, "max": 9}
+MAP = {"x": ["y"]}
+PERMUTED = {"method": "pk", "style": "permuted", "domain": 100}
+DATES = {"start": "2020-01-01", "end": "2021-01-01", "date_format": "%d/%m/%Y"}
+# pools and weighted keys of one NumPy type that Spark cannot write into one column (a tuple pool is in test_1_spec_validator.py)
+SPARK_REFUSED_POOLS = [
+    [{"a": 1}], [1j], [None], [pd.NaT], [2**63, 1],
+]
+SPARK_REFUSED_WEIGHTS = [
+    {True: 1, 2.5: 1}, {1: 1, 2.5: 1, "x": 1}, {date(2020, 1, 1): 1, "x": 1}, {b"a": 1, "x": 2}, {None: 1, "x": 0},
+    {True: 1, "x": 0, 2.5: 1}, {np.True_: 1, None: 1},
+]
+
+RIGHT += [
+    ok("epoch_seconds_other_format",
+       {"t": {"method": "epoch_seconds", "start": "01-01-2024", "end": "31-12-2024", "date_format": "%d-%m-%Y"}}),
+    ok("epoch_seconds_free_format",
+       {"t": {"method": "epoch_seconds", "start": "Jan 01 2020", "end": "Dec 31 2024", "date_format": "%b %d %Y"}}),
+    ok("date_text_iso_bounds_under_another_format", {"d": {"method": "date_text", **DATES}}),
+    ok("epoch_seconds_iso_bounds_under_another_format", {"d": {"method": "epoch_seconds", **DATES}}),
+    ok("digit_string_length_1", {"z": {"method": "digit_string", "length": 1}}),
+    ok("digit_string_length_15", {"z": {"method": "digit_string", "length": 15}}),
+    ok("digit_string_length_18", {"z": {"method": "digit_string", "length": 18}}, spark=("out_of_domain", "z", "z.length")),
+    ok("float_span_finite", {"v": {"method": "float", "min": -1e307, "max": 1e307, "decimals": 0}}),
+    ok("float_grid_wider_than_2_pow_53", {"v": {"method": "float", "min": 0, "max": 10**15, "decimals": 2}}),
+    ok("float_point_interval", {"v": {"method": "float", "min": 1e19, "max": 1e19, "decimals": 0}}),
+    ok("float_negative_decimals", {"v": {"method": "float", "min": 100, "max": 900, "decimals": -1}}),
+    ok("normal_negative_decimals", {"v": {"method": "normal", "mean": 100, "std": 10, "decimals": -1}}),
+    ok("poisson_mean_ceiling", {"v": {"method": "poisson", "mean": 10**6}}, spark=no_spark("v")),
+    ok("choice_ints", {"c": {"method": "choice", "values": [1, 2]}}),
+    ok("weighted_choice_zero_weight", {"c": {"method": "weighted_choice", "weights": {"a": 0, "b": 2}}}),
+    ok("weighted_choice_map_zero_weight",
+       {"c": {"method": "weighted_choice_map", "map": {"x": [["y", 0], ["z", 2]]}, "cols": ["x", "k"]}}, spark=no_spark("c")),
+    ok("pk_permuted_format_and_key",
+       {"id": {"method": "pk", "style": "permuted", "domain": 100, "key": 3, "format": "C-{0:,}"},
+        "top": {"method": "pk", "style": "permuted", "domain": 2**62, "start": 2**62 - 1}}),
+    ok("pk_sequence_key_columns",
+       {"account_id": {"method": "pk", "style": "sequence", "start": 100, "step": 3},
+        "parent_id": {"method": "fk", "parent": {"method": "pk", "style": "permuted", "domain": 9, "key": 4},
+                      "parent_size": 9, "skew": 1.2}}),
+    ok("fk_parent_as_big_as_its_domain", {"pid": {"method": "fk", "parent": PERMUTED, "parent_size": 100, "skew": 1}}),
+    ok("fk_born_before_signed_and_fractional",
+       {"pid": {"method": "fk", "parent": PK, "parent_size": 10,
+                "born_before": {"parent_start": -3, "parent_rate": 2.5, "child_start": 0.25, "child_rate": 4}}}),
+    ok("compose_date_text_part",
+       {"c": {"method": "compose", "pattern": "<x>", "slot": "x",
+              "parts": [{"method": "date_text", "start": "2024-01-01", "end": "2024-01-02"}]}}, spark=no_spark("c")),
+    ok("compose_weighted_choice_part",
+       {"c": {"method": "compose", "pattern": "<x>", "slot": "x",
+              "parts": [{"method": "weighted_choice", "weights": {"a": 1}}]}}, spark=no_spark("c")),
+    ok("choice_map_int_cols", {"c": {"method": "choice_map", "map": MAP, "cols": [1, 2]}}, spark=no_spark("c")),
+    ok("choice_map_text_and_int_cols", {"c": {"method": "choice_map", "map": MAP, "cols": ["a", 2]}}, spark=no_spark("c")),
+    ok("choice_map_int_and_its_text", {"c": {"method": "choice_map", "map": MAP, "cols": [1, "1"]}}, spark=no_spark("c")),
+    ok("choice_map_none_and_its_text", {"c": {"method": "choice_map", "map": MAP, "cols": [None, "None"]}}, spark=no_spark("c")),
+    ok("int_key_beside_a_map_of_its_text", {1: INT, "c": {"method": "choice_map", "map": MAP, "cols": ["1", "b"]}},
+       spark=no_spark("c")),
+    ok("anomaly_values_fit_after_apply",
+       {"a": {**INT, "apply": [lambda v: f"n{v}"], "anomaly_rate": 0.5, "anomaly_values": ["x"]}}, spark=no_modifier("a", "apply")),
+    ok("anomaly_values_fit_after_len",
+       {"a": {"method": "choice", "values": ["ab", "cde"], "apply": [len], "anomaly_rate": 0.5, "anomaly_values": [-1]}},
+       spark=no_modifier("a", "apply")),
+    ok("spark_integer_width_at_the_limit", {"x": {"method": "integer", "min": 0, "max": 2**53 - 1, "int_type": "int64"}}),
+    ok("spark_integer_width_at_the_limit_negative", {"x": {"method": "integer", "min": -2**53, "max": -1, "int_type": "int64"}}),
+] + [
+    ok(f"int_range_ok_{i}", {"c": {"method": "integer", "min": low, "max": high, **({"int_type": kind} if kind else {})}}, spark=spark)
+    for i, (low, high, kind, spark) in enumerate([
+        (-128, 127, "int8", None), (0, 255, "uint8", None), (0, 65535, "uint16", None),
+        (-2**63, 2**63 - 1, "int64", ("out_of_domain", "c", "c.max")), (0, 2**64 - 1, "uint64", ("out_of_domain", "c", "c.int_type")),
+        (0, 2**31 - 1, None, None), (7, 7, "int8", None), (-2, 2, "int8", None),
+    ])
+] + [
+    ok(f"spark_refused_pool_{i}", {"c": {"method": "choice", "values": pool}}, spark=POOL_REFUSED_BY_SPARK)
+    for i, pool in enumerate(SPARK_REFUSED_POOLS)
+] + [
+    ok(f"spark_refused_weights_{i}", {"c": {"method": "weighted_choice", "weights": weights}}, spark=("out_of_domain", "c", "c.weights"))
+    for i, weights in enumerate(SPARK_REFUSED_WEIGHTS)
 ]

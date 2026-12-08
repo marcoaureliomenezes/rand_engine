@@ -2,7 +2,12 @@
 
 import ast
 import zlib
+from datetime import date, datetime
+from decimal import Decimal
+from fractions import Fraction
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from rand_engine import DataGenerator, SparkGenerator
@@ -236,3 +241,130 @@ def test_a_spec_the_engine_accepts_but_cannot_generate_is_refused_at_constructio
         DataGenerator(case["spec"])
     (record,) = error.value.errors
     assert (record["code"], record["column"]) == ("cannot_generate", "a")
+
+
+# the behaviours the two 0.8 validator test files pinned beyond a verdict on one spec
+
+INT = {"method": "integer", "min": 0, "max": 9}
+TEXT_POOLS = [["x", "y"], ["x", None], [1, "x"], [True, "x"], [Decimal("1.5"), "x"], ["x", 2**70], [np.str_("y"), "x"],
+              [np.str_("y"), None], [np.str_("y")]]
+
+
+def codes(error):
+    return [(r["code"], r["column"]) for r in error.value.errors]
+
+
+def test_a_tuple_pool_is_refused_on_spark_by_the_engine_and_on_numpy_by_the_net():
+    pyspark_or_skip()
+    spec = {"c": {"method": "choice", "values": [(1, 2)]}}
+    assert ("out_of_domain", "c", "c.values") in triples(check(spec, "spark"))
+    assert check(spec, "numpy") == []
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec)
+    assert codes(error) == [("cannot_generate", "c")]
+
+
+@pytest.mark.parametrize("pool", TEXT_POOLS)
+def test_spark_keeps_text_pools_when_pandas_infers_its_string_dtype(pool):
+    pyspark_or_skip()
+    with pd.option_context("future.infer_string", True):
+        assert check({"c": {"method": "choice", "values": pool}}, "spark") == []
+
+
+@pytest.mark.parametrize("pool", [[date(2020, 1, 1), "x"], [b"a", "x"], ["x", Fraction(1, 2)]])
+def test_spark_refuses_pools_beside_text_when_pandas_infers_its_string_dtype(pool):
+    pyspark_or_skip()
+    with pd.option_context("future.infer_string", True):
+        assert ("out_of_domain", "c", "c.values") in triples(check({"c": {"method": "choice", "values": pool}}, "spark"))
+
+
+@pytest.mark.parametrize("value", [None, True, 7, 1.5, "outlier", b"outlier", date(2026, 10, 8), datetime(2026, 10, 8, 12, 30), Decimal("1.25")])
+def test_anomaly_values_of_the_declared_scalar_family_are_accepted_by_the_engine(value):
+    assert check({"c": {**INT, "anomaly_rate": 1, "anomaly_values": [value]}}, "numpy") == []
+
+
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+@pytest.mark.parametrize("spec, path", [
+    ({"c": {"method": "zzzqqq"}}, "c.method"),
+    ({"c": {"method": "integer", "min": 0, "max": 9, "qqqqzz": 1}}, "c.qqqqzz"),
+    ({"c": {**INT, "qqqqzz": 1}}, "c.qqqqzz"),
+    ({"c": {**INT, 1: 2}}, "c.1"),
+])
+def test_an_unknown_name_without_a_close_match_carries_no_suggestion(spec, path, engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    (record,) = [r for r in check(spec, engine) if r["path"] == path]
+    assert record["did_you_mean"] is None
+
+
+@pytest.mark.parametrize("cols", [[[1], "b"], [(1, [2]), "b"]])
+def test_an_unhashable_cols_name_is_refused_at_construction_naming_the_column(cols):
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator({"c": {"method": "choice_map", "map": {"x": ["y"]}, "cols": cols}})
+    assert {r["column"] for r in error.value.errors} == {"c"}
+
+
+def test_a_callable_spec_is_called_once_and_its_defects_are_collected_without_generation():
+    calls = []
+
+    def invalid_spec():
+        calls.append(1)
+        return {
+            "bad_probability": {"method": "boolean", "true_rate": "often", "apply": [lambda v: pytest.fail("generation reached")]},
+            "bad_pool": {"method": "choice_map", "cols": ["category", "value"], "map": {"only": []}},
+        }
+
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(invalid_spec)
+    assert len(calls) == 1
+    assert codes(error) == [("wrong_type", "bad_probability"), ("out_of_domain", "bad_pool")]
+
+
+def test_a_method_failure_in_the_one_row_net_is_cannot_generate_naming_the_column():
+    born = {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}
+    spec = {"parent_id": {"method": "fk", "parent": {"method": "pk", "start": 1}, "parent_size": 10, "born_before": born}}
+    assert check(spec, "numpy") == []
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec)
+    assert codes(error) == [("cannot_generate", "parent_id")]
+
+
+def test_construction_runs_no_apply_function_and_no_global_transformer():
+    calls = []
+    spec = {"a": {**INT, "apply": [lambda v: calls.append(v) or v]}}
+    DataGenerator(spec).transformers([lambda df: calls.append(len(df)) or df])
+    assert calls == []
+
+
+def test_construction_draws_nothing_from_the_seed():
+    pk = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
+    spec = {"id": pk, "p": {"method": "fk", "parent": pk, "parent_size": 4}, "x": {"method": "integer", "min": 0, "max": 1000}}
+    assert DataGenerator(spec, seed=7).size(5).get_df().to_dict("list") == {
+        "id": [1, 2, 3, 4, 5], "p": [4, 4, 2, 3, 3], "x": [211, 487, 154, 128, 740]}
+
+
+@pytest.mark.parametrize("column, expected", [
+    ({**INT, "apply": [lambda v: f"n{v}"], "anomaly_values": ["x"]}, ["n8", "x", "x", "n9", "n0", "n9", "n4", "x", "n4", "x"]),
+    ({"method": "choice", "values": ["ab", "cde"], "apply": [len], "anomaly_values": [-1]}, [3, -1, -1, 3, 2, 3, 2, -1, 2, -1]),
+])
+def test_anomaly_values_that_fit_only_after_apply_construct_and_generate(column, expected):
+    spec = {"a": {**column, "anomaly_rate": 0.5}}
+    assert DataGenerator(spec, seed=1).size(10).get_df()["a"].tolist() == expected
+
+
+def test_anomaly_values_that_fit_only_after_a_global_transformer_are_refused_at_construction():
+    spec = {"a": {**INT, "anomaly_rate": 0.5, "anomaly_values": ["x"]}}
+    with pytest.raises(SpecValidationError) as error:
+        DataGenerator(spec).transformers([lambda df: pytest.fail("global transformer reached")])
+    assert codes(error) == [("cannot_generate", "a")]
+
+
+@pytest.mark.parametrize("kwargs, expected, dtype", [
+    ({"min": 7, "max": 7, "int_type": "int8"}, [7, 7, 7, 7, 7, 7], "int8"),
+    ({"min": -2, "max": 2, "int_type": "int8"}, [-2, 1, -1, -2, -1, 1], "int8"),
+    ({"min": 0, "max": 255, "int_type": "uint8"}, [2, 181, 76, 18, 87, 156], "uint8"),
+])
+def test_integer_range_of_equal_and_ordered_bounds_generates_its_dtype(kwargs, expected, dtype):
+    values = DataGenerator({"value": {"method": "integer", **kwargs}}, seed=11).size(6).get_df()["value"]
+    assert values.tolist() == expected
+    assert str(values.dtype) == dtype
