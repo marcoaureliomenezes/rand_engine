@@ -255,6 +255,43 @@
       "relates": [
         "native-datetime-output"
       ]
+    },
+    {
+      "id": "randspec-flat-columns",
+      "title": "Flat column form: method arguments sit beside 'method', the 'kwargs' nesting is removed",
+      "opened": "2026-12-08",
+      "status": "idea",
+      "description": "Horizon: 0.9.0 rc-1 (contract core), in the same breaking change as randspec-rename-table. Operator answer (verbatim): \"Plana, forma \u00fanica (Recommended)\". Outcome: a column's method arguments sit beside \"method\" in the column dict, {'method': 'integers', 'min': 18, 'max': 80}; the \"kwargs\" key is removed; one form only, no alias and no deprecation window; a spec in the old nested form {'method': 'integers', 'kwargs': {'min': 18, 'max': 80}} is refused by the validator with a message that spells the same column in the flat form. Measured (spec-grammar lens of the 2026-12-02 full audit, verdict EVOLVE, finding F04): one integer column costs 63 characters today against 51 flat (50 with the integers->integer rename of randspec-rename-table) and 40 to 59 in the peers (Snowfakery 40, Mimesis 48, dbldatagen 51, Synth 59); the 28 kwarg names and the 7 column keys share no name, so flattening has no collision; today a flat input is refused as \"unknown column key 'min'\" with no hint. The rename table and the catalog (randspec-catalog-validation) carry the flat form; docs, examples, llms.txt, skill, templates and tests move with the randspec-rename-table pre-mortem.",
+      "provenance": "operator ruling 3, 2026-12-06, record .dadaia/reports/rand-engine/2026-12-06T143028Z-main-thread-grill-publish-flat-form.md (rulings table, row 3): Q \"0.9.0 breaks the grammar once before the 1.0 freeze. Does the flat column form {'method': 'integers', 'min': 18, 'max': 80} enter that break?\" A \"Plana, forma \u00fanica (Recommended)\"",
+      "intents": [
+        {
+          "subject": {
+            "kind": "catalog",
+            "ref": "rand-spec-grammar"
+          },
+          "change": "a column's method arguments sit beside 'method'; the 'kwargs' key leaves the grammar, with no alias"
+        },
+        {
+          "subject": {
+            "kind": "code",
+            "ref": "rand_engine/validators/common_validator.py#kwargs"
+          },
+          "change": "the column keys drop 'kwargs'; a nested-form column is refused with the same column spelled in the flat form"
+        },
+        {
+          "subject": {
+            "kind": "code",
+            "ref": "rand_engine/main/_rand_generator.py#kwargs"
+          },
+          "change": "the generator passes the column's non-reserved keys to the method instead of the 'kwargs' dict"
+        }
+      ],
+      "relates": [
+        "randspec-rename-table",
+        "randspec-catalog-validation",
+        "structured-spec-errors",
+        "release-1-0"
+      ]
     }
   ]
 }
