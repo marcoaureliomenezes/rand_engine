@@ -1,6 +1,6 @@
 from functools import partial
 from numbers import Number
-from typing import Dict, List, Optional, Callable
+from typing import Dict, Hashable, List, Optional, Callable
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -16,6 +16,7 @@ from pandas.api.types import (
 from rand_engine.validators.exceptions import ColumnGenerationError, RandEngineError, TransformerError
 from rand_engine.core._keys import Keys
 from rand_engine.core._py_core import METHODS
+from rand_engine.validators.catalog import call_args
 
 
 class RandGenerator:
@@ -44,13 +45,13 @@ class RandGenerator:
     return values
 
 
-  def generate_first_level(self, size: int, streams: Callable[[str], list], key_seed: int = 0, offset: int = 0):
+  def generate_first_level(self, size: int, streams: Callable[[Hashable], list], key_seed: int = 0, offset: int = 0):
     dict_data = {}
     for k, v in self.random_spec.items():
       columns = v.get("cols", [k])
       generator_method = self.map_methods(streams(k)[0], offset, key_seed, k)[v["method"]]
       try:
-        values = generator_method(size , **v.get("kwargs", {}))
+        values = generator_method(size, **call_args(v))
         if len(columns) == 1: dict_data[columns[0]] = self._column(values)
         else:
           for col, vals in zip(columns, values): dict_data[col] = self._column(vals)
@@ -63,7 +64,7 @@ class RandGenerator:
 
 
   def apply_embedded_transformers(self, df):
-    cols_with_transformers = {key: value["transformers"] for key, value in self.random_spec.items() if value.get("transformers")}
+    cols_with_transformers = {key: value["apply"] for key, value in self.random_spec.items() if value.get("apply")}
     for col, transformers in cols_with_transformers.items():
       for i, transformer in enumerate(transformers):
         try:
@@ -182,7 +183,7 @@ class RandGenerator:
     return pd.Series(values, index=series.index, name=series.name)
 
 
-  def apply_modifiers(self, df: pd.DataFrame, streams: Callable[[str], list]) -> pd.DataFrame:
+  def apply_modifiers(self, df: pd.DataFrame, streams: Callable[[Hashable], list]) -> pd.DataFrame:
     targets = self._modifier_targets()
     self._validate_modifiers(df, targets)
     for key, column, config in targets:

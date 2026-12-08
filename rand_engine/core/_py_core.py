@@ -69,25 +69,25 @@ class PyCore:
 
 # the NumPy engine's one method map: DataGenerator columns and complex_distincts templates
 METHODS = {
-  "integers": NPCore.gen_ints,
-  "int_zfilled": NPCore.gen_ints_zfilled,
-  "floats": NPCore.gen_floats,
-  "floats_normal": NPCore.gen_floats_normal,
+  "integer": NPCore.gen_ints,
+  "digit_string": NPCore.gen_ints_zfilled,
+  "float": NPCore.gen_floats,
+  "normal": NPCore.gen_floats_normal,
   "exponential": NPCore.gen_exponential,
   "lognormal": NPCore.gen_lognormal,
   "poisson": NPCore.gen_poisson,
   "zipf": NPCore.gen_zipf,
   "constant": NPCore.gen_constant,
-  "distincts": NPCore.gen_distincts,
-  "distincts_prop": NPCore.gen_distincts_prop,
-  "unix_timestamps": NPCore.gen_unix_timestamps,
+  "choice": NPCore.gen_distincts,
+  "weighted_choice": NPCore.gen_distincts_prop,
+  "epoch_seconds": NPCore.gen_unix_timestamps,
   "uuid4": NPCore.gen_uuid4,
-  "booleans": NPCore.gen_booleans,
-  "dates": NPCore.gen_dates,
-  "distincts_map": PyCore.gen_distincts_map,
-  "distincts_multi_map": PyCore.gen_distincts_multi_map,
-  "distincts_map_prop": PyCore.gen_distincts_map_prop,
-  "complex_distincts": PyCore.gen_complex_distincts,
+  "boolean": NPCore.gen_booleans,
+  "date_text": NPCore.gen_dates,
+  "choice_map": PyCore.gen_distincts_map,
+  "choice_levels": PyCore.gen_distincts_multi_map,
+  "weighted_choice_map": PyCore.gen_distincts_map_prop,
+  "compose": PyCore.gen_complex_distincts,
 }
 
 
