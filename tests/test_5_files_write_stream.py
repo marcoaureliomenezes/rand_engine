@@ -229,3 +229,16 @@ def test_stream_bare_drive_path_writes_into_drive_folder_not_root(rand_spec_with
   (DataGenerator(rand_spec_with_kwargs, seed=42).size(7).writeStream
     .format("csv").option("timeout", 0.3).trigger(frequency=0.1).start(drive))
   assert glob.glob(ntpath.join(drive, "part-*.csv"))
+
+
+def test_overwrite_start_clears_a_folder_holding_a_subfolder(tmp_path):
+  out = tmp_path / "out"
+  (out / "sub").mkdir(parents=True)
+  (out / "sub" / "inner.txt").write_text("x")
+  (out / "a.csv").write_text("x")
+  (out / "z.csv").write_text("x")
+  spec = {"id": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+  DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("overwrite").trigger(0.1).start(str(out))
+  names = {p.name for p in out.iterdir()}
+  assert names.isdisjoint({"a.csv", "z.csv", "sub"})
+  assert names and all(len(pd.read_csv(out / n)) == 5 for n in names)
