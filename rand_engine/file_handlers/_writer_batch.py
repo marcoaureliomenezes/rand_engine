@@ -108,7 +108,7 @@ class FileBatchWriter(FileWriter):
         os.rename(backup, destination)
       raise
     if moved_old:
-      shutil.rmtree(backup)
+      FileWriter._remove(str(backup))
 
 
   @staticmethod

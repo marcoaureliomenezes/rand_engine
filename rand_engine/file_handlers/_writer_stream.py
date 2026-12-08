@@ -109,7 +109,7 @@ class FileStreamWriter(FileWriter):
     if self.write_mode == "overwrite":
       if os.path.exists(path):
         for f in os.listdir(path):
-          os.remove(os.path.join(path, f))
+          self._remove(os.path.join(path, f))
     start_time = time.time()
     while True:
       write()

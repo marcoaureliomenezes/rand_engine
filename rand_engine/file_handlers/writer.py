@@ -1,4 +1,6 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
+import os
+import shutil
 from typing import Any, Callable
 
 class FileWriter:
@@ -26,6 +28,15 @@ class FileWriter:
     self.write_format = "csv"
     self.write_mode = "overwrite"
     self.write_options = {}
+
+
+  @staticmethod
+  def _remove(path: str) -> None:
+    """Delete a file, a link or a folder tree; a link is unlinked, never followed."""
+    if os.path.isdir(path) and not os.path.islink(path):
+      shutil.rmtree(path)
+    else:
+      os.remove(path)
 
 
   def mode(self, write_mode: str) -> Callable:
