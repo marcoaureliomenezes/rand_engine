@@ -29,7 +29,7 @@ def streams(seed: int, key: str) -> list[np.random.Generator]:
 
 
 def _pylist(values):
-  return values.to_pylist() if isinstance(values, (pa.Array, pa.ChunkedArray)) else values.tolist()
+  return values.to_pylist() if isinstance(values, (pa.Array, pa.ChunkedArray)) else values.tolist() if hasattr(values, "tolist") else list(values)
 
 
 def column(seed: int, key: str, n: int, config: dict) -> list:

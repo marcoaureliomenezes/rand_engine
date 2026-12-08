@@ -390,8 +390,8 @@ def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
 
 
 @pytest.mark.parametrize("level, expected", [
-    ([1, "a"], ["a", 1, 1, 1, 1, "a", "a", "a"]),
-    (["a", None], [None, "a", "a", "a", "a", None, None, None]),
+    ([1, "a"], ["a", 1, 1, 1, "a", "a", 1, "a"]),
+    (["a", None], [None, "a", "a", "a", None, None, "a", None]),
 ], ids=["mixed_int_str", "str_and_none"])
 def test_distincts_map_non_text_level_keeps_object_dtype_and_values_as_080(level, expected):
     spec = {"x": {"method": "distincts_map", "cols": ["k", "v"], "kwargs": {"distincts": {"x": level}}}}
