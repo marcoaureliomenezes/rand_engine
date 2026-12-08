@@ -72,7 +72,7 @@ Decisions, each "agent default, unruled" (grill record, open questions):
 - **Q4.** Column key `transformers` becomes `apply`; the generator method `.transformers()` keeps its name — reason: fewer consumers, the method API does not move.
 - **Q6.** The schema is tested with `jsonschema` in the pyproject `test` group only, never runtime — reason: a schema claim needs an independent validator; a hand checker would test itself. It is not in `poetry.lock` today (`d9fae4a`), so the lock gains it and `ARCHITECTURE.md` `## Tech Stack` names it at closure.
 - **Q7.** The schema ships as the wheel resource `rand_engine/randspec.schema.json`; no new public function; the docs-site copy waits for the publication — reason: offline and agent use need it in the wheel.
-- **Q8.** No new benchmark row — reason: the rename and the flat form add no generation path; the existing rows carry the new names at 1M and 10M. **The reading the operator sees:** the constitution's Direction line "No new method or key lands without a benchmark row at 1M and 10M rows" (`specs/constitution.md:25`) is read as "a new generation path"; a method or key that is a renamed spelling of one that already has its row, and a parameter that moves from inside `kwargs` to beside `method`, is not new. The per-column generator cost shows in the existing multi-column row (`SINK_SPEC`) at 1M and 10M in the CI A/B.
+- **Q8.** No new benchmark row — reason: the rename and the flat form add no generation path; the existing rows carry the new names at 1M and 10M. **The reading the operator sees:** the constitution's Direction line "No new method or key lands without a benchmark row at 1M and 10M rows" (`specs/constitution.md:25`) is read as "a new generation path"; a method or key that is a renamed spelling of one that already has its row, and a parameter that moves from inside `kwargs` to beside `method`, is not new. The per-column generator cost shows in the existing multi-column row (`SINK_SPEC`) at 1M and 10M in the CI A/B. This reading interprets an operator Direction line, so the operator rules it at approval (§6 item 5; pre-mortem §6 asks for that ruling).
 
 ### FR59 — One declared catalog is the grammar (REBUILD `method_specs.py` as `validators/catalog.py`)
 
@@ -91,7 +91,7 @@ Operator's words: "Catálogo declarativo + rede (Recomendado)".
 - AC60.2 (unit, same file): every valid corpus spec is accepted and generates; each corpus spec gets the same accept or refuse with `engine="spark"`, except a case the overlay names, which asserts its overlay code.
 - AC60.3 (unit): a spec the catalog accepts but that cannot generate one row is refused at construction with code `cannot_generate` naming the column (the net of `data_generator.py:104-116`, kept).
 - AC60.4 (no test; a grep and a read): `DataGenerator` and `SparkGenerator` each call the engine once; `advanced_validator.py` and `common_validator.py` are deleted; `validators/__init__.py` exports the engine entry only.
-- AC60.5 (no test; the commit body), **conditioned on the operator's order (Q5)**: `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py` leave only if the operator orders it, and only in a commit whose body carries a case-to-corpus map in which every `test_*` of both files (72 and 37 functions at `d9fae4a`) names its corpus counterpart; a case with no counterpart is a finding, never a silent drop. Without the order, both files stay and are rewritten to assert codes.
+- AC60.5 (no test; the commit body), **conditioned on the operator's order (Q5)**: `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py` leave only if the operator orders it, and only in a commit whose body carries a case-to-corpus map in which every `test_*` of both files (72 and 65 functions at `d9fae4a`, the 65 being 37 at module level and 28 in four classes; 137 rows) names its corpus counterpart; a case with no counterpart is a finding, never a silent drop. Without the order, both files stay and are rewritten to assert codes.
 
 ### FR61 — Structured spec errors (REBUILD `SpecValidationError`)
 
@@ -111,7 +111,7 @@ Operator's words (`randspec-flat-columns`, ruling 3, 2026-12-06): "Plana, forma 
 - AC62.1 (integration, `tests/integrations/test_public_api.py`): `{'age': {'method': 'integer', 'min': 18, 'max': 80}}` generates on `DataGenerator`, and on `SparkGenerator` for a Spark-enabled method.
 - AC62.2 (unit, the corpus): a column carrying `kwargs` is refused with code `legacy_kwargs` and a `fix` that is the same column spelled flat, with old names already renamed; no alias, no deprecation window.
 - AC62.3 (unit, `tests/test_8_consistency.py` `test_spec_with_keys_is_unchanged_by_generation`, its spec flattened, its asserts unchanged): the spec dict and every nested dict a caller passed are equal before and after construction and generation (constitution invariant 2).
-- AC62.4 (unit, the catalog test): a nested spec inside a flat column (`fk` `parent`, `compose` `parts[i]`) is itself flat; `fk` values for the same seed equal the 0.8.2 values (decision Q3; the `tests/test_8_consistency.py` key pins pass unchanged).
+- AC62.4 (unit, the catalog test): a nested spec inside a flat column (`fk` `parent`, `compose` `parts[i]`) is itself flat; `fk` values for the same seed equal the 0.8.2 values (decision Q3; the `tests/test_8_consistency.py` key pins pass, AC64.5).
 
 ### FR63 — One name per concept, renamed once, no alias
 
@@ -164,15 +164,15 @@ ADR 0004 (seed contract), proposed by `dd-sw-engineer-sr` in the PLAN stage, rec
 
 - AC64.1 (unit, `tests/test_0_np_core.py`, green on creation, before any dispatch change): `gen_*` goldens with an injected `default_rng(seed)` exist for `integers, booleans, unix_timestamps, distincts_prop, distincts_map, distincts_multi_map, distincts_map_prop, complex_distincts` and the value of `constant`; no existing assert of the file changes (`test_legacy_normal_seeded_golden_is_unchanged` included).
 - AC64.2 (unit, `tests/test_2_data_generator.py`): for a seeded spec, a column's values are equal when another column is appended, inserted before it, or the columns are reordered; adding `null_rate` to column A leaves A's non-null values at their positions and every other column unchanged.
-- AC64.3 (unit, same file): for exactly `integer, digit_string, float, normal, boolean, choice, weighted_choice, epoch_seconds, date_text, exponential, lognormal, constant, uuid4`, ten `get_df` calls of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed, and `maxRowsPerBatch` files read back equal `get_df`; the test also asserts `poisson` and `zipf` are not chunk-invariant (two draws per call in `_alias_draw`, `core/_np_core.py:54`), and the docs state the guarantee for the 13 names only. The four correlated methods are outside the guarantee until a later SPEC measures them.
+- AC64.3 (unit, same file): for exactly `integer, digit_string, float, normal, boolean, choice, weighted_choice, epoch_seconds, date_text, exponential, lognormal, constant, uuid4`, in a column without `anomaly_rate` (`null_rate` allowed), ten `get_df` calls of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed, and `maxRowsPerBatch` files read back equal `get_df`; the test also asserts `poisson` and `zipf` are not chunk-invariant (two draws per call in `_alias_draw`, `core/_np_core.py:54`), and that an `integer` column with `anomaly_rate` is not chunk-invariant (`apply_modifiers` draws `rng.random(n)` then `rng.choice(len(pool), size=len(hits))` per call, `main/_rand_generator.py:193-195`, so the modifier stream is read in a different order per batch); the docs state the guarantee for the 13 names without `anomaly_rate` only. The four correlated methods are outside the guarantee until a later SPEC measures them.
 - AC64.4 (unit, the corpus): two column names sharing a `crc32` are refused with code `key_rule`.
-- AC64.5 (unit, `tests/test_8_consistency.py`, unchanged): every `pk`/`fk` head and seed pin passes without edit.
+- AC64.5 (unit, `tests/test_8_consistency.py`): every `pk`/`fk` head and seed pin passes with its assert lines and pinned literals unchanged; the file's specs change only by the flat spelling (AC62.3).
 - AC64.6 (unit; a `test(...)` commit naming the ruling `seed-per-column` and its words): `GOLDEN_SHA256` and the multi-column golden (`tests/test_2_data_generator.py:565-607`) and the seeded literals of `test_4_*`, `test_5_*`, `test_6_*` are rewritten once, from an oracle that drives `NPCore.gen_*` with the documented per-column streams, never from the implementation's own output.
 
 Constitution revisions by this SPEC (the wording lands in `specs/constitution.md` after the operator approves this SPEC):
 
 - Invariant 1, revised: "The public import surface is `DataGenerator`, `SparkGenerator`, `RandSpecs`, `RandSpec` and `SpecValidationError`; it changes only through an approved release, under semantic versioning."
-- Invariant 4, revised: "Seeded generation is reproducible. In `DataGenerator`, each column draws from its own stream derived from the seed and the column's key, so adding, removing or reordering other columns leaves its values unchanged, and for the methods ADR 0004 names the values do not depend on how rows are split into batches; `pk` and `fk` depend on the seed and the row index only. Any change to seed behaviour revises this contract in an approved SPEC first."
+- Invariant 4, revised: "Seeded generation is reproducible. In `DataGenerator`, each column draws from its own stream derived from the seed and the column's key, so adding, removing or reordering other columns leaves its values unchanged, and for the methods ADR 0004 names, in a column without `anomaly_rate`, the values do not depend on how rows are split into batches; `pk` and `fk` depend on the seed and the row index only. Any change to seed behaviour revises this contract in an approved SPEC first."
 
 ### FR65 — `RandSpec` types generated from the catalog
 
@@ -234,9 +234,10 @@ The as-is §6 DAG (seven jobs, waves 1–4) is the PLAN's starting point; the PL
 
 ## 6. Asked of the operator at approval
 
-One call, the four items of the grill record:
+One call, the four items of the grill record and Q8:
 
 1. The rename table (FR63) — approve it as proposed, or edit rows.
 2. Q5 — order the deletion of `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py`, on the case-to-corpus map of AC60.5.
 3. The acceptance of ADR 0004, the seed contract of FR64.
 4. The approval of SPEC and PLAN.
+5. Q8 — rule that a renamed method or a parameter moved beside `method` is not a "new method or key" under `specs/constitution.md:25`, so no benchmark row is added (proposed); the other answer adds a 1M and 10M row per flat key and per renamed method before the flip lands.
