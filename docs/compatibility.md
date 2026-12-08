@@ -65,6 +65,86 @@ and normalized stream microbatches convert to pandas records that retain their p
 Read the [changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md)
 for the complete version history, including the distinct 0.7 migration changes.
 
+## Move from 0.8 to 1.0
+
+Version 1.0 renames methods, parameters and column keys once, with no alias. A spec that
+still uses an old name is refused with a `renamed` record whose `fix` gives the 1.0 spelling.
+
+| 0.8 name | 1.0 name | Where it applies |
+| --- | --- | --- |
+| `integers` | `integer` | method |
+| `int_zfilled` | `digit_string` | method |
+| `floats` | `float` | method |
+| `floats_normal` | `normal` | method |
+| `booleans` | `boolean` | method |
+| `distincts` | `choice` | method |
+| `distincts_prop` | `weighted_choice` | method |
+| `unix_timestamps` | `epoch_seconds` | method |
+| `dates` | `date_text` | method |
+| `distincts_map` | `choice_map` | method |
+| `distincts_map_prop` | `weighted_choice_map` | method |
+| `distincts_multi_map` | `choice_levels` | method |
+| `complex_distincts` | `compose` | method |
+| `true_prob` | `true_rate` | parameter of `boolean` |
+| `lam` | `mean` | parameter of `poisson` |
+| `a` | `exponent` | parameter of `zipf` |
+| `distincts` | `values` | parameter of `choice` |
+| `distincts` | `weights` | parameter of `weighted_choice` |
+| `distincts` | `map` | parameter of `choice_map`, `weighted_choice_map` and `choice_levels` |
+| `replacement` | `slot` | parameter of `compose` |
+| `templates` | `parts` | parameter of `compose` |
+| `transformers` | `apply` | column key |
+| `args` | the parameters by name | column key |
+| `constraints` | `pk` and `fk` columns | column key |
+
+Columns are flat in 1.0: the parameters sit beside `method`, and the `kwargs` key is removed.
+A 0.8 column with `kwargs` is refused with a `legacy_kwargs` record, and its `fix` writes the
+same column flat with the new names:
+
+```python
+old_column = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}  # 0.8
+new_column = {"age": {"method": "integer", "min": 18, "max": 80}}  # 1.0
+```
+
+Construction validates the whole spec and reports every defect in `SpecValidationError.errors`,
+one record per defect with the keys `column`, `path`, `code`, `message`, `fix` and `did_you_mean`:
+
+```python
+from rand_engine import DataGenerator, SpecValidationError
+
+wrong_spec = {"age": {"method": "integers", "min": 18, "max": 80}}
+try:
+    DataGenerator(wrong_spec)
+except SpecValidationError as error:
+    for record in error.errors:
+        print(record)
+else:
+    raise AssertionError("expected SpecValidationError")
+```
+
+1.0 newly refuses these specs, which 0.8 accepted:
+
+- A key that the method never reads, such as `bogus` on `integer`, with code `unknown_param`.
+- A non-finite number (`nan` or `inf`) in a number parameter, with code `out_of_domain`.
+- A column name that is neither text nor an integer, with code `wrong_type`.
+- On Spark, two keys with the same text, such as `1` and `"1"`, with code `duplicate_output`.
+- On Spark, the `cols` key, with code `unknown_param`; its `fix` names `DataGenerator`.
+- A number too large for a float on a float parameter, such as `10**400` as `min`, with code `out_of_domain`.
+
+The seed contract changes once in 1.0. Each column draws from its own random stream, keyed by
+its spec key, so a column's values do not change when another column is added, inserted or
+reordered. Every seeded `DataGenerator` value changes once, including nulls, anomalies, writer
+output and `stream_dict` output. A seed gives different values in 1.0 than in 0.8, so regenerate
+any seeded snapshot once. These stay byte-identical: `pk` and `fk` values, `constant`, unseeded
+output and all `SparkGenerator` output.
+
+Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
+`boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`,
+`constant` and `uuid4`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
+of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
+and files written with `maxRowsPerBatch` read back equal to `get_df`. The guarantee does not cover
+`poisson`, `zipf`, `choice_map`, `weighted_choice_map`, `choice_levels` or `compose`.
+
 ## Recover from common symptoms
 
 | Symptom | Cause | Recovery |
