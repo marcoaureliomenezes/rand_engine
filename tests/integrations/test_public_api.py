@@ -973,14 +973,16 @@ def test_eval_workflow_push_trigger_keeps_the_eval_paths_and_adds_the_rc_branche
     assert push.index("branches:") < push.index("paths:")
 
 
-def test_eval_workflow_pull_request_covers_development_and_master_without_paths_and_cancels_superseded_runs():
-    pr = _workflow()[2]["pull_request"]
-    assert "- development" in pr and "- master" in pr
-    assert "paths" not in pr
+def test_eval_workflow_has_no_pull_request_trigger_and_cancels_superseded_runs():
+    assert "pull_request" not in _workflow()[2]
     import re
 
     assert re.search(r"^concurrency:\n  group: .*github\.ref.*\n  cancel-in-progress: true$", _workflow()[0], re.M), (
         "no top-level concurrency group on github.ref that cancels in progress")
+
+
+def test_eval_workflow_trials_job_runs_on_the_image_its_sandbox_step_was_written_for():
+    assert "    runs-on: ubuntu-24.04\n" in _job("trials")
 
 
 def test_eval_workflow_gate_job_always_runs_after_selfcheck_and_trials():
