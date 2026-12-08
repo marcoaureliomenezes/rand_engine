@@ -14,7 +14,7 @@ import numpy as np
 from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
 from rand_engine.validators.catalog import (
-    BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, Param, is_declared_scalar,
+    BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
 )
 
 CODES = (
@@ -137,13 +137,8 @@ def _finite(v):
         return False
 
 
-class SparkBound(Param):
-    """A parameter whose max is the Spark limit, so its one record names Spark."""
-
-
 def _outside(p, v):
-    return next((f"must be {word} {getattr(p, attr)}" + (" on Spark" if attr == "max" and isinstance(p, SparkBound) else "")
-                 for attr, word, bad in BOUNDS if getattr(p, attr) is not None and bad(v, getattr(p, attr))), None)
+    return next((f"must be {word} {getattr(p, attr)}" for attr, word, bad in BOUNDS if getattr(p, attr) is not None and bad(v, getattr(p, attr))), None)
 
 
 def _domain(node, method, path, add, top):
@@ -474,12 +469,11 @@ def _frame(column, node, add, streams, names, engine):
     if (s := stream_key(column)) in streams and engine == "numpy":
         add(str(column), "key_rule", f"the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
     streams.setdefault(s, column)
-    named = isinstance(node, dict) and "cols" in node
-    cols = node.get("cols", [column]) if isinstance(node, dict) else []
-    taken = {} if engine == "spark" and named else names  # Spark reads no cols: only a column's own repeats count
+    named = engine == "numpy" and isinstance(node, dict) and "cols" in node  # Spark reads no cols
+    cols = node["cols"] if named else [column] if isinstance(node, dict) else []
     for i, name in enumerate(cols if isinstance(cols, list) else ()):
         try:
-            first = taken.setdefault(str(name) if engine == "spark" else name, (column, i))
+            first = names.setdefault(str(name) if engine == "spark" else name, (column, i))
         except TypeError:
             continue
         if first != (column, i):
@@ -499,7 +493,7 @@ def _spark(node, method, column, add):
     s = method.spark
     checks, limits = s.get("checks", {}), s.get("limits", {})
     node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
-    params = tuple(SparkBound(**{**p.__dict__, "max": limits[p.name]}) if p.name in limits else p for p in method.params)
+    params = tuple(replace(p, max=None) if p.name in limits else p for p in method.params)
     return node, replace(method, params=params, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks))
 
 
@@ -511,6 +505,8 @@ def _spark_limits(node, method, path, add):
         a = _args(node, method, "min", "max") if name == "width" else None
         if a and a["max"] - a["min"] + 1 > limit:
             _bad(add, path, "max", f"the width max - min + 1 must be at most {limit} on Spark")
+        elif name != "width" and _isint(node.get(name)) and node[name] > limit:
+            _bad(add, path, name, f"must be at most {limit} on Spark")
 
 
 def check(spec, engine):
