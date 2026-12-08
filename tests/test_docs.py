@@ -1215,7 +1215,7 @@ def _node_at(row):
 def _expressible(row) -> bool:
   """True when the catalog, read on the value at the row's path, says the schema can refuse the row; spec-level codes stay as the code says."""
   from rand_engine.validators.catalog import METHOD_CATALOG
-  from rand_engine.validators.spec_validator import BOUNDS
+  from rand_engine.validators.spec_validator import BOUNDS, _type_ok
 
   code = row["code"]
   if code == "wrong_type" and row["path"] == row["column"]:
@@ -1238,8 +1238,7 @@ def _expressible(row) -> bool:
   param, value = known.get(name), node.get(name)
   if param is None or name not in node or param.type is object:
     return False
-  types = param.type if isinstance(param.type, tuple) else (param.type,)
-  typed = isinstance(value, param.type) and not (isinstance(value, bool) and bool not in types)
+  typed = _type_ok(value, param.type)
   if code == "wrong_type":
     return not typed
   if not typed:
