@@ -9,11 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The spec grammar has one form, the flat column: `{'method': 'integer', 'min': 18, 'max': 80}`. The `kwargs` wrapper is gone. A column that still carries `kwargs` is refused with `legacy_kwargs`, and its `fix` gives the same column written flat, with the old names already renamed. There is no alias and no deprecation window.
+- Method, parameter and column-key names changed once, with no alias: 13 methods, 10 parameters and 3 column keys. `transformers` is now `apply`; `args` and `constraints` are gone. An old name is refused with `renamed`, and its `fix` gives the new spelling. The full table is in the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
+- A seed gives different values than in 0.8. Each column now draws from its own random streams, so a column's values do not change when other columns are added, removed or reordered. For `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`, `constant` and `uuid4`, a column's values do not depend on how rows are split across `get_df` calls; `poisson`, `zipf` and the correlated methods are outside that guarantee. `pk`, `fk` and Spark values are unchanged.
+
 ### Added
 
 - `llms.txt` and `Agent skill` Project-URLs in the package metadata, pointing at the published `llms.txt` and `skills/rand-engine/SKILL.md`.
 - `context7.json` at the repository root: `docs` is the indexed folder; `specs`, `tests`, `benchmarks` and `evals` are excluded.
 - A front-matter `description` of 50 to 160 characters on each of the 17 docs pages, each one distinct.
+- One catalog declares every method, parameter and default for both generators; `SparkGenerator` adds only the limits Spark needs.
+- One validator checks a spec for either engine. Where the engines differ, the refusal says so: `cols` is refused on `SparkGenerator` with a `fix` that points to `DataGenerator`.
+- `SpecValidationError` is importable from `rand_engine` and still subclasses `RandEngineError`. Its `.errors` lists one record per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; each `code` is one of 17 listed in `docs/errors.md`.
+- `from rand_engine import RandSpec` gives a typed dictionary per method, with the method names as literals and the method's parameters and column keys as its keys.
+- The package ships `randspec.schema.json` (JSON Schema, draft 2020-12), readable with `importlib.resources`. It checks the shape of each flat column and the checks a single value can express; cross-parameter relations stay outside it, as `docs/errors.md` says.
 
 ### Fixed
 
@@ -42,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `llms.txt` moves from the repository root to `rand_engine/llms.txt`; the wheel ships it, and the docs site serves it byte-equal to that file.
 - Package keywords are 17 terms, with `data-generation`, `python` and `test-fixtures` added; the classifiers add `Topic :: Software Development :: Testing :: Mocking` and `Topic :: Software Development :: Libraries :: Python Modules`.
 - The SparkGenerator guide states the pool contract: the mixed pools Spark writes faithfully and the classes construction refuses. `docs/errors.md` states which errors come from construction and which from generation.
+- The docs, the agent skill, the starters and `llms.txt` use the 1.0 grammar.
+- 1.0 also refuses: a key or parameter the method never reads (`unknown_param`); a non-finite number (`nan`, `inf`) in a number parameter; a column name that is neither text nor an integer (`wrong_type`); on `SparkGenerator`, two keys with the same text (`duplicate_output`), and `cols` (`unknown_param`, with a `fix` that names `DataGenerator`).
 
 ### Removed
 
