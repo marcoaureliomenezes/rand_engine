@@ -91,8 +91,8 @@ The rules of the list:
 - `cols_count`: the length of `cols` differs from the number of outputs the method produces.
 - `duplicate_output`: two columns produce the same output name.
 - `key_rule`: one of four triggers: a modifier on `pk` or `fk` (NumPy; Spark `unknown_param`); a `pk`
-  value rule, such as `step` 0 (both engines); a modifier on `choice_map` (NumPy; Spark `unknown_method`);
-  two column names with the same crc32 stream key (NumPy only).
+  or `fk` value rule, such as `step` 0 (both engines); a modifier on a correlated column, such as
+  `choice_map` (NumPy; Spark `unknown_method`); two column names with the same crc32 stream key (NumPy only).
 - `apply_invalid`: `apply` is not a list of callables.
 - `cannot_generate`: the spec passes validation but a column cannot generate its values, such as anomaly values of another dtype. Only the construction check of `DataGenerator` raises it.
 
