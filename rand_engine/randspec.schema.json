@@ -57,6 +57,9 @@
       "allOf": [
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "integer"
@@ -97,6 +100,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "float"
@@ -129,6 +135,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "normal"
@@ -162,6 +171,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "boolean"
@@ -184,6 +196,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "digit_string"
@@ -209,6 +224,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "epoch_seconds"
@@ -239,6 +257,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "exponential"
@@ -265,6 +286,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "lognormal"
@@ -294,6 +318,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "poisson"
@@ -316,6 +343,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "zipf"
@@ -337,6 +367,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "constant"
@@ -358,6 +391,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "uuid4"
@@ -375,6 +411,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "choice"
@@ -398,6 +437,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "weighted_choice"
@@ -421,6 +463,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "date_text"
@@ -451,6 +496,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "choice_map"
@@ -475,6 +523,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "weighted_choice_map"
@@ -499,6 +550,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "choice_levels"
@@ -523,6 +577,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "compose"
@@ -555,6 +612,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "pk"
@@ -590,6 +650,9 @@
         },
         {
           "if": {
+            "required": [
+              "method"
+            ],
             "properties": {
               "method": {
                 "const": "fk"
@@ -647,7 +710,48 @@
           }
         }
       ],
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "if": {
+        "not": {
+          "required": [
+            "method"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "apply": {},
+          "born_before": {},
+          "date_format": {},
+          "decimals": {},
+          "domain": {},
+          "end": {},
+          "exponent": {},
+          "format": {},
+          "int_type": {},
+          "key": {},
+          "length": {},
+          "map": {},
+          "max": {},
+          "mean": {},
+          "min": {},
+          "parent": {},
+          "parent_size": {},
+          "parts": {},
+          "pattern": {},
+          "scale": {},
+          "skew": {},
+          "slot": {},
+          "start": {},
+          "std": {},
+          "step": {},
+          "style": {},
+          "true_rate": {},
+          "value": {},
+          "values": {},
+          "weights": {}
+        }
+      }
     }
   }
 }

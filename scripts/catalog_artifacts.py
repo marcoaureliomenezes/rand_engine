@@ -8,9 +8,21 @@ import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+# rand_engine/__init__ imports randspec_types; when that file is absent or does not compile, a stand-in
+# with the one name the package imports lets the generator run and write the real file.
+_TYPES = ROOT / "rand_engine" / "randspec_types.py"
+try:
+    compile(_TYPES.read_text(encoding="utf-8"), str(_TYPES), "exec")
+except (OSError, SyntaxError):
+    stand_in = ModuleType("rand_engine.randspec_types")
+    stand_in.RandSpec = Any
+    sys.modules["rand_engine.randspec_types"] = stand_in
 
 from rand_engine.validators.catalog import COLUMN_PARAMS, METHOD_CATALOG, Param  # noqa: E402
 from rand_engine.validators.spec_validator import check  # noqa: E402
@@ -58,11 +70,14 @@ def schema() -> str:
       then["properties"]["apply"] = {"type": "array", "maxItems": 0}
     if method.cols_required:
       then["required"] = ["cols", *then.get("required", [])]
-    branches.append({"if": {"properties": {"method": {"const": name}}}, "then": then})
+    branches.append({"if": {"required": ["method"], "properties": {"method": {"const": name}}}, "then": then})
+  # without `method` no branch applies: the column's own `if` annotates every method key, so the missing method is the only error
+  keys = {p.name for m in METHOD_CATALOG.values() for p in m.params} | {"apply"}
   column = {
       "type": "object", "required": ["method"],
       "properties": {"method": {"enum": list(METHOD_CATALOG)}, **{p.name: _node(p) for p in COLUMN_PARAMS}},
       "allOf": branches, "unevaluatedProperties": False,
+      "if": {"not": {"required": ["method"]}}, "then": {"properties": {k: {} for k in sorted(keys)}},
   }
   document = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "minProperties": 1,
               "additionalProperties": COLUMN, "$defs": {"column": column}}
@@ -167,18 +182,18 @@ def main() -> int:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--check", action="store_true", help="write nothing; print each drifted or missing path")
   check = parser.parse_args().check
-  drifted = []
+  drifted, missing = [], []
   for path, (make, block) in ARTIFACTS.items():
     text, file = expected(path, make, block), ROOT / path
-    if text is not None and (not file.is_file() or file.read_text(encoding="utf-8") != text):
+    if text is None:
+      missing.append(path)
+    elif not file.is_file() or file.read_text(encoding="utf-8") != text:
       drifted.append(path)
       if not check:
         file.write_text(text, encoding="utf-8", newline="\n")
-    elif text is None:
-      drifted.append(path)
-  if check:
-    drifted and print("\n".join(drifted))
-  return int(check and bool(drifted))
+  listed = [*(drifted if check else []), *missing]
+  listed and print("\n".join(listed))
+  return int(bool(missing or check and drifted))
 
 
 if __name__ == "__main__":
