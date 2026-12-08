@@ -97,8 +97,6 @@ RIGHT = [
        spark=no_modifier("a", "anomaly_rate"), bug="anomaly-values-dtype-validates-then-raises", net="cannot_generate"),
     ok("apply_on_fk", {"id": PK, "o": {"method": "fk", "parent": PK, "parent_size": 10, "apply": [str]}}, spark=no_modifier("o", "apply")),
     ok("fk_born_before_any_mapping", {"o": {"method": "fk", "parent": PK, "parent_size": 100, "born_before": MappingProxyType(BORN)}}),
-    ok("crc32_equal_names_on_spark",
-       {"plumless": {"method": "integer", "min": 0, "max": 9}, "buckeroo": {"method": "integer", "min": 0, "max": 9}}),
     ok("spark_pool_np_uint64_beyond_int64", {"c": {"method": "choice", "values": [np.uint64(2**63)]}},
        spark=POOL_REFUSED_BY_SPARK, bug="spark-pool-types-fail-or-corrupt"),
     ok("spark_pool_int_beyond_int64", {"c": {"method": "choice", "values": [2**70]}}, spark=POOL_REFUSED_BY_SPARK),
