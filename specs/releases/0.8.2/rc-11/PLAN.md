@@ -1,9 +1,9 @@
 # PLAN — Release: 0.8.2, candidate 11
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-sw-engineer-sr
-**SPEC:** `rc-11/SPEC.md` (97fccb4)
+**SPEC:** `rc-11/SPEC.md`
 
 Sources: the as-is review `.dadaia/reports/rand-engine/2026-12-08-dd-sw-engineer-sr-rc11-asis.md` (written at `193b515`), the grill record `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md` (rulings A1-A11 and A12-A18 hold wherever a position and a ruling disagree), the SPEC. Every `path:line` below was re-read at this tree's HEAD: `git diff --stat 193b515..HEAD -- rand_engine tests scripts benchmarks evals docs` prints nothing (HEAD adds only the SPEC and the birth of `rc-11`) apart from two bug fixes: `constant-text-declared-large-string-on-pandas-3` (`_constant_out`, `rand_engine/validators/catalog.py:100`, one assert added at `tests/test_1_catalog.py:209`) and `docs-description-colon-breaks-site-build` (the `description:` line of `docs/4_CONSTRAINTS.md`, `docs/errors.md` and `docs/1_DATA_GENERATOR.md`, a tightened assert at `tests/test_docs.py:1039-1041`), and `git log 193b515..HEAD --oneline -- specs/bugs` prints four commits, the report and the resolve of each of those two bugs, so two ledger rows moved and no other. Both fixes are KEEP: the tasks that edit `rand_engine/validators/catalog.py` (Job 2, Job 3) keep the `_constant_out` fix and its assert, and the tasks that edit the three pages (J3.T16, J6.T1, J6.T2) keep a `description:` value that parses as one YAML value, under the tightened `tests/test_docs.py` assert. A row marked **changed** differs from the as-is review; the evidence is in `why`. ADR 0005 is proposed in `specs/ADRs/decisions.jsonl` (its text amends 0002; the `amends` field stays null until the operator accepts, because `doctor` refuses a proposed record that names an accepted one); the operator rules it at the closure.
 
@@ -71,7 +71,7 @@ Verdict counts over the 37 unit rows (the first word of each verdict cell, count
 
 ### 1.2 Pre-mortem consumers of the changed grammar and codes
 
-The read-only `dd-researcher` pre-mortem (`dd-release-definition` §2, ruling A18): `.dadaia/reports/rand-engine/2026-12-08-dd-researcher-rc11-premortem.md`, read at SPEC `97fccb4` and this PLAN before this pass. Its 20 covered rows each name a task in the job files; its hits not covered are answered in the table below. The counts that follow are the as-is review's own grep, over this repo's `tests docs README.md skills evals benchmarks rand_engine scripts` (one repo; the context has no other consumer repo that reads these names).
+The read-only `dd-researcher` pre-mortem (`dd-release-definition` §2, ruling A18): `.dadaia/reports/rand-engine/2026-12-08-dd-researcher-rc11-premortem.md`, read at `rc-11/SPEC.md` and this PLAN before this pass. Its 20 covered rows each name a task in the job files; its hits not covered are answered in the table below. The counts that follow are the as-is review's own grep, over this repo's `tests docs README.md skills evals benchmarks rand_engine scripts` (one repo; the context has no other consumer repo that reads these names).
 
 - fk grammar (`parent`, `parent_size`): 62 test lines in 8 files, 16 lines in 6 doc files, `lake.py.txt:18`, `benchmarks/speed.py:50`, three `evals/.../` lines, `test_eval_tasks.py:86-87` (as-is §4, recounted, grep `"fk"` per file: 16 + 5 + 12 + 1 + 4 + 4 + 8 + 12 = 62). Each has a task in the job files.
 - `key_rule`: `spec_validator.py:325,345,422,470`, `tests/test_1_spec_errors.py:21`, `tests/test_1_spec_validator.py:36,160,261`, 18 lines of `f1_corpus_wrong.py`, `docs/errors.md:93,105`, `docs/compatibility.md:130`, **`CHANGELOG.md:57`** (the as-is and the SPEC's AC76.5 miss it). Tasks: J1.T5-T6, J6.T1-T2.
