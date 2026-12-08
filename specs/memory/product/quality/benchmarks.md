@@ -14,8 +14,8 @@ sources:
 
 ## Coverage
 
-- The sample catalog covers every key in the NumPy generator's method map at two large row sizes by default, plus CSV, Parquet, JSON and `stream_dict` sinks.
-- Two modifier rows per size time an `integers` column with `null_rate` and with `anomaly_rate`.
+- The sample catalog, flat columns keyed by method name, covers every NumPy method of the method catalog at two large row sizes by default (a test pins the two sets equal), plus CSV, Parquet, JSON and `stream_dict` sinks.
+- Two modifier rows per size time an `integer` column with `null_rate` and with `anomaly_rate`.
 - The script refuses a head method missing from its samples and reports methods added to or deleted from one side of the comparison.
 
 ## Measurement
@@ -29,8 +29,8 @@ sources:
 - Pull requests to the principal or integration branch, and a manual dispatch, run stress tests and the speed benchmark in one CI job.
 - The generated Markdown is placed in the job summary and one updated pull-request comment; Markdown and JSON are uploaded as artifacts.
 - Any comparable method or sink row slower than 1.3 times its base fails the job.
-- Within the same run, each distribution method — `exponential`, `lognormal`, `poisson` and `zipf` — may cost at most 1.5 times its sibling `floats_normal`.
-- A modifier's overhead (its row time minus the unmodified `integers` time) may be at most 1.75 times that unmodified time for `null_rate` and 2.5 times for `anomaly_rate`; a modified column therefore costs at most 2.75 and 3.5 times the plain column. Modifier rows have no base comparison.
+- Within the same run, each distribution method — `exponential`, `lognormal`, `poisson` and `zipf` — may cost at most 1.5 times its sibling `normal`.
+- A modifier's overhead (its row time minus the unmodified `integer` time) may be at most 1.75 times that unmodified time for `null_rate` and 2.5 times for `anomaly_rate`; a modified column therefore costs at most 2.75 and 3.5 times the plain column. Modifier rows have no base comparison.
 
 ## Bounded cross-library observation
 
@@ -42,5 +42,5 @@ sources:
 ## Benchmark record
 
 - A candidate whose code touches a measured path records the CI artifact of its last measured head byte for byte as `docs/benchmarks.json` and `docs/BENCHMARKS.md`; the record commit adds only `docs/` and `tests/`, so the measured paths stay at the recorded head.
-- The committed JSON names its head and base commits; tests check that it names the recorded commits, holds every inventory row at both sizes and passes every repo limit.
+- The committed JSON names its head and base commits; while its `note` key is present, its row keys carry the catalog's method names over the recorded numbers, not re-measured, until the next CI record replaces the file; tests check that it names the recorded commits, holds every inventory row at both sizes and passes every repo limit.
 - The renderer opens `docs/BENCHMARKS.md` with its front-matter search description, and the docs site serves it as its Benchmarks page ([[documentation]]).

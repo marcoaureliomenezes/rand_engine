@@ -26,7 +26,7 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 |------|-------------|
 | Data engineers | Learn, stress-test pipeline throughput and bandwidth, and feed pipeline tests with synthetic data — batch or streaming, to any sink. |
 | QA engineers | Build reproducible, relation-aware fixtures without hand-written data. |
-| Developers and learners | Mock data for apps and demos from prebuilt specs, guided by validation messages that show a correct example. |
+| Developers and learners | Mock data for apps and demos from prebuilt specs, guided by structured validation records whose fix gives the correct spelling. |
 
 ## Feature catalog
 
@@ -34,7 +34,7 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 
 | slug | title | tldr |
 |------|-------|------|
-| `public-api` | Public API | rand_engine exports DataGenerator, SparkGenerator, RandSpecs and __version__, is typed and ships the rand-engine CLI; every other module is internal. |
+| `public-api` | Public API | rand_engine exports five names and __version__, is typed and ships the rand-engine CLI and the RandSpec JSON Schema; every other module is internal. |
 
 ### content
 
@@ -46,7 +46,7 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 
 | slug | title | tldr |
 |------|-------|------|
-| `data-generator` | DataGenerator | The pandas generator validates a RandSpec, proves one row per column, owns its random generator, and returns DataFrames, files, file streams or record streams. |
+| `data-generator` | DataGenerator | The pandas generator validates a RandSpec, proves one row per column, seeds each column apart, and returns DataFrames, files or record streams. |
 | `generation-methods` | Generation methods | Ten common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only. |
 | `spark-generator` | SparkGenerator | The Spark generator builds ordinary columns with native expressions and stateless pk/fk columns through the shared indexed key authority. |
 
@@ -80,13 +80,13 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 
 | slug | title | tldr |
 |------|-------|------|
-| `rand-spec-grammar` | RandSpec grammar | A RandSpec maps output columns to a method, named kwargs and optional cols, transformers or modifiers, validated through one method catalog. |
+| `rand-spec-grammar` | RandSpec grammar | A RandSpec maps column names to flat columns, a method beside its parameters, checked against one method catalog with one record per defect. |
 
 ## Capability map
 
 ```mermaid
 graph TD
-  S[RandSpec dict] --> V[Validators]
+  S[RandSpec dict] --> V[method catalog + check engine]
   V --> DG[DataGenerator]
   V --> SG[SparkGenerator]
   DG --> NP[NPCore / PyCore methods]
@@ -95,6 +95,7 @@ graph TD
   SG --> C
   DG --> W[write / writeStream]
   DG --> SD[stream_dict]
+  V --> A[JSON Schema / RandSpec types / docs tables]
   E[RandSpecs / templates] --> S
   B[faker_pool / from_schema] --> S
   DG --> DF[pandas DataFrame]
@@ -107,8 +108,8 @@ graph TD
 
 ## Known limits
 
-- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the ten common methods and accepts `pk` and `fk`; it refuses the four correlated methods and the other NumPy-only methods as NumPy engine only.
-- A seed controls pandas values and keys. On Spark, ordinary columns remain unseeded and an explicit seed controls only `pk` and `fk`.
+- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the ten common methods and accepts `pk` and `fk`; it refuses the four correlated methods, the other NumPy-only methods and every column key but `method`, pointing at `DataGenerator`.
+- A seed controls pandas values and keys; each pandas column draws from its own streams keyed by its name, and chunked output equals one call for thirteen named methods, not for `poisson`, `zipf` or the correlated methods. On Spark, ordinary columns remain unseeded and an explicit seed controls only `pk` and `fk`.
 - PK/FK relations are stateless: parent and child link through definitions, seeds and row indexes, including optional event-time eligibility, with no stored keys or database lookup.
 - Built-in sinks are CSV, JSON-lines and Parquet files plus an output-only SQLite batch table. Queues, object storage and other databases are reached by forwarding DataFrames or `stream_dict` records.
 - pandas generation runs in one process and holds one frame in memory: the whole size for `get_df`, one row batch at a time per file when `maxRowsPerBatch` is set.

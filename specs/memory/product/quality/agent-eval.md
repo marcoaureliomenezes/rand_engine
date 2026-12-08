@@ -26,7 +26,7 @@ One task per user-facing feature; each runs on the `pypi` and `wheel` legs.
 | `data-generator` | build a seeded Parquet dataset from a declarative spec, with nulls and a derived column ([[data-generator]]) |
 | `public-api` | write a seeded 100-row Parquet sample through the top-level public API only, and the version to `version.txt` ([[public-api]]) |
 | `templates-and-examples` | produce seeded customer and order tables from the ready-made templates and a Faker city pool ([[templates-and-examples]]) |
-| `generation-methods` | produce a skewed-popularity column from a pandas-only method with its kwargs ([[generation-methods]]) |
+| `generation-methods` | produce a skewed-popularity column from a pandas-only method with its parameters ([[generation-methods]]) |
 | `pk-fk-constraints` | produce related customers and orders tables whose keys the library enforces ([[pk-fk-constraints]]) |
 | `documentation` | find the page documenting a named topic using only what the installed package ships ([[documentation]]) |
 | `get-started-cli` | find and use the package CLI to scaffold the data-lake starter into a named directory ([[get-started-cli]]) |
@@ -42,7 +42,7 @@ A usage check runs three layers in order. A failure prints one line starting wit
 
 1. **Artifact**: the output exists with the asked rows, columns, nulls and values.
 2. **Provenance**: `evals/_check.py` reads and hashes every delivered artifact, then re-runs the agent's script in a scratch copy without the artifacts, under a recording shim. The copy keeps links as links: a link that resolves inside the work directory points to the same place in the copy, and any other link is copied as written. A Windows junction is not a link to the copy and is copied by value, a ceiling. The shim keeps one record per distinct generation — its entry point (`get_df`, `stream_dict`, `save`, `start`), its evaluated spec and whether code under the scratch copy called it — and hashes the output of each `get_df`, `stream_dict` and file `save`. Every artifact column must match an output the agent's own code called for, so numpy-built data beside a decorative `DataGenerator` call fails. A column hashes as a multiset of its values as text: row order does not count, and `None`, `NaN` and `NaT` hash alike. An undelivered artifact, one that resolves outside the work directory, a copy that fails (named by the file it failed on), a re-run that fails or records no generation from the agent's code fails here too. `documentation` instead checks its URL is a link of the installed `llms.txt`; `get-started-cli` checks its scaffold is byte-equal to the packaged starter and that its required transcript shows a Bash call of the package CLI's `get-started lake` — `rand-engine` by basename, `python -m rand_engine`, or `python -c` code calling its `main`.
-3. **Documented use**: a spec the agent's code generated with uses the documented method and kwargs, and the agent's files use no legacy name; on every usage task, the trial's tokens stay within the task's `ceiling_tokens` and no web tool was used.
+3. **Documented use**: a spec the agent's code generated with has a flat column of the documented method whose parameters — its keys but the column keys — hold the documented ones, and the agent's files use no legacy name; on every usage task, the trial's tokens stay within the task's `ceiling_tokens` and no web tool was used.
 
 ## Gate
 

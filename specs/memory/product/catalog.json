@@ -1,33 +1,34 @@
 {
-  "generated_at": "2026-12-06T17:33:27Z",
+  "generated_at": "2026-12-08T21:43:12Z",
   "features": [
     {
       "rank": 1,
       "slug": "public-api",
       "title": "Public API",
       "area": "api",
-      "tldr": "rand_engine exports DataGenerator, SparkGenerator, RandSpecs and __version__, is typed and ships the rand-engine CLI; every other module is internal.",
-      "summary": "The supported import surface is the three names in rand_engine.__all__, the RandEngineError exception family a caller catches, the __version__ string read from installed metadata and the rand-engine console script; the wheel ships only the rand_engine package, typed, with its get-started scaffolds and llms.txt.",
+      "tldr": "rand_engine exports five names and __version__, is typed and ships the rand-engine CLI and the RandSpec JSON Schema; every other module is internal.",
+      "summary": "The supported import surface is the five names in rand_engine.__all__ — three entry points, the structured SpecValidationError and the RandSpec type — the RandEngineError exception family a caller catches, the __version__ string read from installed metadata and the rand-engine console script; the wheel ships only the rand_engine package, typed, with its get-started scaffolds, llms.txt and randspec.schema.json.",
       "path": "specs/memory/product/api/public-api.md",
       "tags": [
         "api",
         "package",
         "exceptions"
       ],
-      "token_estimate": 752,
+      "token_estimate": 842,
       "depends_on": [
         "data-generator",
         "spark-generator",
         "templates-and-examples",
+        "rand-spec-grammar",
         "documentation",
         "get-started-cli",
-        "rand-spec-grammar",
         "writers-and-streaming"
       ],
       "sources": [
         "rand_engine/__init__.py",
         "rand_engine/py.typed",
         "rand_engine/validators/exceptions.py",
+        "rand_engine/randspec_types.py",
         "pyproject.toml"
       ]
     },
@@ -37,7 +38,7 @@
       "title": "Templates and examples",
       "area": "content",
       "tldr": "Ready RandSpecs (ten cross-engine, ten pandas-only), a UTC WebServerLogs template, and Faker-pool and Arrow-schema spec builders.",
-      "summary": "Prebuilt specs a user runs without writing a grammar — CommonRandSpecs is exported as RandSpecs and runs on both generators; AdvancedRandSpecs demonstrates correlated pandas methods; WebServerLogs assembles Apache common log lines in UTC; faker_pool and from_schema return plain RandSpec fragments from Faker or Arrow field metadata.",
+      "summary": "Prebuilt specs a user runs without writing a grammar — CommonRandSpecs is exported as RandSpecs and runs on both generators; AdvancedRandSpecs demonstrates correlated pandas methods; WebServerLogs assembles Apache common log lines in UTC; faker_pool and from_schema return plain flat RandSpec fragments from Faker or Arrow field metadata.",
       "path": "specs/memory/product/content/templates-and-examples.md",
       "tags": [
         "templates",
@@ -46,7 +47,7 @@
         "faker",
         "arrow"
       ],
-      "token_estimate": 506,
+      "token_estimate": 591,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -63,8 +64,8 @@
       "slug": "data-generator",
       "title": "DataGenerator",
       "area": "generation",
-      "tldr": "The pandas generator validates a RandSpec, proves one row per column, owns its random generator, and returns DataFrames, files, file streams or record streams.",
-      "summary": "DataGenerator(spec, seed) is the pandas composition root; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with one owned NumPy generator, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
+      "tldr": "The pandas generator validates a RandSpec, proves one row per column, seeds each column apart, and returns DataFrames, files or record streams.",
+      "summary": "DataGenerator(spec, seed) is the pandas composition root; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
       "path": "specs/memory/product/generation/data-generator.md",
       "tags": [
         "pandas",
@@ -72,13 +73,13 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 795,
+      "token_estimate": 1123,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
         "rand-spec-grammar",
-        "generation-methods",
-        "pk-fk-constraints"
+        "pk-fk-constraints",
+        "generation-methods"
       ],
       "sources": [
         "rand_engine/main/data_generator.py",
@@ -92,7 +93,7 @@
       "title": "Generation methods",
       "area": "generation",
       "tldr": "Ten common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only.",
-      "summary": "NPCore and PyCore provide the NumPy generator's method map, and every all-text column they generate is string[pyarrow] with pd.NA nulls; SparkCore supplies native expressions for the ten common methods. Pandas and Spark both call Keys for deterministic pk/fk values, while extra distributions, the four correlated methods, constants and modifiers remain pandas-only.",
+      "summary": "NPCore and PyCore provide the NumPy generator's method map, keyed by the catalog's method names, and every all-text column they generate is string[pyarrow] with pd.NA nulls; SparkCore supplies native expressions for the ten common methods. Pandas and Spark both call Keys for deterministic pk/fk values, while extra distributions, the four correlated methods, constants and modifiers remain pandas-only.",
       "path": "specs/memory/product/generation/generation-methods.md",
       "tags": [
         "methods",
@@ -102,7 +103,7 @@
         "distributions",
         "modifiers"
       ],
-      "token_estimate": 1473,
+      "token_estimate": 1585,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
@@ -112,7 +113,7 @@
       "sources": [
         "rand_engine/core/**",
         "rand_engine/main/_rand_generator.py",
-        "rand_engine/validators/method_specs.py"
+        "rand_engine/validators/catalog.py"
       ]
     },
     {
@@ -121,14 +122,14 @@
       "title": "SparkGenerator",
       "area": "generation",
       "tldr": "The Spark generator builds ordinary columns with native expressions and stateless pk/fk columns through the shared indexed key authority.",
-      "summary": "SparkGenerator(spark, F, spec, seed) validates ordinary columns through the Spark grammar and key columns through the shared advanced key rules, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes.",
+      "summary": "SparkGenerator(spark, F, spec, seed) validates the whole spec with one engine call on the Spark overlay of the method catalog, names every column by its text, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes.",
       "path": "specs/memory/product/generation/spark-generator.md",
       "tags": [
         "spark",
         "pyspark",
         "generator"
       ],
-      "token_estimate": 788,
+      "token_estimate": 869,
       "depends_on": [
         "data-generator",
         "rand-spec-grammar",
@@ -136,8 +137,7 @@
       ],
       "sources": [
         "rand_engine/main/spark_generator.py",
-        "rand_engine/core/_spark_core.py",
-        "rand_engine/validators/common_validator.py"
+        "rand_engine/core/_spark_core.py"
       ]
     },
     {
@@ -155,7 +155,7 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 1430,
+      "token_estimate": 1746,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -163,6 +163,8 @@
         "get-started-cli",
         "generation-methods",
         "rand-spec-grammar",
+        "spark-generator",
+        "data-generator",
         "templates-and-examples"
       ],
       "sources": [
@@ -173,7 +175,8 @@
         "README.md",
         "skills/**",
         ".github/workflows/docs.yml",
-        "scripts/docs_site.py"
+        "scripts/docs_site.py",
+        "scripts/catalog_artifacts.py"
       ]
     },
     {
@@ -190,7 +193,7 @@
         "scaffolds",
         "examples"
       ],
-      "token_estimate": 628,
+      "token_estimate": 652,
       "depends_on": [
         "public-api",
         "generation-methods",
@@ -224,7 +227,7 @@
         "parquet",
         "sqlite"
       ],
-      "token_estimate": 1080,
+      "token_estimate": 1115,
       "depends_on": [
         "data-generator"
       ],
@@ -246,7 +249,7 @@
         "ci",
         "quality"
       ],
-      "token_estimate": 2088,
+      "token_estimate": 2110,
       "depends_on": [
         "data-generator",
         "public-api",
@@ -278,7 +281,7 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 813,
+      "token_estimate": 867,
       "depends_on": [
         "documentation"
       ],
@@ -305,17 +308,17 @@
         "pk",
         "fk"
       ],
-      "token_estimate": 521,
+      "token_estimate": 663,
       "depends_on": [
+        "rand-spec-grammar",
         "data-generator",
         "spark-generator",
-        "rand-spec-grammar",
         "writers-and-streaming"
       ],
       "sources": [
         "rand_engine/core/_keys.py",
         "rand_engine/main/_rand_generator.py",
-        "rand_engine/validators/advanced_validator.py"
+        "rand_engine/validators/spec_validator.py"
       ]
     },
     {
@@ -323,23 +326,30 @@
       "slug": "rand-spec-grammar",
       "title": "RandSpec grammar",
       "area": "spec",
-      "tldr": "A RandSpec maps output columns to a method, named kwargs and optional cols, transformers or modifiers, validated through one method catalog.",
-      "summary": "METHOD_CATALOG is the one authority for method names, parameters, types, engines and Arrow output types; AdvancedValidator validates every DataGenerator method and the Spark key subset, while CommonValidator owns ordinary Spark intake. Structure is checked before semantics, unknown column keys, positional args, top-level constraints and a repeated output name are refused, an unknown name gets a did-you-mean line, and every issue is collected into one SpecValidationError.",
+      "tldr": "A RandSpec maps column names to flat columns, a method beside its parameters, checked against one method catalog with one record per defect.",
+      "summary": "METHOD_CATALOG declares each method's parameters (read from its gen_* signature), types, bounds, Arrow output types, engines, Spark overlay and one summary line; the one engine check(spec, engine) walks a spec once and returns records with column, path, code, message, fix and did_you_mean from a closed set of 17 codes. Old names are refused with their new spelling, the nested kwargs form with the whole column written flat; the JSON Schema, the TypedDicts and the docs method blocks are generated from the catalog.",
       "path": "specs/memory/product/spec/rand-spec-grammar.md",
       "tags": [
         "spec",
         "grammar",
-        "validation"
+        "validation",
+        "catalog",
+        "errors"
       ],
-      "token_estimate": 1118,
+      "token_estimate": 1442,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",
         "spark-generator",
-        "data-generator"
+        "public-api",
+        "data-generator",
+        "documentation"
       ],
       "sources": [
-        "rand_engine/validators/**"
+        "rand_engine/validators/**",
+        "rand_engine/randspec.schema.json",
+        "rand_engine/randspec_types.py",
+        "scripts/catalog_artifacts.py"
       ]
     }
   ]
