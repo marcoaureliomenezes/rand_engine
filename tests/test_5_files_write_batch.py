@@ -379,7 +379,7 @@ def test_csv_all_midnight_written_in_full(tmp_path):
     assert f.read() == b'"midnight"\n2020-01-01 00:00:00.000000000\n'
 
 
-PK_SPEC = {"id": {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}}
+PK_SPEC = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
 
 def _save_error(writer, path):
@@ -617,8 +617,8 @@ def test_anomaly_compatibility_failure_preserves_destination_bytes(tmp_path):
   path, before = _existing_directory(tmp_path, "anomaly-failure")
   spec = {
     "value": {
-      "method": "integers",
-      "kwargs": {"min": 0, "max": 2},
+      "method": "integer",
+      "min": 0, "max": 2,
       "anomaly_rate": 1,
       "anomaly_values": [1],
     }
@@ -1197,7 +1197,7 @@ def test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link_and_leaves
   real.mkdir()
   (real / "old.txt").write_text("old")
   (tmp_path / "out").symlink_to(real, target_is_directory=True)
-  spec = {"id": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
   DataGenerator(spec, seed=1).size(10).write.option("numFiles", 2).format("csv").save(str(tmp_path / "out"))
   assert sorted(p.name for p in tmp_path.iterdir()) == ["out", "real"]
   assert not (tmp_path / "out").is_symlink()

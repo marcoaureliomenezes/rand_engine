@@ -84,9 +84,9 @@ class TestPyCoreComplexDistincts:
         pattern = "x-x-x"
         replacement = "x"
         templates = [
-            {"method": "integers", "kwargs": {"min": 1, "max": 100, "int_type": "int32"}},
-            {"method": "distincts", "kwargs": {"distincts": ["alpha", "beta", "gamma"]}},
-            {"method": "int_zfilled", "kwargs": {"length": 6}}
+            {"method": "integer", "kwargs": {"min": 1, "max": 100, "int_type": "int32"}},
+            {"method": "choice", "kwargs": {"distincts": ["alpha", "beta", "gamma"]}},
+            {"method": "digit_string", "kwargs": {"length": 6}}
         ]
         
         result = PyCore.gen_complex_distincts(rng=RNG, 
@@ -326,19 +326,19 @@ def test_gen_distincts_map_puts_category_first():
 
 
 def _int(**kw):
-    return {"method": "integers", "kwargs": kw}
+    return {"method": "integer", "kwargs": kw}
 
 
 @pytest.mark.parametrize("pattern, templates, expected", [
     ("x.x.x.x",
-     [{"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}}, _int(min=0, max=255), _int(min=0, max=255), _int(min=1, max=254)],
+     [{"method": "choice", "kwargs": {"distincts": ["192", "172", "10"]}}, _int(min=0, max=255), _int(min=0, max=255), _int(min=1, max=254)],
      [".".join(p) for p in (("10", "229", "213", "77"), ("172", "148", "57", "73"), ("10", "198", "14", "222"))]),
     ("n-x", [_int(min=0, max=100)], ["n-95", "n-63", "n-69"]),
-    ("x|x", [{"method": "floats", "kwargs": {"min": 0, "max": 10, "decimals": 2}}, _int(min=1, max=9)],
+    ("x|x", [{"method": "float", "kwargs": {"min": 0, "max": 10, "decimals": 2}}, _int(min=1, max=9)],
      ["9.45|9", "6.25|6", "6.84|7"]),
-    ("x/x/x", [{"method": "booleans", "kwargs": {}}] * 3, ["False/True/True", "False/True/False", "False/False/False"]),
+    ("x/x/x", [{"method": "boolean", "kwargs": {}}] * 3, ["False/True/True", "False/True/False", "False/False/False"]),
     ("#x", [_int(min=0, max=10**12, int_type="int64")], ["#625095466605", "#897213800970", "#775685690245"]),
-    ("ID-x", [{"method": "int_zfilled", "kwargs": {"length": 5}}], ["ID-94490", "ID-62509", "ID-68417"]),
+    ("ID-x", [{"method": "digit_string", "kwargs": {"length": 5}}], ["ID-94490", "ID-62509", "ID-68417"]),
     ("u:x", [{"method": "uuid4", "kwargs": {}}],
      ["u:8b4ae5f1-a941-46a0-956a-26afbccdafe5", "u:62f90a94-5f56-43c6-8227-6ad5ab2da739", "u:4551370e-99b2-474c-b427-fa48d732a1df"]),
 ], ids=["ci_ip", "int", "float", "bool", "bigint", "zfilled", "uuid4"])
@@ -394,14 +394,14 @@ def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
     (["a", None], [None, "a", "a", "a", None, None, "a", None]),
 ], ids=["mixed_int_str", "str_and_none"])
 def test_distincts_map_non_text_level_keeps_object_dtype_and_values_as_080(level, expected):
-    spec = {"x": {"method": "distincts_map", "cols": ["k", "v"], "kwargs": {"distincts": {"x": level}}}}
+    spec = {"x": {"method": "choice_map", "cols": ["k", "v"], "map": {"x": level}}}
     df = DataGenerator(spec, seed=3).size(8).get_df()
     assert df["v"].dtype == object
     assert df["v"].tolist() == expected
     assert df["k"].tolist() == ["x"] * 8
 
 
-_INT_999 = {"method": "integers", "kwargs": {"min": 0, "max": 999}}
+_INT_999 = {"method": "integer", "kwargs": {"min": 0, "max": 999}}
 
 
 @pytest.mark.parametrize("method, distincts, expected", [
@@ -422,7 +422,7 @@ def test_map_family_injected_rng_golden(method, distincts, expected):
 
 
 def test_gen_complex_distincts_injected_rng_golden():
-    templates = [{"method": "distincts", "kwargs": {"distincts": ["A", "B", "C"]}}, _INT_999]
+    templates = [{"method": "choice", "kwargs": {"distincts": ["A", "B", "C"]}}, _INT_999]
     result = PyCore.gen_complex_distincts(12, pattern="x-x#", replacement="x", templates=templates,
                                           rng=np.random.default_rng(11))
     assert result.to_pylist() == ["A-547#", "A-70#", "C-542#", "B-129#", "B-754#", "B-948#",

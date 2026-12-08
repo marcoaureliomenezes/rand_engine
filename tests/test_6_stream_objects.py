@@ -51,7 +51,7 @@ def test_stream_dict_normalizes_missing_values_to_none():
     )
 
   stream = (
-    DataGenerator({"source": {"method": "constant", "kwargs": {"value": 1}}})
+    DataGenerator({"source": {"method": "constant", "value": 1}})
     .size(2)
     .transformers([with_missing_values])
     .stream_dict(min_throughput=1000, max_throughput=1000)
@@ -99,7 +99,7 @@ def _safe_stream_frame(frame):
 
 def _stream_for_frame(transformer, size=2):
   return (
-    DataGenerator({"source": {"method": "constant", "kwargs": {"value": 1}}})
+    DataGenerator({"source": {"method": "constant", "value": 1}})
     .size(size)
     .transformers([transformer])
     .stream_dict(min_throughput=10**9, max_throughput=10**9)
@@ -265,7 +265,7 @@ def test_stream_dict_batches_keep_order_and_cadence(monkeypatch):
   """Ordered stream microbatches retain continuous keys and cadence."""
   sleeps = []
   monkeypatch.setattr(stream_handler_module.time, "sleep", sleeps.append)
-  spec = {"id": {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}}
+  spec = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
   records = list(islice(DataGenerator(spec).size(2).stream_dict(50, 100), 5))
 
@@ -276,8 +276,8 @@ def test_stream_dict_batches_keep_order_and_cadence(monkeypatch):
 
 
 def _timestamp_transformer_spec():
-  return {"d": {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-01-31"},
-                "transformers": [pd.Timestamp]}}
+  return {"d": {"method": "date_text", "start": "2024-01-01", "end": "2024-01-31",
+                "apply": [pd.Timestamp]}}
 
 
 def test_timestamp_transformer_column_has_datetime_dtype_and_streams_text():

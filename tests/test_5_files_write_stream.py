@@ -184,7 +184,7 @@ def test_sqlite_stream_refusal_happens_before_creating_output(tmp_path):
 
   with pytest.raises(RandEngineError):
     (
-      DataGenerator({"row": {"method": "integers", "kwargs": {"min": 0, "max": 9}}})
+      DataGenerator({"row": {"method": "integer", "min": 0, "max": 9}})
       .size(2)
       .writeStream
       .format("sqlite")
@@ -237,7 +237,7 @@ def test_overwrite_start_clears_a_folder_holding_a_subfolder(tmp_path):
   (out / "sub" / "inner.txt").write_text("x")
   (out / "a.csv").write_text("x")
   (out / "z.csv").write_text("x")
-  spec = {"id": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
   DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("overwrite").trigger(0.1).start(str(out))
   names = {p.name for p in out.iterdir()}
   assert names.isdisjoint({"a.csv", "z.csv", "sub"})

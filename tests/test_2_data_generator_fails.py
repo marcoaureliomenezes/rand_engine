@@ -27,12 +27,16 @@ from tests.fixtures.f1_data_generator_specs_wrong import (
 )
 
 
+def records(exc_info):
+    return [(r["code"], r["path"]) for r in exc_info.value.errors]
+
+
 def test_spec_not_dict(wrong_spec_not_dict):
     """Test that DataGenerator raises exception when spec is not a dictionary."""
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_not_dict)
     
-    assert "must be a dictionary" in str(exc_info.value)
+    assert records(exc_info) == [('not_a_dict', '')]
 
 
 def test_spec_empty(wrong_spec_empty):
@@ -40,7 +44,7 @@ def test_spec_empty(wrong_spec_empty):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_empty)
     
-    assert "cannot be empty" in str(exc_info.value)
+    assert records(exc_info) == [('empty_spec', '')]
 
 
 def test_spec_missing_method(wrong_spec_missing_method):
@@ -48,8 +52,7 @@ def test_spec_missing_method(wrong_spec_missing_method):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_missing_method)
     
-    assert "method" in str(exc_info.value).lower()
-    assert "required" in str(exc_info.value).lower()
+    assert records(exc_info) == [('missing_method', 'age.method')]
 
 
 def test_spec_unknown_method(wrong_spec_unknown_method):
@@ -57,8 +60,7 @@ def test_spec_unknown_method(wrong_spec_unknown_method):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_unknown_method)
     
-    assert "does not exist" in str(exc_info.value)
-    assert "generate_integers" in str(exc_info.value)
+    assert records(exc_info) == [('unknown_method', 'age.method')]
 
 
 def test_spec_method_not_string(wrong_spec_method_not_string):
@@ -66,7 +68,7 @@ def test_spec_method_not_string(wrong_spec_method_not_string):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_method_not_string)
     
-    assert "must be string" in str(exc_info.value)
+    assert records(exc_info) == [('wrong_type', 'age.method')]
 
 
 def test_spec_missing_required_param(wrong_spec_missing_required_param):
@@ -74,8 +76,7 @@ def test_spec_missing_required_param(wrong_spec_missing_required_param):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_missing_required_param)
     
-    assert "requires parameter" in str(exc_info.value)
-    assert "max" in str(exc_info.value)
+    assert records(exc_info) == [('missing_param', 'age.max')]
 
 
 def test_spec_wrong_param_type(wrong_spec_wrong_param_type):
@@ -83,7 +84,7 @@ def test_spec_wrong_param_type(wrong_spec_wrong_param_type):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_wrong_param_type)
     
-    assert "must be int" in str(exc_info.value)
+    assert records(exc_info) == [('wrong_type', 'age.min'), ('wrong_type', 'age.max')]
 
 
 def test_spec_missing_kwargs_and_args(wrong_spec_missing_kwargs_and_args):
@@ -91,8 +92,7 @@ def test_spec_missing_kwargs_and_args(wrong_spec_missing_kwargs_and_args):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_missing_kwargs_and_args)
     
-    assert "requires" in str(exc_info.value)
-    assert ("kwargs" in str(exc_info.value) or "args" in str(exc_info.value))
+    assert records(exc_info) == [('missing_param', 'age.min'), ('missing_param', 'age.max')]
 
 
 def test_spec_method_requires_cols(wrong_spec_method_requires_cols):
@@ -100,8 +100,7 @@ def test_spec_method_requires_cols(wrong_spec_method_requires_cols):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_method_requires_cols)
     
-    assert "requires" in str(exc_info.value)
-    assert "cols" in str(exc_info.value)
+    assert records(exc_info) == [('cols_required', 'device_os.cols')]
 
 
 def test_spec_cols_not_list(wrong_spec_cols_not_list):
@@ -109,8 +108,7 @@ def test_spec_cols_not_list(wrong_spec_cols_not_list):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_cols_not_list)
     
-    assert "cols" in str(exc_info.value)
-    assert "must be list" in str(exc_info.value)
+    assert records(exc_info) == [('wrong_type', 'device_os.cols')]
 
 
 def test_spec_transformers_not_list(wrong_spec_transformers_not_list):
@@ -118,8 +116,7 @@ def test_spec_transformers_not_list(wrong_spec_transformers_not_list):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_transformers_not_list)
     
-    assert "transformers" in str(exc_info.value)
-    assert "must be list" in str(exc_info.value)
+    assert records(exc_info) == [('apply_invalid', 'name.apply')]
 
 
 def test_spec_transformer_not_callable(wrong_spec_transformer_not_callable):
@@ -127,7 +124,7 @@ def test_spec_transformer_not_callable(wrong_spec_transformer_not_callable):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_transformer_not_callable)
     
-    assert "callable" in str(exc_info.value)
+    assert records(exc_info) == [('apply_invalid', 'name.apply[0]')]
 
 
 def test_spec_kwargs_not_dict(wrong_spec_kwargs_not_dict):
@@ -135,8 +132,7 @@ def test_spec_kwargs_not_dict(wrong_spec_kwargs_not_dict):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_kwargs_not_dict)
     
-    assert "kwargs" in str(exc_info.value)
-    assert "must be dictionary" in str(exc_info.value)
+    assert records(exc_info) == [('legacy_kwargs', 'age.kwargs')]
 
 
 def test_spec_column_not_dict(wrong_spec_column_not_dict):
@@ -144,14 +140,14 @@ def test_spec_column_not_dict(wrong_spec_column_not_dict):
     with pytest.raises(SpecValidationError) as exc_info:
         DataGenerator(wrong_spec_column_not_dict)
     
-    assert "configuration must be a dictionary" in str(exc_info.value)
+    assert records(exc_info) == [('wrong_type', 'age')]
 
 
 def test_multiple_wrong_specs_sequential():
     """Test multiple wrong specs in sequence to ensure validator works consistently."""
     wrong_specs = [
-        {"age": {"method": "unknown_method", "kwargs": {"min": 0}}},
-        {"age": {"kwargs": {"min": 0, "max": 100}}},  # Missing method
+        {"age": {"method": "unknown_method", "min": 0}},
+        {"age": {"min": 0, "max": 100}},  # Missing method
         {"age": "not_a_dict"},
     ]
     
@@ -163,9 +159,9 @@ def test_multiple_wrong_specs_sequential():
 def test_valid_spec_should_not_raise():
     """Test that a valid spec does NOT raise exception when validation passes."""
     valid_spec = {
-        "id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-        "age": {"method": "integers", "kwargs": {"min": 0, "max": 100}},
-        "salary": {"method": "floats", "kwargs": {"min": 0, "max": 10000, "decimals": 2}},
+        "id": {"method": "digit_string", "length": 8},
+        "age": {"method": "integer", "min": 0, "max": 100},
+        "salary": {"method": "float", "min": 0, "max": 10000, "decimals": 2},
     }
     
     # Should not raise any exception - validation is automatic

@@ -206,7 +206,7 @@ def test_checkpoint_surface_is_gone():
 
 @pytest.fixture
 def every_np_method(rand_spec_all_methods):
-  dates = dict(method="dates", kwargs=dict(start="2024-01-01", end="2024-12-31", date_format="%Y-%m-%d"))
+  dates = dict(method="date_text", start="2024-01-01", end="2024-12-31", date_format="%Y-%m-%d")
   return {**rand_spec_all_methods, "day": dates}
 
 
@@ -242,7 +242,7 @@ def test_callable_spec_is_evaluated_once_per_get_df_and_per_microbatch():
   calls = []
   def spec():
     calls.append(1)
-    return {"n": dict(method="integers", kwargs=dict(min=0, max=9))}
+    return {"n": dict(method="integer", min=0, max=9)}
   gen = DataGenerator(spec, seed=1).size(2)
   gen.get_df()
   assert len(calls) == 2
@@ -252,11 +252,11 @@ def test_callable_spec_is_evaluated_once_per_get_df_and_per_microbatch():
 
 
 @pytest.mark.parametrize("method, expected", [
-  ("dates", {"2024-01-01"}),
-  ("unix_timestamps", set(range(1704067200, 1704153600))),
+  ("date_text", {"2024-01-01"}),
+  ("epoch_seconds", set(range(1704067200, 1704153600))),
 ])
 def test_documented_date_spec_without_date_format_generates(method, expected):
-  spec = {"d": {"method": method, "kwargs": {"start": "2024-01-01", "end": "2024-01-02"}}}
+  spec = {"d": {"method": method, "start": "2024-01-01", "end": "2024-01-02"}}
   df = DataGenerator(spec, seed=1).size(1000).get_df()
   assert len(df) == 1000
   assert set(df["d"].tolist()) <= expected
@@ -264,18 +264,18 @@ def test_documented_date_spec_without_date_format_generates(method, expected):
 
 def test_modifier_zero_rates_are_bit_identical_and_consume_no_rng():
   plain = {
-    "fixed": {"method": "constant", "kwargs": {"value": 1}},
-    "draw": {"method": "integers", "kwargs": {"min": 0, "max": 100}},
+    "fixed": {"method": "constant", "value": 1},
+    "draw": {"method": "integer", "min": 0, "max": 100},
   }
   modified = {
     "fixed": {
       "method": "constant",
-      "kwargs": {"value": 1},
+      "value": 1,
       "anomaly_rate": 0,
       "anomaly_values": [99],
       "null_rate": 0,
     },
-    "draw": {"method": "integers", "kwargs": {"min": 0, "max": 100}},
+    "draw": {"method": "integer", "min": 0, "max": 100},
   }
 
   expected = DataGenerator(plain, seed=2026).size(12).get_df()
@@ -288,7 +288,7 @@ def test_modifier_active_rates_leave_global_numpy_state_untouched():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": 1},
+      "value": 1,
       "anomaly_rate": 0.5,
       "anomaly_values": [90, 91],
       "null_rate": 0.5,
@@ -305,7 +305,7 @@ def test_modifier_seeded_anomaly_mask_and_values_match_literal():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": 1},
+      "value": 1,
       "anomaly_rate": 0.5,
       "anomaly_values": [90, 91],
     }
@@ -323,8 +323,8 @@ def test_modifier_seeded_anomaly_mask_and_values_match_literal():
 def test_modifier_anomaly_rate_one_replaces_every_non_null_row_without_widening():
   spec = {
     "value": {
-      "method": "integers",
-      "kwargs": {"min": 1, "max": 2, "int_type": "int8"},
+      "method": "integer",
+      "min": 1, "max": 2, "int_type": "int8",
       "anomaly_rate": 1,
       "anomaly_values": [7],
     }
@@ -341,7 +341,7 @@ def test_modifier_anomaly_write_never_touches_caller_array_or_sibling_column():
   caller = np.arange(5, dtype=np.int64)
   spec = {
     "value": {
-      "method": "constant", "kwargs": {"value": 0},
+      "method": "constant", "value": 0,
       "anomaly_rate": 1, "anomaly_values": [-1],
     }
   }
@@ -363,7 +363,7 @@ def test_modifier_anomaly_accepts_compatible_object_scalars(source, anomaly, exp
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": source},
+      "value": source,
       "anomaly_rate": 1,
       "anomaly_values": [anomaly],
     }
@@ -379,7 +379,7 @@ def test_modifier_null_mask_runs_last_and_wins_on_overlap():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": 1},
+      "value": 1,
       "anomaly_rate": 0.5,
       "anomaly_values": [90, 91],
       "null_rate": 0.5,
@@ -399,7 +399,7 @@ def test_modifier_single_column_alias_uses_generated_name_for_anomaly_and_null()
   spec = {
     "source": {
       "method": "constant",
-      "kwargs": {"value": 1},
+      "value": 1,
       "cols": ["target"],
       "anomaly_rate": 0.5,
       "anomaly_values": [90, 91],
@@ -424,7 +424,7 @@ def test_modifier_default_text_nulls_are_pd_na_in_arrow_string():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": "fixed"},
+      "value": "fixed",
       "null_rate": 1,
     }
   }
@@ -439,7 +439,7 @@ def test_modifier_transformed_string_nulls_are_pd_na():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": "fixed"},
+      "value": "fixed",
       "null_rate": 1,
     }
   }
@@ -459,8 +459,8 @@ def test_modifier_pipeline_orders_embedded_global_then_anomaly():
   spec = {
     "value": {
       "method": "constant",
-      "kwargs": {"value": 1},
-      "transformers": [lambda value: value + 1],
+      "value": 1,
+      "apply": [lambda value: value + 1],
       "anomaly_rate": 0.5,
       "anomaly_values": [99],
     }
@@ -478,12 +478,12 @@ def test_modifier_pipeline_orders_embedded_global_then_anomaly():
 
 
 @pytest.mark.parametrize("method, kwargs, transformers, expected_dtype", [
-  ("integers", {"min": -2, "max": 2, "int_type": "int8"}, [], "Int8"),
-  ("integers", {"min": 0, "max": 2, "int_type": "uint16"}, [], "UInt16"),
-  ("booleans", {"true_prob": 0.5}, [], "boolean"),
-  ("floats", {"min": -1, "max": 1, "decimals": 2}, [], "float64"),
+  ("integer", {"min": -2, "max": 2, "int_type": "int8"}, [], "Int8"),
+  ("integer", {"min": 0, "max": 2, "int_type": "uint16"}, [], "UInt16"),
+  ("boolean", {"true_rate": 0.5}, [], "boolean"),
+  ("float", {"min": -1, "max": 1, "decimals": 2}, [], "float64"),
   (
-    "dates",
+    "date_text",
     {"start": "2026-01-01", "end": "2026-01-02", "date_format": "%Y-%m-%d"},
     [pd.Timestamp],
     f"datetime64[{natural_datetime_unit()}]",
@@ -493,9 +493,9 @@ def test_modifier_pipeline_orders_embedded_global_then_anomaly():
 def test_modifier_null_rate_one_uses_dtype_specific_missing_values(
   method, kwargs, transformers, expected_dtype,
 ):
-  column = {"method": method, "kwargs": kwargs, "null_rate": 1}
+  column = {"method": method, **kwargs, "null_rate": 1}
   if transformers:
-    column["transformers"] = transformers
+    column["apply"] = transformers
 
   series = DataGenerator({"value": column}, seed=2026).size(4).get_df()["value"]
 
@@ -504,7 +504,7 @@ def test_modifier_null_rate_one_uses_dtype_specific_missing_values(
 
 
 def test_modifier_pipeline_refuses_global_transformer_row_count_change():
-  spec = {"value": {"method": "constant", "kwargs": {"value": 1}}}
+  spec = {"value": {"method": "constant", "value": 1}}
   caught = None
   try:
     DataGenerator(spec, seed=2026).transformers(
@@ -519,8 +519,8 @@ def test_modifier_pipeline_refuses_global_transformer_row_count_change():
 def test_modifier_anomaly_compatibility_is_checked_after_transformers():
   spec = {
     "value": {
-      "method": "integers",
-      "kwargs": {"min": 0, "max": 2},
+      "method": "integer",
+      "min": 0, "max": 2,
       "anomaly_rate": 1,
       "anomaly_values": [99],
     }
@@ -537,9 +537,9 @@ def test_modifier_anomaly_compatibility_is_checked_after_transformers():
 
 
 @pytest.mark.parametrize("method, kwargs, anomaly", [
-  ("integers", {"min": -2, "max": 2, "int_type": "int8"}, 1.5),
-  ("integers", {"min": 0, "max": 2, "int_type": "uint8"}, 256),
-  ("booleans", {"true_prob": 0.5}, 1),
+  ("integer", {"min": -2, "max": 2, "int_type": "int8"}, 1.5),
+  ("integer", {"min": 0, "max": 2, "int_type": "uint8"}, 256),
+  ("boolean", {"true_rate": 0.5}, 1),
 ])
 def test_modifier_anomaly_refuses_values_that_cannot_preserve_the_series_dtype(
   method, kwargs, anomaly,
@@ -547,7 +547,7 @@ def test_modifier_anomaly_refuses_values_that_cannot_preserve_the_series_dtype(
   spec = {
     "value": {
       "method": method,
-      "kwargs": kwargs,
+      **kwargs,
       "anomaly_rate": 1,
       "anomaly_values": [anomaly],
     }
@@ -563,25 +563,25 @@ def test_modifier_anomaly_refuses_values_that_cannot_preserve_the_series_dtype(
 
 # Golden seeded outputs: seed 42, 10**3 rows, UTC run. A deliberate output change rewrites its line here, the commit body saying why.
 GOLDEN_SHA256 = {
-  "integers": "d108cc57c252246178d2059059b6e3bb339875fb8e12266d69ed7603595bc84e",
-  "int_zfilled": "6670b20fc7dda0ee709e19b41dd7fe16c40c153d3fb6e90f8f5d2f60c1c5b0b6",
-  "floats": "26b0243ae4bcec3e3fe1920030635f2c3fd43534f15de247c1cb835595f77781",
-  "floats_normal": "af37f525b9a1b9afc901fdef7b1830e8b4df4cc531a4e6533779c67740c28d91",
+  "integer": "d108cc57c252246178d2059059b6e3bb339875fb8e12266d69ed7603595bc84e",
+  "digit_string": "6670b20fc7dda0ee709e19b41dd7fe16c40c153d3fb6e90f8f5d2f60c1c5b0b6",
+  "float": "26b0243ae4bcec3e3fe1920030635f2c3fd43534f15de247c1cb835595f77781",
+  "normal": "af37f525b9a1b9afc901fdef7b1830e8b4df4cc531a4e6533779c67740c28d91",
   "exponential": "9b3e087a999e59d1550a2b0a80cc8a2797f722d5387e2e9a27c472283ceae806",
   "lognormal": "bc6fe04a760b73f798f4ab99515a48b0bb4976ddca229af92a187f98bb5e3f5a",
   "poisson": "ed7fb8e124ac8d4995d88657d0a616772732ce9100c260f396efe99091b3efac",
   "zipf": "a494c3a72a8b9d669948842a7c2dbfc880ae40d75e69a9a377ab5861acea9abd",
   "constant": "68a0959e5b03e1ce29df5d9238b1499c66228bff6fced2572bf9dd2656957820",
-  "distincts": "92b1b0a9e930211a1ab5790120476ee806c7d2f382ca6755404c55ba2d67b4a7",
-  "distincts_prop": "ae9a009725d16e7872186e46c0d127307e833e9e4485f0a13b02db9eebbd07c4",
-  "unix_timestamps": "8fe07f25b05e64e63f5de49acff686fd9ab7d2192e5a13fa335ce3225b063c00",
+  "choice": "92b1b0a9e930211a1ab5790120476ee806c7d2f382ca6755404c55ba2d67b4a7",
+  "weighted_choice": "ae9a009725d16e7872186e46c0d127307e833e9e4485f0a13b02db9eebbd07c4",
+  "epoch_seconds": "8fe07f25b05e64e63f5de49acff686fd9ab7d2192e5a13fa335ce3225b063c00",
   "uuid4": "e63a14fc7eedbb14416bb93cd4f0ab7ba48c720746e16013c25c185840549c81",
-  "booleans": "e287c4b21bc169c50124c07c7ecd7cff63e126266c5bd225eab474a85974d226",
-  "dates": "59b84bdd683f070af6da592de115ab2a27c6870a04a3eb5c5a24863fc61b5b23",
-  "distincts_map": "57dc0a71098c0c1be616a99527a8dc5a26a07e2efac2ef4ea870f2a003fe86a6",
-  "distincts_multi_map": "6893a18e8c5a87f41acb03b2aed49f5ee0b2bbfaa3ed0ed87e52a22330be60bf",
-  "distincts_map_prop": "cdb26ac3335a7cf963388b3635c86ecf37b9d5da7b90404e214448b671b3d41c",
-  "complex_distincts": "fe22a4b0de1de76063f4e1c8d07fd6b2662fffd158c5f1303373615245c3236c",
+  "boolean": "e287c4b21bc169c50124c07c7ecd7cff63e126266c5bd225eab474a85974d226",
+  "date_text": "59b84bdd683f070af6da592de115ab2a27c6870a04a3eb5c5a24863fc61b5b23",
+  "choice_map": "57dc0a71098c0c1be616a99527a8dc5a26a07e2efac2ef4ea870f2a003fe86a6",
+  "choice_levels": "6893a18e8c5a87f41acb03b2aed49f5ee0b2bbfaa3ed0ed87e52a22330be60bf",
+  "weighted_choice_map": "cdb26ac3335a7cf963388b3635c86ecf37b9d5da7b90404e214448b671b3d41c",
+  "compose": "fe22a4b0de1de76063f4e1c8d07fd6b2662fffd158c5f1303373615245c3236c",
 }
 
 
@@ -611,13 +611,13 @@ def test_golden_multi_column_draw_order():
 def test_every_generated_text_column_is_arrow():
   from benchmarks.speed import COLS, SAMPLE_KWARGS
   arrow = pd.ArrowDtype(pa.string())
-  text = ["int_zfilled", "distincts", "distincts_prop", "uuid4", "dates", "complex_distincts"]
-  spec = {m: {"method": m, "kwargs": SAMPLE_KWARGS[m]} for m in text}
-  spec["constant"] = {"method": "constant", "kwargs": {"value": "x"}}
+  text = ["digit_string", "choice", "weighted_choice", "uuid4", "date_text", "compose"]
+  spec = {m: {"method": m, **SAMPLE_KWARGS[m]} for m in text}
+  spec["constant"] = {"method": "constant", "value": "x"}
   for m, cols in COLS.items():
-    spec[m] = {"method": m, "cols": [f"{m}_{c}" for c in cols], "kwargs": SAMPLE_KWARGS[m]}
-  spec["pk"] = {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1, "format": "id-{}"}}
-  spec["fk"] = {"method": "fk", "kwargs": {"parent": spec["pk"], "parent_size": 10}}
+    spec[m] = {"method": m, "cols": [f"{m}_{c}" for c in cols], **SAMPLE_KWARGS[m]}
+  spec["pk"] = {"method": "pk", "style": "sequence", "start": 1, "step": 1, "format": "id-{}"}
+  spec["fk"] = {"method": "fk", "parent": spec["pk"], "parent_size": 10}
   df = DataGenerator(spec, seed=1).size(20).get_df()
   expected = {m: arrow for m in text + ["constant", "pk", "fk"]}
   expected.update({f"{m}_{c}": arrow for m, cols in COLS.items() for c in cols})
@@ -626,13 +626,13 @@ def test_every_generated_text_column_is_arrow():
 
 def test_non_text_columns_keep_dtype_and_mixed_text_is_arrow():
   spec = {
-    "i": {"method": "integers", "kwargs": {"min": 0, "max": 9, "int_type": "int64"}},
-    "f": {"method": "floats", "kwargs": {"min": 0, "max": 9, "decimals": 2}},
-    "b": {"method": "booleans", "kwargs": {"true_prob": 0.5}},
-    "k": {"method": "constant", "kwargs": {"value": 1}},
-    "pk": {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}},
-    "ts": {"method": "unix_timestamps", "kwargs": {"start": "2020-01-01", "end": "2020-12-31", "date_format": "%Y-%m-%d"}},
-    "mixed": {"method": "distincts_prop", "kwargs": {"distincts": {"a": 1, 2: 1}}},
+    "i": {"method": "integer", "min": 0, "max": 9, "int_type": "int64"},
+    "f": {"method": "float", "min": 0, "max": 9, "decimals": 2},
+    "b": {"method": "boolean", "true_rate": 0.5},
+    "k": {"method": "constant", "value": 1},
+    "pk": {"method": "pk", "style": "sequence", "start": 1, "step": 1},
+    "ts": {"method": "epoch_seconds", "start": "2020-01-01", "end": "2020-12-31", "date_format": "%Y-%m-%d"},
+    "mixed": {"method": "weighted_choice", "weights": {"a": 1, 2: 1}},
   }
   df = DataGenerator(spec, seed=1).size(20).get_df()
   assert df.dtypes.astype(str).to_dict() == {
@@ -641,7 +641,7 @@ def test_non_text_columns_keep_dtype_and_mixed_text_is_arrow():
 
 
 def test_text_null_rate_writes_pd_na_and_keeps_arrow():
-  spec = {"v": {"method": "constant", "kwargs": {"value": "fixed"}, "null_rate": 0.5}}
+  spec = {"v": {"method": "constant", "value": "fixed", "null_rate": 0.5}}
 
   series = DataGenerator(spec, seed=2026).size(8).get_df()["v"]
 
@@ -651,7 +651,7 @@ def test_text_null_rate_writes_pd_na_and_keeps_arrow():
 
 
 def test_text_anomaly_rate_keeps_arrow():
-  spec = {"v": {"method": "constant", "kwargs": {"value": "fixed"}, "anomaly_rate": 0.5, "anomaly_values": ["odd"]}}
+  spec = {"v": {"method": "constant", "value": "fixed", "anomaly_rate": 0.5, "anomaly_values": ["odd"]}}
 
   series = DataGenerator(spec, seed=2026).size(8).get_df()["v"]
 
@@ -661,14 +661,14 @@ def test_text_anomaly_rate_keeps_arrow():
 
 def test_stream_dict_text_null_is_python_none():
   from itertools import islice
-  spec = {"v": {"method": "constant", "kwargs": {"value": "fixed"}, "null_rate": 0.5}}
+  spec = {"v": {"method": "constant", "value": "fixed", "null_rate": 0.5}}
 
   rows = list(islice(DataGenerator(spec, seed=2026).size(8).stream_dict(1000, 1000), 8))
 
   assert [r["v"] for r in rows] == ["fixed", None, None, "fixed", None, None, "fixed", "fixed"]
 
 
-SIZE_SPEC = {"v": {"method": "constant", "kwargs": {"value": 1}}}
+SIZE_SPEC = {"v": {"method": "constant", "value": 1}}
 UNSET_SIZE = "No size set: call .size(n) with an int or a callable returning one."
 BAD_SIZES = [
   (-5, "size must be a non-negative integer, got -5"),
@@ -714,50 +714,64 @@ def test_unset_size_stream_dict_raises_the_literal_message():
   assert str(stream_error.value) == UNSET_SIZE
 
 
-_TWO = {"method": "distincts", "kwargs": {"distincts": ["1", "2"]}}
+_TWO = {"method": "choice", "values": ["1", "2"]}
 VALIDATED_BUT_UNGENERABLE = {
-  "dates_bad_format": {"d": {"method": "dates", "kwargs": {"start": "01/01/2020", "end": "2023-01-01"}}},
-  "dates_start_after_end": {"d": {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2023-01-01"}}},
-  "unix_bad_date": {"u": {"method": "unix_timestamps", "kwargs": {"start": "2020-13-45", "end": "2021-01-01"}}},
-  "prop_all_zero": {"c": {"method": "distincts_prop", "kwargs": {"distincts": {"a": 0, "b": 0}}}},
-  "distincts_mixed_types": {"c": {"method": "distincts", "kwargs": {"distincts": ["a", 1]}}},
-  "complex_multichar_replacement": {"c": {"method": "complex_distincts", "kwargs": {
-    "pattern": "ab-ab", "replacement": "ab", "templates": [_TWO, _TWO]}}},
+  "dates_bad_format": {"d": {"method": "date_text", "start": "01/01/2020", "end": "2023-01-01"}},
+  "dates_start_after_end": {"d": {"method": "date_text", "start": "2024-01-01", "end": "2023-01-01"}},
+  "unix_bad_date": {"u": {"method": "epoch_seconds", "start": "2020-13-45", "end": "2021-01-01"}},
+  "prop_all_zero": {"c": {"method": "weighted_choice", "weights": {"a": 0, "b": 0}}},
+  "distincts_mixed_types": {"c": {"method": "choice", "values": ["a", 1]}},
+  "complex_multichar_replacement": {"c": {"method": "compose", "pattern": "ab-ab", "slot": "ab", "parts": [_TWO, _TWO]}},
 }
-ANOMALY_SPEC = {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9},
+ANOMALY_SPEC = {"a": {"method": "integer", "min": 0, "max": 9,
                       "anomaly_rate": 0.1, "anomaly_values": ["x"]}}
-FK_NO_PARENT_AT_ROW_0 = {"parent_id": {"method": "fk", "kwargs": {
-  "parent": {"method": "pk", "kwargs": {"start": 1}}, "parent_size": 10,
-  "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}}
-CONSTRUCTION_REFUSALS = {
-  **{name: (spec, next(iter(spec))) for name, spec in VALIDATED_BUT_UNGENERABLE.items()},
-  "anomaly_values_dtype": (ANOMALY_SPEC, "a"),
-  "anomaly_values_dtype_empty_transformers": ({"a": {**ANOMALY_SPEC["a"], "anomaly_rate": 0.5, "transformers": []}}, "a"),
-  "fk_born_before_no_parent_at_row_0": (FK_NO_PARENT_AT_ROW_0, "parent_id"),
+FK_NO_PARENT_AT_ROW_0 = {"parent_id": {"method": "fk", "parent": {"method": "pk", "start": 1}, "parent_size": 10,
+  "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}
+UNGENERABLE_RECORDS = {
+  "dates_bad_format": ("out_of_domain", "d.start"),
+  "dates_start_after_end": ("out_of_domain", "d.end"),
+  "unix_bad_date": ("out_of_domain", "u.start"),
+  "prop_all_zero": ("out_of_domain", "c.weights"),
+  "distincts_mixed_types": ("out_of_domain", "c.values"),
+  "complex_multichar_replacement": ("out_of_domain", "c.slot"),
 }
-VALID_SPEC = {"v": {"method": "constant", "kwargs": {"value": 1}}}
+CONSTRUCTION_REFUSALS = {
+  **{name: (spec, [UNGENERABLE_RECORDS[name]]) for name, spec in VALIDATED_BUT_UNGENERABLE.items()},
+  "anomaly_values_dtype": (ANOMALY_SPEC, [("cannot_generate", "a")]),
+  "anomaly_values_dtype_empty_transformers": ({"a": {**ANOMALY_SPEC["a"], "anomaly_rate": 0.5, "apply": []}}, [("cannot_generate", "a")]),
+  "fk_born_before_no_parent_at_row_0": (FK_NO_PARENT_AT_ROW_0, [("cannot_generate", "parent_id")]),
+}
 
 
-@pytest.mark.parametrize("spec, column", CONSTRUCTION_REFUSALS.values(), ids=CONSTRUCTION_REFUSALS)
-def test_validated_spec_that_cannot_generate_is_refused_at_construction(spec, column):
-  with pytest.raises(SpecValidationError, match=column):
+def _records(error):
+  return [(e["code"], e["path"]) for e in error.value.errors]
+VALID_SPEC = {"v": {"method": "constant", "value": 1}}
+
+
+@pytest.mark.parametrize("spec, expected", CONSTRUCTION_REFUSALS.values(), ids=CONSTRUCTION_REFUSALS)
+def test_validated_spec_that_cannot_generate_is_refused_at_construction(spec, expected):
+  with pytest.raises(SpecValidationError) as error:
     DataGenerator(spec, seed=1)
+  assert _records(error) == expected
 
 
-@pytest.mark.parametrize("bad, column", [CONSTRUCTION_REFUSALS[n] for n in VALIDATED_BUT_UNGENERABLE], ids=list(VALIDATED_BUT_UNGENERABLE))
-def test_callable_spec_gone_bad_is_refused_at_each_call_that_evaluates_it(bad, column, tmp_path):
+@pytest.mark.parametrize("bad, expected", [CONSTRUCTION_REFUSALS[n] for n in VALIDATED_BUT_UNGENERABLE], ids=list(VALIDATED_BUT_UNGENERABLE))
+def test_callable_spec_gone_bad_is_refused_at_each_call_that_evaluates_it(bad, expected, tmp_path):
   current = {"spec": VALID_SPEC}
   generator = DataGenerator(lambda: current["spec"], seed=1).size(3)
   assert len(generator.get_df()) == 3
   current["spec"] = bad
   out = tmp_path / "out.csv"
 
-  with pytest.raises(SpecValidationError, match=column):
+  with pytest.raises(SpecValidationError) as error:
     generator.get_df()
-  with pytest.raises(SpecValidationError, match=column):
+  assert _records(error) == expected
+  with pytest.raises(SpecValidationError) as error:
     generator.write.format("csv").save(str(out))
-  with pytest.raises(SpecValidationError, match=column):
+  assert _records(error) == expected
+  with pytest.raises(SpecValidationError) as error:
     next(generator.stream_dict(1000, 1000))
+  assert _records(error) == expected
   assert not out.exists()
 
 
@@ -776,9 +790,9 @@ def _chunked(spec, seed=11, parts=10, rows=100):
 
 
 def test_column_values_are_independent_of_other_columns():
-  a = {"method": "integers", "kwargs": {"min": 0, "max": 10**6, "int_type": "int64"}}
-  b = {"method": "floats_normal", "kwargs": {"mean": 0, "std": 10**6, "decimals": 2}}
-  c = {"method": "distincts", "kwargs": {"distincts": ["A", "B", "C", "D", "E"]}}
+  a = {"method": "integer", "min": 0, "max": 10**6, "int_type": "int64"}
+  b = {"method": "normal", "mean": 0, "std": 10**6, "decimals": 2}
+  c = {"method": "choice", "values": ["A", "B", "C", "D", "E"]}
   expected = {k: oracle.column(5, k, 200, v) for k, v in {"a": a, "b": b, "c": c}.items()}
   layouts = {
     "append": {"a": a, "b": b, "c": c},
@@ -796,7 +810,7 @@ def test_column_values_are_independent_of_other_columns():
 
 
 def test_non_str_spec_key_streams_differ_from_its_text_key():
-  col = {"method": "integers", "kwargs": {"min": 0, "max": 10**6, "int_type": "int64"}}
+  col = {"method": "integer", "min": 0, "max": 10**6, "int_type": "int64"}
   got = _rows(DataGenerator({1: col, "1": col}, seed=5).size(50).get_df())
   assert got == {1: oracle.column(5, 1, 50, col), "1": oracle.column(5, "1", 50, col)}
   assert got[1] != got["1"]
@@ -804,14 +818,14 @@ def test_non_str_spec_key_streams_differ_from_its_text_key():
 
 @pytest.mark.parametrize("method", sorted(oracle.THIRTEEN))
 def test_chunked_get_df_equals_one_call_for_the_thirteen_methods(method):
-  spec = {"c": {"method": method, "kwargs": oracle.THIRTEEN[method]}}
+  spec = {"c": {"method": method, **oracle.THIRTEEN[method]}}
   one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
   assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
 
 
 @pytest.mark.parametrize("method", sorted(oracle.ANOMALIES))
 def test_chunked_get_df_equals_one_call_with_null_and_anomaly_rate(method):
-  spec = {"c": {"method": method, "kwargs": oracle.THIRTEEN[method], "null_rate": 0.2,
+  spec = {"c": {"method": method, **oracle.THIRTEEN[method], "null_rate": 0.2,
                 "anomaly_rate": 0.1, "anomaly_values": oracle.ANOMALIES[method]}}
   one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
   assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
@@ -821,10 +835,10 @@ def test_chunked_get_df_equals_one_call_with_null_and_anomaly_rate(method):
 @pytest.mark.parametrize("fmt", ["csv", "parquet"])
 def test_max_rows_per_batch_files_equal_get_df(fmt, tmp_path):
   spec = {
-    "i": {"method": "integers", "kwargs": oracle.THIRTEEN["integers"], "null_rate": 0.2},
-    "f": {"method": "floats_normal", "kwargs": oracle.THIRTEEN["floats_normal"]},
-    "d": {"method": "distincts", "kwargs": oracle.THIRTEEN["distincts"]},
-    "u": {"method": "uuid4", "kwargs": {}},
+    "i": {"method": "integer", **oracle.THIRTEEN["integer"], "null_rate": 0.2},
+    "f": {"method": "normal", **oracle.THIRTEEN["normal"]},
+    "d": {"method": "choice", **oracle.THIRTEEN["choice"]},
+    "u": {"method": "uuid4"},
   }
   expected = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
   path = tmp_path / f"out.{fmt}"

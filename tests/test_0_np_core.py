@@ -728,7 +728,7 @@ def test_rounding_never_turns_a_finite_draw_into_inf(method, kwargs):
 def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expected_dtype):
   try:
     result = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": value}}
+      "constant": {"method": "constant", "value": value}
     }, seed=14).size(3).get_df()["constant"]
   except (ColumnGenerationError, KeyError) as error:
     result = error
@@ -739,11 +739,11 @@ def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expe
 
 
 def test_constant_consumes_no_rng_and_does_not_change_seeded_columns():
-  random_column = {"method": "integers", "kwargs": {"min": 0, "max": 10}}
+  random_column = {"method": "integer", "min": 0, "max": 10}
   without_constant = DataGenerator({"random": random_column}, seed=15).size(100).get_df()
   try:
     with_constant = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": "fixed"}},
+      "constant": {"method": "constant", "value": "fixed"},
       "random": random_column,
     }, seed=15).size(100).get_df()
   except (ColumnGenerationError, KeyError) as error:

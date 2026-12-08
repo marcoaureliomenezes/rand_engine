@@ -15,7 +15,7 @@ from rand_engine.validators.exceptions import RandEngineError
 PK_SPEC = {
     "id": {
         "method": "pk",
-        "kwargs": {"style": "sequence", "start": 0, "step": 1},
+        "style": "sequence", "start": 0, "step": 1,
     }
 }
 
@@ -164,9 +164,7 @@ def test_csv_timezone_batches_keep_one_text_carrier_across_null_layouts(
     spec = {
         "event_at": {
             "method": "constant",
-            "kwargs": {
-                "value": datetime(2024, 1, 1, 12, 30, tzinfo=timezone.utc)
-            },
+            "value": datetime(2024, 1, 1, 12, 30, tzinfo=timezone.utc),
             "null_rate": 0.5,
         }
     }
@@ -288,8 +286,8 @@ def test_zero_row_partitions_are_typed_without_generation_pipeline_calls(tmp_pat
 
     spec = {
         "value": {
-            "method": "integers",
-            "kwargs": {"min": 0, "max": 9, "int_type": "int8"},
+            "method": "integer",
+            "min": 0, "max": 9, "int_type": "int8",
         }
     }
     error = _save(
@@ -322,7 +320,7 @@ def test_indeterminate_empty_transform_fails_without_call_or_destination_mutatio
         calls.append(len(frame))
         return frame.assign(value=frame["value"].map(object))
 
-    spec = {"value": {"method": "constant", "kwargs": {"value": "x"}}}
+    spec = {"value": {"method": "constant", "value": "x"}}
     error = _save(
         DataGenerator(spec).transformers([arbitrary_transform]).size(0),
         path,
@@ -368,7 +366,7 @@ def test_schema_drift_fails_before_replacing_existing_destination(tmp_path):
 @pytest.mark.parametrize("format_type", ["csv", "parquet"])
 def test_unbatched_save_accepts_transformer_added_null_column(tmp_path, format_type):
     path = tmp_path / "rows"
-    spec = {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+    spec = {"a": {"method": "integer", "min": 0, "max": 9}}
 
     error = _save(
         DataGenerator(spec, seed=1)
@@ -391,7 +389,7 @@ def test_unbatched_save_accepts_transformer_added_null_column(tmp_path, format_t
 
 def test_unbatched_json_save_keeps_transformer_added_null_column(tmp_path):
     path = tmp_path / "rows"
-    spec = {"a": {"method": "constant", "kwargs": {"value": 1}}}
+    spec = {"a": {"method": "constant", "value": 1}}
 
     error = _save(
         DataGenerator(spec).size(2).transformers([lambda df: df.assign(note=None)]),
@@ -424,7 +422,7 @@ def test_callable_spec_is_evaluated_once_per_final_file(
 
     def counting_spec():
         calls.append(len(calls) + 1)
-        return {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}}
+        return {"a": {"method": "integer", "min": 0, "max": 9}}
 
     error = _save(
         DataGenerator(counting_spec, seed=2).size(size),
@@ -438,40 +436,38 @@ def test_callable_spec_is_evaluated_once_per_final_file(
 
 
 ALL_METHODS_SPEC = {
-    "uuid": {"method": "uuid4", "kwargs": {}},
-    "code": {"method": "int_zfilled", "kwargs": {"length": 8}},
-    "day": {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"}},
+    "uuid": {"method": "uuid4"},
+    "code": {"method": "digit_string", "length": 8},
+    "day": {"method": "date_text", "start": "2024-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"},
     "ip": {
-        "method": "complex_distincts",
-        "kwargs": {
-            "pattern": "x.x.x.x",
-            "replacement": "x",
-            "templates": [
-                {"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}},
-                {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-                {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-                {"method": "integers", "kwargs": {"min": 1, "max": 254}},
-            ],
-        },
+        "method": "compose",
+        "pattern": "x.x.x.x",
+        "slot": "x",
+        "parts": [
+            {"method": "choice", "values": ["192", "172", "10"]},
+            {"method": "integer", "min": 0, "max": 255},
+            {"method": "integer", "min": 0, "max": 255},
+            {"method": "integer", "min": 1, "max": 254},
+        ],
     },
     "device_os": {
-        "method": "distincts_map",
+        "method": "choice_map",
         "cols": ["device", "os"],
-        "kwargs": {"distincts": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}},
+        "map": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]},
     },
     "trade_details": {
-        "method": "distincts_map_prop",
+        "method": "weighted_choice_map",
         "cols": ["trade_type", "trade_side"],
-        "kwargs": {"distincts": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}},
+        "map": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]},
     },
     "company_data": {
-        "method": "distincts_multi_map",
+        "method": "choice_levels",
         "cols": ["industry", "sub_industry", "company_size"],
-        "kwargs": {"distincts": {"tech": [["software", "hardware"], ["small", "medium", "large"]]}},
+        "map": {"tech": [["software", "hardware"], ["small", "medium", "large"]]},
     },
-    "category": {"method": "distincts", "kwargs": {"distincts": ["A", "B", "C"]}},
-    "tier": {"method": "distincts_prop", "kwargs": {"distincts": {"gold": 10, "silver": 30, "bronze": 60}}},
-    "fixed": {"method": "constant", "kwargs": {"value": "fixed"}},
+    "category": {"method": "choice", "values": ["A", "B", "C"]},
+    "tier": {"method": "weighted_choice", "weights": {"gold": 10, "silver": 30, "bronze": 60}},
+    "fixed": {"method": "constant", "value": "fixed"},
 }
 TEXT_COLUMNS = [
     "uuid", "code", "day", "ip", "device", "os", "trade_type", "trade_side",

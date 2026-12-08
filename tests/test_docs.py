@@ -113,24 +113,19 @@ def skill_method_table() -> dict[str, str]:
 
 def spark_outcome(spec) -> str:
   """How Spark validation treats a spec, in the table's vocabulary."""
-  from rand_engine.validators.common_validator import CommonValidator
-  from rand_engine.validators.exceptions import SpecValidationError
-  try:
-    CommonValidator.validate_spark_and_raise({"c": dict(spec)})
-  except SpecValidationError:
-    return "refused"
-  return "yes"
+  from rand_engine.validators.spec_validator import check
+  return "refused" if check({"c": dict(spec)}, "spark") else "yes"
 
 
 def test_skill_method_table_lists_every_method():
   """SKILL.md's method table names exactly the methods of METHOD_CATALOG."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
   assert set(skill_method_table()) == set(METHOD_CATALOG)
 
 
 def test_skill_method_table_spark_column_is_what_validation_does():
   """Each row's Spark cell (yes / refused) is the outcome of Spark validation of that method's catalog example."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
   claimed = skill_method_table()
   assert set(claimed.values()) <= {"yes", "refused"}
   actual = {name: spark_outcome(spec.example) for name, spec in METHOD_CATALOG.items()}
@@ -306,8 +301,8 @@ def test_data_generator_doc_shows_modifier_and_negative_decimals_refusals(tmp_pa
   """The guide's executed blocks refuse a modifier on pk and on a multi-column map, and negative decimals on exponential or lognormal."""
   refused = [c for spec, raised in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch) if raised for c in spec.values()]
   modified = {c["method"] for c in refused if "null_rate" in c or "anomaly_rate" in c}
-  assert "pk" in modified and modified & {"distincts_map", "distincts_map_prop", "distincts_multi_map"}
-  assert {c["method"] for c in refused if c.get("kwargs", {}).get("decimals", 0) < 0} & {"exponential", "lognormal"}
+  assert "pk" in modified and modified & {"choice_map", "weighted_choice_map", "choice_levels"}
+  assert {c["method"] for c in refused if c.get("decimals", 0) < 0} & {"exponential", "lognormal"}
 
 
 def test_spark_doc_runs_the_refusal_of_new_methods():
@@ -319,10 +314,14 @@ def test_spark_doc_runs_the_refusal_of_new_methods():
 
 def test_human_and_skill_method_inventories_match_the_catalog_parameters():
   """Both method tables separate the catalog's kwargs from top-level column fields."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
 
   expected = {
-      method: (frozenset(entry.required), frozenset(entry.optional), frozenset({"cols"}) if entry.requires_cols else frozenset())
+      method: (
+          frozenset(p.name for p in entry.params if p.required),
+          frozenset(p.name for p in entry.params if not p.required),
+          frozenset({"cols"}) if entry.cols_required else frozenset(),
+      )
       for method, entry in METHOD_CATALOG.items()
   }
   human = method_parameter_rows(
@@ -339,7 +338,7 @@ def test_human_and_skill_method_inventories_match_the_catalog_parameters():
 
 def test_spark_method_inventory_matches_live_validation():
   """The human Spark table records every catalog method's current validation outcome."""
-  from rand_engine.validators.method_specs import METHOD_CATALOG
+  from rand_engine.validators.catalog import METHOD_CATALOG
 
   match = re.search(
       r"^\| Method \| Spark \|\n\|[-| ]+\n((?:\|.*\n)+)",
@@ -380,13 +379,13 @@ def documented_spark_specs(name, tmp_path, monkeypatch):
   return seen
 
 
-def test_data_generator_doc_executes_int_zfilled_boundaries(tmp_path, monkeypatch):
-  """The pandas guide executes both accepted and refused int_zfilled lengths."""
+def test_data_generator_doc_executes_digit_string_boundaries(tmp_path, monkeypatch):
+  """The pandas guide executes both accepted and refused digit_string lengths."""
   outcomes = {
-      column["kwargs"]["length"]: refused
+      column["length"]: refused
       for spec, refused in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch)
       for column in spec.values()
-      if column["method"] == "int_zfilled"
+      if column["method"] == "digit_string"
   }
   assert {length: outcomes.get(length) for length in (1, 18, 0, 19)} == {
       1: False, 18: False, 0: True, 19: True,
@@ -401,20 +400,20 @@ def test_spark_doc_executes_integer_boundaries(tmp_path, monkeypatch, spark_sess
       for column in spec.values()
   ]
   assert {
-      (column["method"], tuple(sorted(column["kwargs"].items()))): refused
+      (column["method"], tuple(sorted((k, v) for k, v in column.items() if k != "method"))): refused
       for column, refused in outcomes
-      if column["method"] == "int_zfilled"
+      if column["method"] == "digit_string"
   }.items() >= {
-      ("int_zfilled", (("length", 15),)): False,
-      ("int_zfilled", (("length", 16),)): True,
+      ("digit_string", (("length", 15),)): False,
+      ("digit_string", (("length", 16),)): True,
   }.items()
-  integers = [(column["kwargs"], refused) for column, refused in outcomes if column["method"] == "integers"]
-  assert any(kwargs.get("int_type") == "uint64" and refused for kwargs, refused in integers)
+  integers = [(column, refused) for column, refused in outcomes if column["method"] == "integer"]
+  assert any(column.get("int_type") == "uint64" and refused for column, refused in integers)
   assert any(
-      kwargs.get("int_type") == "int64"
-      and kwargs.get("max", 0) - kwargs.get("min", 0) + 1 > 2**53
+      column.get("int_type") == "int64"
+      and column.get("max", 0) - column.get("min", 0) + 1 > 2**53
       and refused
-      for kwargs, refused in integers
+      for column, refused in integers
   )
 
 
@@ -426,7 +425,7 @@ def test_spark_doc_refuses_the_four_correlated_methods(tmp_path, monkeypatch, sp
       if raised
       for column in spec.values()
   }
-  assert refused >= {"distincts_map", "distincts_multi_map", "distincts_map_prop", "complex_distincts"}
+  assert refused >= {"choice_map", "choice_levels", "weighted_choice_map", "compose"}
 
 
 def test_no_doc_promises_null_columns_for_correlated_methods():
@@ -474,7 +473,7 @@ def test_recipes_execute_builder_defaults_overrides_and_refusals(tmp_path, monke
 
   calls = documented_builder_calls(tmp_path, monkeypatch)
   faker = [entry for entry in calls if entry[0] == "faker_pool"]
-  assert any(isinstance(entry[-1], dict) and entry[-1]["method"] == "distincts" for entry in faker)
+  assert any(isinstance(entry[-1], dict) and entry[-1]["method"] == "choice" for entry in faker)
   assert any(entry[-1] is RandEngineError for entry in faker)
   schemas = [entry for entry in calls if entry[0] == "from_schema"]
   families = {
@@ -501,8 +500,8 @@ def test_recipes_execute_builder_defaults_overrides_and_refusals(tmp_path, monke
   ]
   assert any(
       "method" not in override
-      and set(override.get("kwargs", {})) < set(result[name]["kwargs"])
-      and all(result[name]["kwargs"][key] == value for key, value in override.get("kwargs", {}).items())
+      and set(override) < set(result[name])
+      and all(result[name][key] == value for key, value in override.items())
       for values, result in overrides
       for name, override in values.items()
   )
@@ -1026,7 +1025,7 @@ def test_compatibility_docs_state_the_supported_bounds():
       "requires Python 3.11 or newer", "tests Python 3.11 through 3.14",
       "pandas `>=2.2,<4`", "pyarrow `>=19`", "numpy `>=1.26`", "Faker is uncapped",
       "Spark 3.5 and 4.x", "Windows Spark skip",
-      "`distincts_map`, `distincts_map_prop`, `distincts_multi_map`, and `complex_distincts` are refused"]:
+      "`choice_map`, `weighted_choice_map`, `choice_levels`, and `compose` are refused"]:
     assert expected in page
   assert "Python 3.10" not in page
   spark = words(DOCS / "2_SPARK_GENERATOR.md")

@@ -8,13 +8,13 @@ from rand_engine.core._keys import Keys
 from rand_engine.main.data_generator import DataGenerator
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
-PK = {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}
+PK = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
 
 
 @pytest.mark.parametrize("size, start, step", [
   (10**4, 1, 1), (10**3, 10, 3), pytest.param(10**6, 1, 1, marks=pytest.mark.stress)])
 def test_pk_sequence_is_start_plus_row_index(size, start, step):
-  spec = {"id": {"method": "pk", "kwargs": {"style": "sequence", "start": start, "step": step}}}
+  spec = {"id": {"method": "pk", "style": "sequence", "start": start, "step": step}}
   df = DataGenerator(spec).size(size).get_df()
   assert np.issubdtype(df["id"].dtype, np.integer)
   assert np.array_equal(df["id"].to_numpy(), start + np.arange(size) * step)
@@ -23,20 +23,20 @@ def test_pk_sequence_is_start_plus_row_index(size, start, step):
 @pytest.mark.parametrize("parent_size, child_size", [(10**3, 10**4), pytest.param(10**4, 10**6, marks=pytest.mark.stress)])
 def test_fk_values_sit_in_the_parent_pk_set(parent_size, child_size):
   parent = DataGenerator({"id": PK}, seed=1).size(parent_size).get_df()
-  child_spec = {"parent_id": {"method": "fk", "kwargs": {"parent": PK, "parent_size": parent_size}}}
+  child_spec = {"parent_id": {"method": "fk", "parent": PK, "parent_size": parent_size}}
   child = DataGenerator(child_spec, seed=2).size(child_size).get_df()
   assert child["parent_id"].isin(parent["id"]).all()
   assert child["parent_id"].nunique() > 1
 
 
 def test_fk_depends_on_the_generator_seed():
-  spec = {"parent_id": {"method": "fk", "kwargs": {"parent": PK, "parent_size": 100}}}
+  spec = {"parent_id": {"method": "fk", "parent": PK, "parent_size": 100}}
   one, two = (DataGenerator(spec, seed=s).size(1000).get_df()["parent_id"] for s in (1, 2))
   assert not one.equals(two)
 
 
 def test_two_get_df_calls_return_identical_keys():
-  spec = {"id": PK, "parent_id": {"method": "fk", "kwargs": {"parent": PK, "parent_size": 100}}}
+  spec = {"id": PK, "parent_id": {"method": "fk", "parent": PK, "parent_size": 100}}
   generator = DataGenerator(spec).size(1000)
   first, second = generator.get_df(), generator.get_df()
   assert first["id"].equals(second["id"])
@@ -47,7 +47,7 @@ PERMUTED = {"style": "permuted", "domain": 10**5, "start": 0}
 
 
 def _pk(kwargs, size, seed=None):
-  return DataGenerator({"id": {"method": "pk", "kwargs": kwargs}}, seed=seed).size(size).get_df()["id"]
+  return DataGenerator({"id": {"method": "pk", **kwargs}}, seed=seed).size(size).get_df()["id"]
 
 
 def test_pk_permuted_is_unique_inside_the_domain_and_not_monotone():
@@ -84,19 +84,19 @@ def test_pk_permuted_near_int64_does_not_overflow():
   assert ids.min() >= 7 and ids.max() < 7 + 10**15
 
 
-@pytest.mark.parametrize("kwargs", [
+@pytest.mark.parametrize("params", [
   {"style": "sequence", "start": 1, "format": "C-{:08d}"},
   {**PERMUTED, "format": "C-{:08d}"}])
-def test_pk_format_renders_unique_strings(kwargs):
-  ids = _pk(kwargs, 10**4)
+def test_pk_format_renders_unique_strings(params):
+  ids = _pk(params, 10**4)
   assert ids.nunique() == 10**4
   assert ids.str.fullmatch(r"C-\d{8}").all()
 
 
 @pytest.mark.stress
-@pytest.mark.parametrize("kwargs", [{"start": 1}, {"style": "permuted", "domain": 10**7}])
-def test_pk_format_at_stress_size(kwargs):
-  assert _pk({**kwargs, "format": "C-{:08d}"}, 10**6).nunique() == 10**6
+@pytest.mark.parametrize("params", [{"start": 1}, {"style": "permuted", "domain": 10**7}])
+def test_pk_format_at_stress_size(params):
+  assert _pk({**params, "format": "C-{:08d}"}, 10**6).nunique() == 10**6
 
 
 def test_pk_format_over_sequence_renders_the_literal_template():
@@ -111,7 +111,7 @@ def test_pk_ignores_the_generator_seed_and_depends_on_the_key():
 
 def test_pk_permuted_is_identical_across_processes():
   code = ("from rand_engine.main.data_generator import DataGenerator;"
-          f"print(DataGenerator({{'id': {{'method': 'pk', 'kwargs': {PERMUTED!r}}}}}).size(1000).get_df()['id'].tolist())")
+          f"print(DataGenerator({{'id': {{'method': 'pk', **{PERMUTED!r}}}}}).size(1000).get_df()['id'].tolist())")
   other = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
   assert other.strip() == str(_pk(PERMUTED, 1000, seed=3).tolist())
 
@@ -132,12 +132,12 @@ FMT = {"start": 1, "format": "C-{:08d}"}
 
 
 def _fk(parent_kwargs, parent_size, size, seed=2, skew=None, col="parent_id", born_before=None):
-  kw = {"parent": {"method": "pk", "kwargs": parent_kwargs}, "parent_size": parent_size}
+  kw = {"parent": {"method": "pk", **parent_kwargs}, "parent_size": parent_size}
   if skew is not None:
     kw["skew"] = skew
   if born_before is not None:
     kw["born_before"] = born_before
-  return DataGenerator({col: {"method": "fk", "kwargs": kw}}, seed=seed).size(size).get_df()[col]
+  return DataGenerator({col: {"method": "fk", **kw}}, seed=seed).size(size).get_df()[col]
 
 
 EVENT_TIME = {
@@ -192,11 +192,10 @@ def test_event_time_fk_refuses_a_child_with_no_eligible_parent_by_output_column(
     "child_start": 0,
     "child_rate": 1,
   }
-  spec = {"parent_id": {"method": "fk", "kwargs": {
-    "parent": {"method": "pk", "kwargs": SEQ}, "parent_size": 10, "born_before": born_after_child,
-  }}}
-  with pytest.raises(SpecValidationError, match="parent_id"):
+  spec = {"parent_id": {"method": "fk", "parent": {"method": "pk", **SEQ}, "parent_size": 10, "born_before": born_after_child}}
+  with pytest.raises(SpecValidationError) as error:
     DataGenerator(spec, seed=2)
+  assert [(e["code"], e["path"]) for e in error.value.errors] == [("cannot_generate", "parent_id")]
 
 
 @pytest.mark.parametrize("parent_kwargs, skew", [(SEQ, None), (FMT, 1.2)])
@@ -204,22 +203,18 @@ def test_event_time_fk_empty_frame_keeps_the_ordinary_fk_schema(parent_kwargs, s
   ordinary = DataGenerator({
     "parent_id": {
       "method": "fk",
-      "kwargs": {
-        "parent": {"method": "pk", "kwargs": parent_kwargs},
-        "parent_size": 10,
-        **({"skew": skew} if skew is not None else {}),
-      },
+      "parent": {"method": "pk", **parent_kwargs},
+      "parent_size": 10,
+      **({"skew": skew} if skew is not None else {}),
     },
   }, seed=2).size(0).get_df()
   event_time = DataGenerator({
     "parent_id": {
       "method": "fk",
-      "kwargs": {
-        "parent": {"method": "pk", "kwargs": parent_kwargs},
-        "parent_size": 10,
-        "born_before": EVENT_TIME,
-        **({"skew": skew} if skew is not None else {}),
-      },
+      "parent": {"method": "pk", **parent_kwargs},
+      "parent_size": 10,
+      "born_before": EVENT_TIME,
+      **({"skew": skew} if skew is not None else {}),
     },
   }, seed=2).size(0).get_df()
   assert event_time.shape == (0, 1)
@@ -232,11 +227,9 @@ def test_event_time_fk_is_seeded_and_continuous_through_parts_and_streams(tmp_pa
     "id": PK,
     "parent_id": {
       "method": "fk",
-      "kwargs": {
-        "parent": PK,
-        "parent_size": 10,
-        "born_before": EVENT_TIME,
-      },
+      "parent": PK,
+      "parent_size": 10,
+      "born_before": EVENT_TIME,
     },
   }
   expected = DataGenerator(spec, seed=31).size(7).get_df()
@@ -265,7 +258,7 @@ def test_event_time_fk_handles_huge_finite_inputs_and_row_indexes_without_overfl
   frame = DataGenerator({
     "parent_id": {
       "method": "fk",
-      "kwargs": {"parent": PK, "parent_size": 3, "born_before": huge_but_finite},
+      "parent": PK, "parent_size": 3, "born_before": huge_but_finite,
     },
   }, seed=17).wrapped_df_generator(1, 2**62)()
   assert frame["parent_id"].iloc[0] in parent.tolist()
@@ -326,7 +319,7 @@ def test_fk_skew_sends_children_to_scattered_hot_parents(parent_size, child_size
 def test_two_fk_columns_with_identical_kwargs_differ():
   """Two fk columns with identical kwargs pick different parents: the column name is hashed in."""
   kw = {"parent": PK, "parent_size": 1000}
-  df = DataGenerator({"a": {"method": "fk", "kwargs": kw}, "b": {"method": "fk", "kwargs": dict(kw)}}, seed=1).size(1000).get_df()
+  df = DataGenerator({"a": {"method": "fk", **kw}, "b": {"method": "fk", **dict(kw)}}, seed=1).size(1000).get_df()
   assert (df["a"] != df["b"]).mean() > 0.9
 
 
@@ -352,8 +345,8 @@ def test_fk_seed_mixes_the_fk_kwargs():
 def test_fk_child_from_a_second_process_joins_the_parent_parquet(tmp_path):
   """A child generated in a second process joins the parent Parquet written by the first."""
   parent_kwargs = {**PERM, "format": "C-{:08d}"}
-  pk = {"method": "pk", "kwargs": parent_kwargs}
-  fk = {"method": "fk", "kwargs": {"parent": pk, "parent_size": 1000, "skew": 1.2}}
+  pk = {"method": "pk", **parent_kwargs}
+  fk = {"method": "fk", "parent": pk, "parent_size": 1000, "skew": 1.2}
   head = "from rand_engine.main.data_generator import DataGenerator as G;"
   for spec, seed, name in [({"id": pk}, 1, "parent"), ({"pid": fk}, 2, "child")]:
     code = head + f"G({spec!r}, seed={seed}).size({1000 if name == 'parent' else 10**4}).get_df().to_parquet({str(tmp_path / name)!r})"
@@ -377,7 +370,7 @@ def test_pk_sequence_reaches_the_int64_minimum_exactly():
 
 def test_pk_sequence_numpy_int_size_leaving_int64_raises():
   with pytest.raises(RandEngineError, match="int64"):
-    DataGenerator({"id": {"method": "pk", "kwargs": {"start": 2**63 - 2}}}).size(np.int64(3)).get_df()
+    DataGenerator({"id": {"method": "pk", "start": 2**63 - 2}}).size(np.int64(3)).get_df()
 
 
 def test_fk_over_a_parent_leaving_int64_raises():
@@ -385,7 +378,7 @@ def test_fk_over_a_parent_leaving_int64_raises():
     _fk({"start": 2**63 - 5}, 100, 10)
 
 
-FK100 = {"method": "fk", "kwargs": {"parent": PK, "parent_size": 100}}
+FK100 = {"method": "fk", "parent": PK, "parent_size": 100}
 KEYS = {"id": PK, "parent_id": FK100}
 
 
@@ -446,7 +439,7 @@ def test_save_over_num_files_continues_keys_across_files(tmp_path):
 def test_spec_with_keys_is_unchanged_by_generation(tmp_path):
   """get_df, a stream_dict microbatch and a batch write leave the input spec dict unchanged."""
   import copy
-  spec = {"id": {"method": "pk", "kwargs": {"style": "permuted", "domain": 10**4, "format": "C-{:05d}"}}, "parent_id": FK100}
+  spec = {"id": {"method": "pk", "style": "permuted", "domain": 10**4, "format": "C-{:05d}"}, "parent_id": FK100}
   before = copy.deepcopy(spec)
   generator = DataGenerator(spec, seed=1).size(10)
   generator.get_df()
