@@ -1,6 +1,6 @@
 # SPEC — Release: 0.8.2, candidate 10 (contract core: one catalog, structured errors, the flat form and the renames, a seed per column, types and the JSON Schema)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-08
@@ -67,7 +67,7 @@ The PLAN's DAG, wave by wave:
 
 ## 4. Requirements
 
-Decisions, each agent default, unruled:
+Decisions, each an agent default but Q8 (ruled by the operator, §6):
 
 - **Q1.** Parameter renames ride the catalog's `arg` map; `gen_*` and `SparkCore` are untouched — invariant 12 and the goldens stay untouched.
 - **Q2.** `dates` becomes `date_text`; `date` and `timestamp` stay free for the native types — one rename, no second break.
@@ -75,7 +75,7 @@ Decisions, each agent default, unruled:
 - **Q4.** Column key `transformers` becomes `apply`; the method `.transformers()` keeps its name.
 - **Q6.** The schema is tested with `jsonschema` in the pyproject `test` group only, never runtime; the lock gains it.
 - **Q7.** The schema ships as the wheel resource `rand_engine/randspec.schema.json`; no new public function.
-- **Q8.** No new benchmark row; it rests on the reading the operator rules at approval (§6 item 3).
+- **Q8.** No new benchmark row: a renamed method keeps its 1M and 10M row under its new name (operator, 2026-12-08, §6 item 3).
 - **Q9.** `RandSpecs.from_schema(schema, overrides)` takes flat overrides, like the column — one form.
 
 ### FR59 — One declared catalog is the grammar (REBUILD `method_specs.py` as `validators/catalog.py`)
@@ -95,7 +95,7 @@ Operator's words: "Catálogo declarativo + rede (Recomendado)".
 - AC60.2 (unit, same file), two halves. Accept (Job 2): every valid corpus spec is accepted, and each corpus spec gets the same accept or refuse with `engine="spark"`, except a case the overlay names, which asserts its overlay code. Generate (Job 5): every valid corpus spec generates on `DataGenerator`, and on `SparkGenerator` when its methods are Spark-enabled.
 - AC60.3 (unit): a spec the catalog accepts but that cannot generate one row is refused at construction with code `cannot_generate` naming the column (the net of `data_generator.py:104-116`, kept).
 - AC60.4 (no test; a grep and a read): `DataGenerator` and `SparkGenerator` each call the engine once; `advanced_validator.py` and `common_validator.py` are deleted; `validators/__init__.py` exports the engine entry only.
-- AC60.5 (no test; the commit body), **conditioned on the operator's order (Q5)**: `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py` leave only in a commit whose body maps every `test_*` of both files (72 and 65; 137 rows) to its corpus counterpart; a case with no counterpart is a finding, never a silent drop. Without the order, both files stay and are rewritten to assert codes.
+- AC60.5 (no test; the commit body), **the operator's order (Q5, §6 item 2)**: `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py` leave only in a commit whose body maps every `test_*` of both files (72 and 65; 137 rows) to its corpus counterpart; a test without one blocks the removal until its corpus case exists.
 
 ### FR61 — Structured spec errors (REBUILD `SpecValidationError`)
 
@@ -125,7 +125,7 @@ Operator's words (`randspec-rename-table`): "Renomear na 0.9.0, sem apelido (Rec
 - AC63.2 (unit, the catalog test): no old name of the table is accepted anywhere in the grammar; the keys of `_py_core.METHODS` and `SparkGenerator.map_methods` are the new method names.
 - AC63.3 (a grep the PLAN names per directory; the eval reader also by `tests/integrations/test_eval_check.py`): no old method name, old parameter name, `kwargs` or `transformers` column key remains in `rand_engine/` (examples, templates, cases, `llms.txt`, the `file_handlers/` and `main/` docstrings, the `validators/exceptions.py` docstrings), `docs/`, `README.md`, `skills/`, `benchmarks/speed.py`, `benchmarks/comparison.py`, `evals/` (the reader `evals/_check.py` `documented_method` and its `SURFACES` token, the five graders `evals/tasks/*/tests/check.py`), the wheel smoke lines of `.github/workflows/pr_to_development.yml` and `tests/`; excepted are `CHANGELOG.md` history, the compatibility table's "old" column and the corpus's `renamed`/`legacy_kwargs` cases.
 
-#### The rename table — proposed, for the operator's approval
+#### The rename table (operator, 2026-12-08, §6 item 1)
 
 Flat form: a column is `{'method': 'integer', 'min': 18, 'max': 80}`; `kwargs` leaves; one form, no alias.
 
@@ -234,11 +234,11 @@ Operator's words: "JSON Schema + `generate` (Recomendado)"; this candidate carri
 | The agent eval grades on names | `evals/**` moves with the codemod (AC63.3) |
 | `setuptools-ghsa-xmj3-open-on-master` (CRITICAL) is open on the default branch only; the work branch already pins the fixed version | the default branch is untouched until the 1.0.0 publication (operator order, 2026-12-08), so the bug closes at that promote; owner: the main thread |
 
-## 6. Asked of the operator at approval
+## 6. Operator rulings at approval
 
-One call, four items:
+2026-12-08, one call, four answers (verbatim):
 
-1. The rename table (FR63), its error-code row included (`apply_invalid` proposed, `transformer_invalid` the alternative) — approve it as proposed, or edit rows.
-2. Q5 — order the deletion of `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py` on AC60.5's 137-row case-to-corpus map.
-3. Q8's reading of `specs/constitution.md:25` ("No new method or key lands without a benchmark row at 1M and 10M rows"): a renamed method, or a parameter moved beside `method`, is not a new method or key; every renamed method keeps its 1M and 10M row under its new name, and no row is added.
-4. The approval of SPEC and PLAN; the PLAN carries the agent cap of 4 concurrent tasks.
+1. The rename table (FR63), error code `apply_invalid`: "Aprovar a tabela (Recommended)".
+2. Q5, deleting `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py`: "Remover com o mapa (Recommended)" — they leave only after a map in which each of the 137 tests names its corpus counterpart; a test without one blocks the removal.
+3. Q8, `specs/constitution.md:25` applied to a renamed method or a parameter moved beside `method`: "Renomear não é novo (Recommended)" — every renamed method keeps its 1M and 10M row under its new name; no row is added.
+4. SPEC and PLAN: "Aprovar SPEC e PLAN (Recommended)" — 6 jobs, 39 tasks, up to 4 agents in parallel.
