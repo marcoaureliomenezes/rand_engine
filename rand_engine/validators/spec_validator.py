@@ -146,7 +146,7 @@ def _domain(node, method, path, add, top):
         if p.name not in node or p.type is object or not _type_ok(node[p.name], p.type):
             continue
         v = node[p.name]
-        if isinstance(v, NUMBER) and not _finite(v):
+        if isinstance(v, NUMBER) and (isinstance(v, float) or p.type is NUMBER and not p.exact) and not _finite(v):
             _bad(add, path, p.name, "must be finite")
         elif why := _outside(p, v):
             _bad(add, path, p.name, why)

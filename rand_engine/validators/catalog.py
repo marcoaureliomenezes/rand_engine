@@ -23,7 +23,8 @@ FLOAT_DECIMALS = 308  # float_decimals_supported: abs(decimals) <= 308
 class Param:
     """A flat parameter. `arg` is the gen_* argument name; `min`/`max` are inclusive, `gt` exclusive, `enum` the allowed values.
 
-    `fields` are the parameters of a mapping-valued parameter, judged like the parameters of a column.
+    `fields` are the parameters of a mapping-valued parameter, judged like the parameters of a column;
+    `exact` marks a number kept as an integer, so one beyond float64 is allowed.
     """
     name: str
     type: type | tuple[type, ...]
@@ -35,6 +36,7 @@ class Param:
     gt: float | None = None
     enum: tuple | None = None
     fields: tuple["Param", ...] = ()
+    exact: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,8 +65,8 @@ COLUMN_PARAMS = (
     Param("anomaly_rate", NUMBER, False, min=0, max=1), Param("anomaly_values", list, False),
 )
 BORN_BEFORE = (
-    Param("parent_start", NUMBER, True), Param("parent_rate", NUMBER, True, gt=0),
-    Param("child_start", NUMBER, True), Param("child_rate", NUMBER, True, gt=0),
+    Param("parent_start", NUMBER, True, exact=True), Param("parent_rate", NUMBER, True, gt=0, exact=True),
+    Param("child_start", NUMBER, True, exact=True), Param("child_rate", NUMBER, True, gt=0, exact=True),
 )
 
 
