@@ -45,6 +45,7 @@ class SparkGenerator:
   def __init__(self, spark, F, metadata, seed=None):
     if records := check(metadata, "spark"):
       raise SpecValidationError(records)
+    metadata = {str(k): v for k, v in metadata.items()}
     key_metadata = {c: v for c, v in metadata.items() if v["method"] in ("pk", "fk")}
 
     self.spark = spark
@@ -154,7 +155,7 @@ class SparkGenerator:
         continue
       generator_method = mapped_methods[v["method"]]
       defaults = METHOD_CATALOG[v["method"]].spark.get("defaults", {})
-      dataframe = generator_method(self.spark, F=self.F, df=dataframe, col_name=str(k), **{**defaults, **call_args(v)})
+      dataframe = generator_method(self.spark, F=self.F, df=dataframe, col_name=k, **{**defaults, **call_args(v)})
     if self._key_metadata:
       if "id" in self._key_metadata:
         dataframe = dataframe.drop("id")
