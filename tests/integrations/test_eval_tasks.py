@@ -78,7 +78,7 @@ def child_env(*paths):
 
 
 PK_FK = ROOT / "evals/tasks/pk-fk-constraints"
-CUSTOMER_PK = '{"method": "pk", "kwargs": {"start": 1}}'
+CUSTOMER_PK = '{"method": "pk", "start": 1}'
 
 
 def run_pk_fk_check(tmp_path, parent):
@@ -92,8 +92,8 @@ def run_pk_fk_check(tmp_path, parent):
 
 
 @pytest.mark.parametrize("parent", [
-    '{"method": "pk", "kwargs": {"step": 1, "start": 1}}',
-    '{"method": "pk", "kwargs": {"start": 1, "style": "sequence", "step": 1}}',
+    '{"method": "pk", "step": 1, "start": 1}',
+    '{"method": "pk", "start": 1, "style": "sequence", "step": 1}',
 ])
 def test_pk_fk_check_accepts_a_parent_equal_to_the_pk_after_its_defaults(tmp_path, parent):
     result = run_pk_fk_check(tmp_path, parent)
@@ -101,7 +101,7 @@ def test_pk_fk_check_accepts_a_parent_equal_to_the_pk_after_its_defaults(tmp_pat
 
 
 def test_pk_fk_check_refuses_a_parent_that_is_another_pk(tmp_path):
-    result = run_pk_fk_check(tmp_path, '{"method": "pk", "kwargs": {"start": 1, "style": "permuted", "domain": 1000, "key": 7}}')
+    result = run_pk_fk_check(tmp_path, '{"method": "pk", "start": 1, "style": "permuted", "domain": 1000, "key": 7}')
     assert result.returncode == 1 and '"layer": "3"' in result.stdout and '"layer": "pass"' not in result.stdout, result.stdout + result.stderr
 
 

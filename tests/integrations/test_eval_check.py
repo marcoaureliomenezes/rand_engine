@@ -15,7 +15,7 @@ Contract under test (loaded by path, no Spark, no network, no agent; the re-run'
       multiset, so order does not count)
   legacy_hits(text) -> list[str]                                      (layer 3, the eight legacy items)
   documented_method(specs, method, kwargs) -> bool                    (layer 3: judges the recorded specs; True when
-      some recorded spec dict has a column of `method` whose kwargs hold every name in `kwargs`; a non-dict
+      some recorded spec dict has a column of `method` whose parameters (its flat keys) hold every name in `kwargs`; a non-dict
       column value is skipped, never raised on). A callable spec is recorded as the dict it returns.
   token_ceiling(task_toml, env) -> None | str                         (None: within, or skipped with no env)
   tool_events(transcript) -> list[{"name", "input"}]                  (the one transcript reader)
@@ -34,8 +34,8 @@ import pytest
 from tests.conftest import load_by_path
 
 CHECK = Path(__file__).resolve().parents[2] / "evals" / "_check.py"
-SPEC = '{"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}'
-TOKENS = ["llms.txt", "help(", "get-started", "cases/", "examples/", "method_specs", "SpecValidationError"]
+SPEC = '{"age": {"method": "integer", "min": 18, "max": 80}}'
+TOKENS = ["llms.txt", "help(", "get-started", "cases/", "examples/", "catalog", "SpecValidationError"]
 
 
 @pytest.fixture(scope="module")
@@ -86,7 +86,7 @@ def test_generator_made_file_passes(check, tmp_path):
 
 
 def test_zero_padded_column_passes(check, tmp_path):
-    spec = '{"uid": {"method": "int_zfilled", "kwargs": {"length": 8}}}'
+    spec = '{"uid": {"method": "digit_string", "length": 8}}'
     body = f"from rand_engine import DataGenerator\nDataGenerator({spec}, seed=1).size(10).get_df().to_csv('out.csv', index=False)\n"
     assert provenance(check, tmp_path, body) is None
 
@@ -124,7 +124,7 @@ def test_spark_parts_directory_skips_hidden_files(check, tmp_path):
 
 
 def test_jsonl_artifact_read_as_written(check, tmp_path):
-    spec = '{"uid": {"method": "int_zfilled", "kwargs": {"length": 8}}}'
+    spec = '{"uid": {"method": "digit_string", "length": 8}}'
     body = ("from rand_engine import DataGenerator\n"
             f"DataGenerator({spec}, seed=1).size(10).get_df().to_json('out.jsonl', orient='records', lines=True)\n")
     assert provenance(check, tmp_path, body, ["out.jsonl"]) is None
@@ -388,7 +388,7 @@ def test_copy_failure_reports_as_provenance(check, tmp_path):
     assert msg == "provenance: the copy of the work directory failed on locked.txt"
 
 
-BOOL_SPEC = '{"flag": {"method": "booleans", "kwargs": {"true_prob": 0.5}}}'
+BOOL_SPEC = '{"flag": {"method": "boolean", "true_rate": 0.5}}'
 
 
 def test_csv_bool_column_written_by_save_passes(check, tmp_path):
@@ -448,8 +448,8 @@ def test_legacy_name_is_caught(check, text, name):
     "from rand_engine import RandGenerator",
     "from rand_engine.main import DataGenerator",
     "from rand_engine.templates import x",
-    '{"id": {"method": "pk", "kwargs": {}}}',
-    '{"method": "uuid4", "kwargs": {}}',
+    '{"id": {"method": "pk"}}',
+    '{"method": "uuid4"}',
     'DataGenerator(spec).size(10).write.format("csv").option("header", True).save("o")',
     "from rand_engine import RandSpecs",
 ])
@@ -459,24 +459,29 @@ def test_current_names_are_not_caught(check, text):
 
 def test_documented_method_and_kwargs(check):
     specs = [json.loads(SPEC)]
-    assert check.documented_method(specs, "integers", {"min", "max"})
-    assert check.documented_method(specs, "integers", {"min"})
-    assert not check.documented_method(specs, "floats", {"min"})
-    assert not check.documented_method(specs, "integers", {"min", "step"})
-    assert not check.documented_method([], "integers", {"min"})
+    assert check.documented_method(specs, "integer", {"min", "max"})
+    assert check.documented_method(specs, "integer", {"min"})
+    assert not check.documented_method(specs, "float", {"min"})
+    assert not check.documented_method(specs, "integer", {"min", "step"})
+    assert not check.documented_method([], "integer", {"min"})
+
+
+def test_documented_method_does_not_count_a_nested_08_column(check):
+    nested = [{"age": {"method": "integer", "kwargs": {"min": 18, "max": 80}}}]
+    assert not check.documented_method(nested, "integer", {"min"})
 
 
 @pytest.mark.parametrize("value", ["text", [1], None, 3])
 def test_documented_method_never_raises_on_a_non_dict_column_value(check, value):
-    assert check.documented_method([{"a": value}], "integers", {"min"}) is False
+    assert check.documented_method([{"a": value}], "integer", {"min"}) is False
 
 
 def test_recorded_specs_are_judged(check, tmp_path):
     body = f"from rand_engine import DataGenerator\nDataGenerator({SPEC}, seed=1).size(10).get_df().to_csv('out.csv', index=False)\n"
     msg, generations = rerun(check, tmp_path, body)
     assert msg is None
-    assert check.documented_method(agent_specs(generations), "integers", {"min", "max"})
-    assert not check.documented_method(agent_specs(generations), "floats", {"min", "max"})
+    assert check.documented_method(agent_specs(generations), "integer", {"min", "max"})
+    assert not check.documented_method(agent_specs(generations), "float", {"min", "max"})
 
 
 def test_callable_spec_is_judged_by_its_evaluated_dict(check, tmp_path):
@@ -484,21 +489,21 @@ def test_callable_spec_is_judged_by_its_evaluated_dict(check, tmp_path):
             ".to_csv('out.csv', index=False)\n")
     msg, generations = rerun(check, tmp_path, body)
     assert msg is None
-    assert check.documented_method(agent_specs(generations), "integers", {"min", "max"})
+    assert check.documented_method(agent_specs(generations), "integer", {"min", "max"})
 
 
 def test_batch_save_records_the_spec(check, tmp_path):
     body = f"from rand_engine import DataGenerator\nDataGenerator({SPEC}, seed=1).size(10).write.format('csv').save('out.csv')\n"
     msg, generations = rerun(check, tmp_path, body)
     assert msg is None
-    assert check.documented_method(agent_specs(generations), "integers", {"min", "max"})
+    assert check.documented_method(agent_specs(generations), "integer", {"min", "max"})
 
 
 def test_stream_start_records_the_spec(check, tmp_path):
     body = (f"from rand_engine import DataGenerator\nDataGenerator({SPEC}, seed=1).size(10).writeStream.format('csv')"
             ".trigger(frequency=0.1).option('timeout', 0.3).start('out')\n")
     _, generations = rerun(check, tmp_path, body, artifacts=("out",))
-    assert check.documented_method(agent_specs(generations), "integers", {"min", "max"})
+    assert check.documented_method(agent_specs(generations), "integer", {"min", "max"})
 
 
 def stream(*tool_uses):
