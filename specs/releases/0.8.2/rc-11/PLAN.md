@@ -70,7 +70,7 @@ Verdict counts over the 37 unit rows (the first word of each verdict cell, count
 
 ### 1.2 Pre-mortem consumers of the changed grammar and codes
 
-A read-only pre-mortem precedes approval (`dd-release-definition` §2) for the REBUILD of the fk grammar and the code set; its hits are answered here. Counts are over this repo's `tests docs README.md skills evals benchmarks rand_engine scripts` (one repo; the context has no other consumer repo that reads these names).
+**Pre-mortem PENDING:** the read-only `dd-researcher` pre-mortem (`dd-release-definition` §2) on the renamed names has not run and must precede the operator's approval; its hits are then answered here. Until then the counts below are the as-is review's own grep, not the pre-mortem. Counts are over this repo's `tests docs README.md skills evals benchmarks rand_engine scripts` (one repo; the context has no other consumer repo that reads these names).
 
 - fk grammar (`parent`, `parent_size`): 62 test lines in 8 files, 16 lines in 6 doc files, `lake.py.txt:18`, `benchmarks/speed.py:50`, three `evals/.../` lines, `test_eval_tasks.py:86-87` (as-is §4, recounted, grep `"fk"` per file: 16 + 5 + 12 + 1 + 4 + 4 + 8 + 12 = 62). Each has a task in §4.
 - `key_rule`: `spec_validator.py:325,345,422,470`, `tests/test_1_spec_errors.py:21`, `tests/test_1_spec_validator.py:36,160,261`, 18 lines of `f1_corpus_wrong.py`, `docs/errors.md:93,105`, `docs/compatibility.md:130`, **`CHANGELOG.md:57`** (the as-is and the SPEC's AC76.5 miss it). Tasks: J1.T5-T6, J6.T1-T2.
@@ -81,7 +81,7 @@ A read-only pre-mortem precedes approval (`dd-release-definition` §2) for the R
 
 ### 2.1 One compiled column, one reader
 
-`compile_table` returns the table's spec in which each fk column's `references` text is replaced by `{"parent": <the parent table's pk column>, "rows": <the parent table's rows>}`. No `check` runs on it (the document was checked whole), so `references` holding a dict is never judged. The only readers are `call_args` (`args.update(parent=_nested(ref["parent"]), parent_size=ref["rows"])`, so `Keys._fk_at` gets exactly the arguments it had in 0.8 and `_fk_seed` hashes the same JSON for the same parent) and `out` (`_key_out(column["references"]["parent"])`). The catalog `example` of `fk` is the document form (text), so the one test that applies `out` to every example (`tests/test_1_catalog.py:196-199`) excludes `fk`, and `test_out_follows_the_flat_column` (:214-215) pins the resolved form. No branch for "is it resolved" is written in `out` or `call_args`.
+`compile_table` returns the table's spec in which each fk column's `references` text is replaced by `{"parent": <the parent table's pk column>, "rows": <the parent table's rows>}`. No `check` runs on it (the document was checked whole), so `references` holding a dict is never judged. The only readers are `call_args` (`args.update(parent=_nested(ref["parent"]), parent_size=ref["rows"])`, so `Keys._fk_at` gets exactly the arguments it had in 0.8 and `_fk_seed` hashes the same JSON for the same parent) and `out` (`_key_out(column["references"]["parent"])`). The catalog `example` of `fk` is the document form (text), so the one test that applies `out` to every example (`tests/test_1_catalog.py:196-199`) keeps its assert for `fk` too: it applies `out` to the example resolved the way `compile_table` resolves it (`references` replaced by `{"parent": EXAMPLE_PARENTS pk, "rows": 10}`), and `test_out_follows_the_flat_column` (:214-215) pins the resolved form. No assert is removed or narrowed. No branch for "is it resolved" is written in `out` or `call_args`.
 
 ### 2.2 The fk example and the probes that read it (as-is finding 5)
 
@@ -146,7 +146,7 @@ Gate cost: no new gate, step, preflight, matrix or review round; the job gate is
 | risk | control |
 |---|---|
 | The `Docs` workflow is red on `feature/0.8.2` at `193b515`: `4_CONSTRAINTS.md` front matter line 2 fails the strict build ("mapping values are not allowed", run 48174612315); the `Agent Eval` gate is red too (run 48174612192) | the private bug-loop gate refuses every commit of this tree but a revert, a `chore(bugs):` registration or a `fix(bugs)`/`test(<id>)` of an open bug until the main thread registers and fixes the reds; J3.T16 rebuilds the page and must leave valid front matter |
-| `EXAMPLE_PARENTS` and the document-form example make `out(example)` invalid for fk | §2.1, §2.2: one test excludes fk, one pins the resolved form |
+| `EXAMPLE_PARENTS` and the document-form example make `out(example)` invalid for fk | §2.1, §2.2: the example-wide test runs `out` on fk's resolved form, one test pins it |
 | The compiled `references` dict hides under a text-typed parameter | it is never passed to `check`; `compile_table`'s output is the only producer and `call_args`/`out` the only readers (grep in the review) |
 | A table named `CON`, `NUL`, `AUX`, `PRN`, `COM1` passes A6's alphabet and names a device on Windows | open to the main thread (SPEC §5); A6 holds until ruled |
 | An int-named pk column cannot be referenced from JSON | stated in the docs (J3.T16) |
