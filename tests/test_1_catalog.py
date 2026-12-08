@@ -206,6 +206,7 @@ def test_out_follows_the_flat_column():
     assert out({"method": "digit_string", "length": 4}) == (pa.string(),)
     assert out({"method": "float", "min": 0, "max": 1}) == (pa.float64(),)
     assert out({"method": "boolean"}) == (pa.bool_(),)
+    assert out({"method": "constant", "value": "x"}) == (pa.string(),)
     assert out({"method": "epoch_seconds", "start": "2020-01-01", "end": "2021-01-01"}) == (pa.int64(),)
     assert out({"method": "choice", "values": [1, 2]}) == (pa.int64(),)
     assert out({"method": "choice_map", "map": {"a": [1, 2]}}) == (pa.string(), pa.int64())
