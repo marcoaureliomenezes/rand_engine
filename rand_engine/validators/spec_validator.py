@@ -492,6 +492,9 @@ def check(spec, engine):
         _recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
+        if not isinstance(column, (str, int)) or isinstance(column, bool):
+            _recorder(out, str(column))(str(column), "wrong_type", f"{column}: a column name is text or an integer", "name the column with text or an integer")
+            continue
         add = _recorder(out, column)
         _frame(column, node, add, streams, names, engine)
         if not isinstance(node, dict):
