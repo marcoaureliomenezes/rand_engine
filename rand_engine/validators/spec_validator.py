@@ -483,11 +483,11 @@ def _spark(node, method, column, add):
     """Return the Spark reading of a column as (node, method), or None after one record when the method cannot run there."""
     where = str(column)
     if "spark" not in method.engines:
-        add(f"{where}.method", "unknown_method", f"{where}.method: {node['method']} has no Spark engine", "use a method with a Spark engine")
+        add(f"{where}.method", "unknown_method", f"{where}.method: {node['method']} has no Spark engine", f"use DataGenerator for {node['method']}")
         return None
     for name in SPARK_REFUSED:
         if name in node:
-            add(f"{where}.{name}", "unknown_param", f"{where}.{name}: {node['method']} takes no {name} on Spark", f"remove {name}")
+            add(f"{where}.{name}", "unknown_param", f"{where}.{name}: {node['method']} takes no {name} on Spark", f"use DataGenerator for {name}")
     s = method.spark
     checks = s.get("checks", {})
     node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
