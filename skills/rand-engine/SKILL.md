@@ -82,7 +82,7 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 | `lognormal` | — | `mean` (number, default `0.0`), `std` (number, at least 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — | heavy-tailed floats | refused |
 | `poisson` | — | `mean` (number, 0 to 1000000, default `1.0`) | — | counts | refused |
 | `zipf` | — | `exponent` (number, above 1, default `2.0`) | — | rank-skewed ints | refused |
-| `constant` | `value` (any) | — | — | the same scalar in every row | refused |
+| `constant` | `value` (scalar) | — | — | the same scalar in every row | refused |
 | `uuid4` | — | — | — | uuid strings | yes |
 | `choice` | `values` (list) | — | — | uniform pick from a list | yes |
 | `weighted_choice` | `weights` (dict) | — | — | weighted pick from a dict | yes |
@@ -91,7 +91,7 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 | `weighted_choice_map` | `map` (dict) | — | `cols` | weighted correlated pair | refused |
 | `choice_levels` | `map` (dict) | — | `cols` | correlated columns, one per level | refused |
 | `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — | strings built from parts | refused |
-| `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int, default `0`), `key` (int, default `0`), `format` (text) | — | unique keys | yes |
+| `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int), `key` (int), `format` (text) | — | unique keys | yes |
 | `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — | references to parent keys | yes |
 <!-- catalog:skill-methods:end -->
 

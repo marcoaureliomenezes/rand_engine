@@ -70,7 +70,7 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 | `lognormal` | — | `mean` (number, default `0.0`), `std` (number, at least 0, default `1.0`), `decimals` (int, 0 to 308, default `2`) | — |
 | `poisson` | — | `mean` (number, 0 to 1000000, default `1.0`) | — |
 | `zipf` | — | `exponent` (number, above 1, default `2.0`) | — |
-| `constant` | `value` (any) | — | — |
+| `constant` | `value` (scalar) | — | — |
 | `uuid4` | — | — | — |
 | `choice` | `values` (list) | — | — |
 | `weighted_choice` | `weights` (dict) | — | — |
@@ -79,16 +79,18 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 | `weighted_choice_map` | `map` (dict) | — | `cols` |
 | `choice_levels` | `map` (dict) | — | `cols` |
 | `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — |
-| `pk` | — | `style` (text, one of sequence, permuted, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int, default `0`), `key` (int, default `0`), `format` (text) | — |
+| `pk` | — | `style` (text, one of sequence, permuted, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int), `key` (int), `format` (text) | — |
 | `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — |
 <!-- catalog:methods:end -->
 
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
 methods require `cols`; the global optional modifiers are documented separately below.
 
+`weights` maps each value to an integer weight (a float is refused); a value may have weight 0.
+
 The `pk` and `fk` parameters are explained on the [keys page](4_CONSTRAINTS.md).
 
-A spec can be annotated with `RandSpec`, and the packaged JSON Schema checks the column grammar; the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
+Annotate a spec with `RandSpec` to have an editor or type checker check it, and the packaged JSON Schema checks the column grammar; `DataGenerator` accepts any dict, and the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
 
 ```python
 from rand_engine import RandSpec
