@@ -7,6 +7,7 @@ import inspect
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -1277,3 +1278,47 @@ def test_schema_accepts_an_empty_apply_list_and_refuses_a_named_function_like_th
   assert validator.is_valid(empty) and not validator.is_valid(named)
   assert check(empty, "numpy") == []
   assert "apply_invalid" in [record["code"] for record in check(named, "numpy")]
+
+
+def _generator_copy(tmp_path) -> Path:
+  """A `tmp_path` copy of `rand_engine/`, `scripts/` and the marked files outside them; returns its generator script."""
+  shutil.copytree(ROOT / "rand_engine", tmp_path / "rand_engine", ignore=shutil.ignore_patterns("__pycache__"))
+  shutil.copytree(ROOT / "scripts", tmp_path / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+  for name in MARKED:
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / name, tmp_path / name)
+  return tmp_path / "scripts" / "catalog_artifacts.py"
+
+
+def _run_generator(script: Path, *args: str) -> subprocess.CompletedProcess:
+  return subprocess.run([sys.executable, str(script), *args], cwd=script.parents[1], capture_output=True, text=True,
+                        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+
+
+def test_schema_refuses_a_column_with_no_method_with_exactly_one_error():
+  """`{"c": {"min": 1}}` gives one schema error: the missing `method`, whichever `if` branch applies."""
+  errors = list(jsonschema.Draft202012Validator(_schema()).iter_errors({"c": {"min": 1}}))
+  assert len(errors) == 1
+
+
+@pytest.mark.parametrize("name", MARKED)
+@pytest.mark.parametrize("mode", [[], ["--check"]])
+def test_generator_exits_1_and_prints_the_path_of_a_target_without_its_marker_block(name, mode, tmp_path):
+  """A target file without its marker block makes write mode and `--check` exit 1, the path on stdout."""
+  script = _generator_copy(tmp_path)
+  (tmp_path / name).write_text("no marker block here\n", encoding="utf-8")
+  result = _run_generator(script, *mode)
+  assert (result.returncode, name in result.stdout.split()) == (1, True), result.stderr
+
+
+@pytest.mark.parametrize("state", ["absent", "not compiling"])
+def test_generator_rebuilds_the_types_file_when_it_is_absent_or_does_not_compile(state, tmp_path):
+  """With `randspec_types.py` absent or not compiling, the script regenerates it and `--check` then exits 0."""
+  script = _generator_copy(tmp_path)
+  types = tmp_path / "rand_engine" / "randspec_types.py"
+  types.unlink()
+  state == "absent" or types.write_text("def (:\n", encoding="utf-8")
+  written = _run_generator(script)
+  assert written.returncode == 0, written.stderr
+  assert _run_generator(script, "--check").returncode == 0
+  compile(types.read_text(encoding="utf-8"), str(types), "exec")
