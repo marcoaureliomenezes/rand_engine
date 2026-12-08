@@ -43,3 +43,11 @@ def column(seed: int, key: str, n: int, config: dict) -> list:
   if config.get("null_rate"):
     for i in np.flatnonzero(null_mask.random(n) < config["null_rate"]).tolist(): out[i] = None
   return out
+
+
+def frame(seed: int, key: str, n: int, config: dict) -> dict:
+  """The output columns of one spec entry, by name: a correlated method's `cols` split its values stream's tuple."""
+  cols = config.get("cols")
+  if not cols: return {key: column(seed, key, n, config)}
+  out = METHODS[config["method"]](n, rng=streams(seed, key)[0], **config.get("kwargs", {}))
+  return {c: _pylist(v) for c, v in zip(cols, out)}

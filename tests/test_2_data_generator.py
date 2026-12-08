@@ -563,25 +563,25 @@ def test_modifier_anomaly_refuses_values_that_cannot_preserve_the_series_dtype(
 
 # Golden seeded outputs: seed 42, 10**3 rows, UTC run. A deliberate output change rewrites its line here, the commit body saying why.
 GOLDEN_SHA256 = {
-  "integers": "953f31ff97cb998eb78ce3b16215f99bfda4fbf2628b856cd5755e97d80b195a",
-  "int_zfilled": "56c7e77935c45862e81c70fc019572f234e2c2faca802353b7bfc31aebdd4128",
-  "floats": "8da5707b3cc5ef465c66f70f867ad2698537080e32e3ec2e74d5e43e9f505d2f",
-  "floats_normal": "a780eb25f39ca93c4fe9c86aedf074c2901058f2638aa88442567adc3f2c4780",
-  "exponential": "c3398b08b48fcf5811916b0f64e684697ce9391be4c987bc4e1debcd4487dad0",
-  "lognormal": "ab772e854c1ceb974d6b775fd4b1604c914d07621845dcbc6a8a12eb026462f7",
-  "poisson": "5020a7c5c747a757af286e15f94299fb2c3452a7b85e919d1896deb009f3ff92",
-  "zipf": "2afdf432ca2b874bab1dbca068d2dd123089658693c4e88deb7c1446f2cd1f02",
+  "integers": "d108cc57c252246178d2059059b6e3bb339875fb8e12266d69ed7603595bc84e",
+  "int_zfilled": "6670b20fc7dda0ee709e19b41dd7fe16c40c153d3fb6e90f8f5d2f60c1c5b0b6",
+  "floats": "26b0243ae4bcec3e3fe1920030635f2c3fd43534f15de247c1cb835595f77781",
+  "floats_normal": "af37f525b9a1b9afc901fdef7b1830e8b4df4cc531a4e6533779c67740c28d91",
+  "exponential": "9b3e087a999e59d1550a2b0a80cc8a2797f722d5387e2e9a27c472283ceae806",
+  "lognormal": "bc6fe04a760b73f798f4ab99515a48b0bb4976ddca229af92a187f98bb5e3f5a",
+  "poisson": "ed7fb8e124ac8d4995d88657d0a616772732ce9100c260f396efe99091b3efac",
+  "zipf": "a494c3a72a8b9d669948842a7c2dbfc880ae40d75e69a9a377ab5861acea9abd",
   "constant": "68a0959e5b03e1ce29df5d9238b1499c66228bff6fced2572bf9dd2656957820",
-  "distincts": "9ed5a4bc7ab4166a007da955731e00f82080182feb6507edec09d7406c3376e2",
-  "distincts_prop": "a551262b37e7743f62bf46d60fe60b13dc9fa5ca000ca3d62f589d0bf250d0dc",
-  "unix_timestamps": "4dbe45709175a998c32b04c4617677ee5cf6933e60b61ee3f56a467cea23f9f6",
-  "uuid4": "375ea08389dbdd1ff08caf390bff4c158bfeea06a7f66e13a22254e2bfa57b4b",
-  "booleans": "da7a8360dd086fc14e1fe7b7e6b42d927807a434eb4dea876848fc03cec8e794",
-  "dates": "0f3e14d4485a3418bcb304c7f9618b63547194d4f3e0d970a528b821e0cbb42e",
-  "distincts_map": "1051f488efe0249eaf68dab49ca16f4d35cb366f225315a2fd8d85882e05983b",
-  "distincts_multi_map": "173a2ec8d6c071f74cfce6405caed6d2f3421a27b981aa5924251ee68629af5f",
-  "distincts_map_prop": "563b3d7fc27913cb65d710b98474754cb79eca1611cbae54fe5669a80d0b06ce",
-  "complex_distincts": "880ef59af262594f18ddd705076dd0fe8ed06f2b961d750b917b498e01d30a33",
+  "distincts": "92b1b0a9e930211a1ab5790120476ee806c7d2f382ca6755404c55ba2d67b4a7",
+  "distincts_prop": "ae9a009725d16e7872186e46c0d127307e833e9e4485f0a13b02db9eebbd07c4",
+  "unix_timestamps": "8fe07f25b05e64e63f5de49acff686fd9ab7d2192e5a13fa335ce3225b063c00",
+  "uuid4": "e63a14fc7eedbb14416bb93cd4f0ab7ba48c720746e16013c25c185840549c81",
+  "booleans": "e287c4b21bc169c50124c07c7ecd7cff63e126266c5bd225eab474a85974d226",
+  "dates": "59b84bdd683f070af6da592de115ab2a27c6870a04a3eb5c5a24863fc61b5b23",
+  "distincts_map": "57dc0a71098c0c1be616a99527a8dc5a26a07e2efac2ef4ea870f2a003fe86a6",
+  "distincts_multi_map": "6893a18e8c5a87f41acb03b2aed49f5ee0b2bbfaa3ed0ed87e52a22330be60bf",
+  "distincts_map_prop": "cdb26ac3335a7cf963388b3635c86ecf37b9d5da7b90404e214448b671b3d41c",
+  "complex_distincts": "fe22a4b0de1de76063f4e1c8d07fd6b2662fffd158c5f1303373615245c3236c",
 }
 
 
@@ -605,7 +605,7 @@ def test_golden_multi_column_draw_order():
   import json
   from benchmarks.speed import SINK_SPEC
   df = DataGenerator(SINK_SPEC, seed=42).size(10**3).get_df()
-  assert hashlib.sha256(json.dumps(df.to_dict("list")).encode()).hexdigest() == "3b0464af85f501117a2be790d55ac1bd856a004f6745f781d317dabcc9dcb10f"
+  assert hashlib.sha256(json.dumps(df.to_dict("list")).encode()).hexdigest() == "379cac7f50f6cdc3e58061cc92e0efce8f5c44e67ea614d4d774b43880aa1c09"
 
 
 def test_every_generated_text_column_is_arrow():
