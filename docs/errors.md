@@ -103,12 +103,17 @@ The same spec can be refused by one engine and accepted by the other.
 
 ## The JSON Schema
 
-The packaged JSON Schema, `randspec.schema.json` in the `rand_engine` package, describes
-the structure of a spec for editors and for validators outside Python. It covers the
-structural codes up to `wrong_type`, and `out_of_domain` when the bound is a declared
-`min`, `max` or enumeration. It cannot express the relations between parameters (`min`
-at most `max`), the named checks, the key rules, duplicate outputs or `cannot_generate`;
-only the library decides those.
+The packaged JSON Schema, `randspec.schema.json` in the `rand_engine` package, is for
+editors and for validators outside Python. It states the column grammar: each method's
+name, its parameters with their types, the required ones, a declared minimum, maximum or
+list of allowed values, and that no other key is accepted. A JSON document cannot carry
+`apply` (a callable), so the schema refuses that key. The library alone decides these:
+
+- a rule between two keys: `anomaly_rate` needs `anomaly_values`;
+- a rule about a nested column: a `compose` part cannot be `pk`;
+- a check on the contents of a value: `weights` holds whole numbers, so `1.5` is refused;
+- a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
+- the key rules, duplicate output names and `cannot_generate` named above.
 
 ## Exception reference
 
