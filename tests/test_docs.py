@@ -888,7 +888,9 @@ def _changelog():
   text = _text(ROOT / "CHANGELOG.md")
   headers = re.findall(r"^## \[(\d+\.\d+\.\d+)\](.*)$", text, re.M)
   assert [rest for v, rest in headers if v == "0.8.0"] == [" - 2026-10-18"]
-  assert [rest for v, rest in headers if v == "0.8.2"] == [" - 2026-12-06"]
+  assert "## [0.8.2]" not in text
+  assert text.count("## [Unreleased]") == 1
+  assert text.index("## [Unreleased]") < text.index(f"## [{headers[0][0]}]")
   assert [v for v, rest in headers if v != "0.8.0" and not re.fullmatch(rf" - {ISO}", rest)] == []
   assert "## [0.7.0] - 2026-10-14" in text
   match = re.search(r"^## \[0\.8\.0\] - 2026-10-18\n(.*?)(?=^## \[)", text, re.M | re.S)
