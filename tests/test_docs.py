@@ -1036,7 +1036,9 @@ def test_every_nav_page_but_home_has_its_own_search_description():
     front = match.group(1)
     description = re.search(r"^description: (.+)$", front, re.M)
     assert description is not None, f"{page}: no description line in front matter"
-    descriptions[page] = description.group(1).strip("\"'")
+    value = description.group(1)
+    assert value[0] in "\"'" or not re.search(r": | #", value), f"{page}: an unquoted description holding ': ' or ' #' is not one YAML value"
+    descriptions[page] = value.strip("\"'")
   assert {page: 50 <= len(text) <= 160 for page, text in descriptions.items()} == dict.fromkeys(pages, True)
   assert len(set(descriptions.values()) | {site}) == 18
 
