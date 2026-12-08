@@ -3,23 +3,24 @@ import zlib
 import numpy as np
 import pyarrow as pa
 from rand_engine.core._py_core import METHODS
+from rand_engine.validators.catalog import call_args
 
 THIRTEEN = {
-  "integers": {"min": 0, "max": 10**6, "int_type": "int64"},
-  "int_zfilled": {"length": 10},
-  "floats": {"min": 0, "max": 10**6, "decimals": 2},
-  "floats_normal": {"mean": 0, "std": 10**6, "decimals": 2},
-  "booleans": {"true_prob": 0.3},
-  "distincts": {"distincts": ["A", "B", "C", "D", "E"]},
-  "distincts_prop": {"distincts": {"gold": 10, "silver": 30, "bronze": 60}},
-  "unix_timestamps": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
-  "dates": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "integer": {"min": 0, "max": 10**6, "int_type": "int64"},
+  "digit_string": {"length": 10},
+  "float": {"min": 0, "max": 10**6, "decimals": 2},
+  "normal": {"mean": 0, "std": 10**6, "decimals": 2},
+  "boolean": {"true_rate": 0.3},
+  "choice": {"values": ["A", "B", "C", "D", "E"]},
+  "weighted_choice": {"weights": {"gold": 10, "silver": 30, "bronze": 60}},
+  "epoch_seconds": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "date_text": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
   "exponential": {"scale": 1.0, "decimals": 2},
   "lognormal": {"mean": 0.0, "std": 1.0, "decimals": 2},
   "constant": {"value": "fixed"},
   "uuid4": {},
 }
-ANOMALIES = {"integers": [-1, 10**7], "distincts": ["ZZ", "YY"], "floats_normal": [1e9, -1e9]}
+ANOMALIES = {"integer": [-1, 10**7], "choice": ["ZZ", "YY"], "normal": [1e9, -1e9]}
 
 
 def streams(seed: int, key) -> list[np.random.Generator]:
@@ -35,7 +36,7 @@ def _pylist(values):
 def column(seed: int, key: str, n: int, config: dict) -> list:
   """The n rows of one single-column spec entry; a masked row is None."""
   values, null_mask, anomaly_mask, pick = streams(seed, key)
-  out = _pylist(METHODS[config["method"]](n, rng=values, **config.get("kwargs", {})))
+  out = _pylist(METHODS[config["method"]](n, rng=values, **call_args(config)))
   if config.get("anomaly_rate"):
     pool = config["anomaly_values"]
     hits = np.flatnonzero(anomaly_mask.random(n) < config["anomaly_rate"])
@@ -49,5 +50,5 @@ def frame(seed: int, key: str, n: int, config: dict) -> dict:
   """The output columns of one spec entry, by name: a correlated method's `cols` split its values stream's tuple."""
   cols = config.get("cols")
   if not cols: return {key: column(seed, key, n, config)}
-  out = METHODS[config["method"]](n, rng=streams(seed, key)[0], **config.get("kwargs", {}))
+  out = METHODS[config["method"]](n, rng=streams(seed, key)[0], **call_args(config))
   return {c: _pylist(v) for c, v in zip(cols, out)}

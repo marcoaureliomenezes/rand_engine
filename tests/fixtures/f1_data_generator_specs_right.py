@@ -31,31 +31,31 @@ def rand_spec_with_related_columns():
     
     # Combine specs to include all correlation types
     return {
-        "id":        dict(method="int_zfilled", kwargs=dict(length=8)),
-        "age":       dict(method="integers", kwargs=dict(min=0, max=100)),
+        "id":        dict(method="digit_string", length=8),
+        "age":       dict(method="integer", min=0, max=100),
         # From simple_client_2 - distincts_map
         "device_plat": dict(
-                    method="distincts_map", cols = ["device_type", "os_type"],
-                    kwargs=dict(distincts={
+                    method="choice_map", cols = ["device_type", "os_type"],
+                    map={
                        "smartphone": ["android","IOS"], 
                        "desktop": ["linux", "windows"]
-        })),
+        }),
         # From simple_client_3 - distincts_map_prop
         "deriv_tip": dict(
-                    method="distincts_map_prop", cols = ["op", "tip_op"],
-                    kwargs=dict(distincts={
+                    method="weighted_choice_map", cols = ["op", "tip_op"],
+                    map={
                        "OPC": [ ("C_OPC", 8), ("V_OPC", 2)], 
                        "SWP": [ ("C_SWP", 6), ("V_SWP", 4)]
-        })),
+        }),
         # From simple_client_4 - distincts_multi_map
         "empresa": dict(
-                    method="distincts_multi_map", cols = ["setor", "sub_setor", "porte", "codigo_municipio"],
-                    kwargs=dict(distincts={
+                    method="choice_levels", cols = ["setor", "sub_setor", "porte", "codigo_municipio"],
+                    map={
                       "setor_1": [
                           ["agro", "mineração", "petróleo", "pecuária"], [None], ["01", "02"]], 
                       "setor_2": [
                           ["indústria", "construção"], ["micro", "pequena", "média"], ["03", "04", "05"]]
-        })),
+        }),
     }
 
 
@@ -69,11 +69,11 @@ def rand_spec_case_1_transformer():
 @pytest.fixture(scope="function")
 def rand_engine_splitable_benchmark_baseline():
   return {
-    "id":        dict(method="int_zfilled", kwargs=dict(length=8)),
-    "device": dict(method="distincts", kwargs=dict(distincts=["mobile", "desktop"])),
-    "platform": dict(method="distincts", kwargs=dict(distincts=["IOS", "Android", "Windows", "MacOS", "Linux"])),
-    "http_request": dict(method="distincts", kwargs=dict(distincts=["GET /home", "GET /login", "POST /login", "GET /logout"])),
-    "http_status": dict(method="distincts", kwargs=dict(distincts=["200", "201", "400", "404", "500"])),
+    "id":        dict(method="digit_string", length=8),
+    "device": dict(method="choice", values=["mobile", "desktop"]),
+    "platform": dict(method="choice", values=["IOS", "Android", "Windows", "MacOS", "Linux"]),
+    "http_request": dict(method="choice", values=["GET /home", "GET /login", "POST /login", "GET /logout"]),
+    "http_status": dict(method="choice", values=["200", "201", "400", "404", "500"]),
   }
 
 

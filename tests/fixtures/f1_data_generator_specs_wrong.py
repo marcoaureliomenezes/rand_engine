@@ -25,7 +25,7 @@ def wrong_spec_missing_method():
     """Column configuration missing 'method' field."""
     return {
         "age": {
-            "kwargs": {"min": 0, "max": 100}
+            "min": 0, "max": 100
             # Missing 'method' field
         }
     }
@@ -37,7 +37,7 @@ def wrong_spec_unknown_method():
     return {
         "age": {
             "method": "generate_integers",  # Wrong method name
-            "kwargs": {"min": 0, "max": 100}
+            "min": 0, "max": 100
         }
     }
 
@@ -48,7 +48,7 @@ def wrong_spec_method_not_string():
     return {
         "age": {
             "method": 12345,  # Should be string
-            "kwargs": {"min": 0, "max": 100}
+            "min": 0, "max": 100
         }
     }
 
@@ -58,8 +58,8 @@ def wrong_spec_missing_required_param():
     """Missing required parameter 'max' for integers method."""
     return {
         "age": {
-            "method": "integers",
-            "kwargs": {"min": 0}  # Missing 'max'
+            "method": "integer",
+            "min": 0  # Missing 'max'
         }
     }
 
@@ -69,33 +69,33 @@ def wrong_spec_wrong_param_type():
     """Parameter has wrong type - should be int, got str."""
     return {
         "age": {
-            "method": "integers",
-            "kwargs": {"min": "zero", "max": "hundred"}  # Should be int
+            "method": "integer",
+            "min": "zero", "max": "hundred"  # Should be int
         }
     }
 
 
 @pytest.fixture(scope="function")
 def wrong_spec_missing_kwargs_and_args():
-    """Missing both 'kwargs' and 'args' - need at least one."""
+    """No parameter at all: `min` and `max` are required."""
     return {
         "age": {
-            "method": "integers"
-            # Missing both 'kwargs' and 'args'
+            "method": "integer"
+            # Missing 'min' and 'max'
         }
     }
 
 
 @pytest.fixture(scope="function")
 def wrong_spec_method_requires_cols():
-    """Method 'distincts_map' requires 'cols' field but it's missing."""
+    """Method 'choice_map' requires 'cols' field but it's missing."""
     return {
         "device_os": {
-            "method": "distincts_map",
-            "kwargs": {"distincts": {
+            "method": "choice_map",
+            "map": {
                 "smartphone": ["android", "ios"],
                 "desktop": ["windows", "linux"]
-            }}
+            }
             # Missing 'cols' field
         }
     }
@@ -106,11 +106,11 @@ def wrong_spec_cols_not_list():
     """'cols' field must be a list, not a string."""
     return {
         "device_os": {
-            "method": "distincts_map",
+            "method": "choice_map",
             "cols": "device_type",  # Should be list like ["device_type", "os_type"]
-            "kwargs": {"distincts": {
+            "map": {
                 "smartphone": ["android", "ios"]
-            }}
+            }
         }
     }
 
@@ -120,9 +120,9 @@ def wrong_spec_transformers_not_list():
     """Transformers must be a list, not a single function."""
     return {
         "name": {
-            "method": "distincts",
-            "kwargs": {"distincts": ["john", "mary", "peter"]},
-            "transformers": lambda x: x.upper()  # Should be a list
+            "method": "choice",
+            "values": ["john", "mary", "peter"],
+            "apply": lambda x: x.upper()  # Should be a list
         }
     }
 
@@ -132,20 +132,20 @@ def wrong_spec_transformer_not_callable():
     """Transformer must be callable (function/lambda), not a string."""
     return {
         "name": {
-            "method": "distincts",
-            "kwargs": {"distincts": ["john", "mary", "peter"]},
-            "transformers": ["not_a_function"]  # Should be callable
+            "method": "choice",
+            "values": ["john", "mary", "peter"],
+            "apply": ["not_a_function"]  # Should be callable
         }
     }
 
 
 @pytest.fixture(scope="function")
 def wrong_spec_kwargs_not_dict():
-    """'kwargs' must be a dictionary, not a list."""
+    """The 0.8 `kwargs` key is refused, whatever its value."""
     return {
         "age": {
-            "method": "integers",
-            "kwargs": [0, 100]  # Should be dict like {"min": 0, "max": 100}
+            "method": "integer",
+            "kwargs": [0, 100]
         }
     }
 
@@ -154,6 +154,6 @@ def wrong_spec_kwargs_not_dict():
 def wrong_spec_column_not_dict():
     """Column configuration must be a dictionary, not a string."""
     return {
-        "age": "this should be a dict"  # Should be {"method": "integers", "kwargs": {...}}
+        "age": "this should be a dict"  # Should be {"method": "integer", "min": ..., "max": ...}
     }
 

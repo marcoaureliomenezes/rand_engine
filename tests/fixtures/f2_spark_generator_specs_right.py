@@ -114,9 +114,9 @@ def spark_metadata_simple():
     Simple metadata for basic Spark generation tests.
     """
     return {
-        "id": dict(method="integers", kwargs=dict(min=1, max=100)),
-        "name": dict(method="distincts", kwargs=dict(distincts=["Alice", "Bob", "Charlie", "Diana"])),
-        "score": dict(method="floats", kwargs=dict(min=0.0, max=100.0, decimals=2))
+        "id": dict(method="integer", min=1, max=100),
+        "name": dict(method="choice", values=["Alice", "Bob", "Charlie", "Diana"]),
+        "score": dict(method="float", min=0.0, max=100.0, decimals=2)
     }
 
 
@@ -126,13 +126,13 @@ def spark_metadata_complex():
     Complex metadata for advanced Spark generation tests.
     """
     return {
-        "user_id": dict(method="uuid4", kwargs={}),
-        "age": dict(method="integers", kwargs=dict(min=18, max=80)),
-        "height_cm": dict(method="floats_normal", kwargs=dict(mean=170.0, std=10.0, decimals=1)),
-        "is_active": dict(method="booleans", kwargs=dict(true_prob=0.75)),
-        "category": dict(method="distincts", kwargs=dict(distincts=["A", "B", "C", "D", "E"])),
-        "registration_date": dict(method="dates", kwargs=dict(start="2020-01-01", end="2024-12-31", date_format="%Y-%m-%d")),
-        "code": dict(method="int_zfilled", kwargs=dict(length=8))
+        "user_id": dict(method="uuid4"),
+        "age": dict(method="integer", min=18, max=80),
+        "height_cm": dict(method="normal", mean=170.0, std=10.0, decimals=1),
+        "is_active": dict(method="boolean", true_rate=0.75),
+        "category": dict(method="choice", values=["A", "B", "C", "D", "E"]),
+        "registration_date": dict(method="date_text", start="2020-01-01", end="2024-12-31", date_format="%Y-%m-%d"),
+        "code": dict(method="digit_string", length=8)
     }
 
 
@@ -145,20 +145,20 @@ def spark_metadata_all_types():
     """
     return {
         # Numeric
-        "int_col": dict(method="integers", kwargs=dict(min=0, max=1000)),
-        "float_col": dict(method="floats", kwargs=dict(min=0.0, max=100.0, decimals=3)),
-        "normal_col": dict(method="floats_normal", kwargs=dict(mean=50.0, std=15.0, decimals=2)),
+        "int_col": dict(method="integer", min=0, max=1000),
+        "float_col": dict(method="float", min=0.0, max=100.0, decimals=3),
+        "normal_col": dict(method="normal", mean=50.0, std=15.0, decimals=2),
         
         # Identifiers
-        "uuid_col": dict(method="uuid4", kwargs={}),
-        "zint_col": dict(method="int_zfilled", kwargs=dict(length=10)),
+        "uuid_col": dict(method="uuid4"),
+        "zint_col": dict(method="digit_string", length=10),
         
         # Selection
-        "distinct_col": dict(method="distincts", kwargs=dict(distincts=["Option1", "Option2", "Option3"])),
-        "bool_col": dict(method="booleans", kwargs=dict(true_prob=0.5)),
+        "distinct_col": dict(method="choice", values=["Option1", "Option2", "Option3"]),
+        "bool_col": dict(method="boolean", true_rate=0.5),
         
         # Temporal
-        "date_col": dict(method="dates", kwargs=dict(start="2023-01-01", end="2023-12-31", date_format="%Y-%m-%d"))
+        "date_col": dict(method="date_text", start="2023-01-01", end="2023-12-31", date_format="%Y-%m-%d")
     }
 
 
