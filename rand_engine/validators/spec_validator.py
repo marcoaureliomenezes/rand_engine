@@ -128,6 +128,14 @@ def _args(node, method, *names):
     return got
 
 
+def _finite(v):
+    """True when v is a number whose float exists and is finite."""
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
+
+
 def _outside(p, v):
     return next((f"must be {word} {getattr(p, attr)}" for attr, word, bad in BOUNDS if getattr(p, attr) is not None and bad(v, getattr(p, attr))), None)
 
@@ -138,7 +146,7 @@ def _domain(node, method, path, add, top):
         if p.name not in node or p.type is object or not _type_ok(node[p.name], p.type):
             continue
         v = node[p.name]
-        if isinstance(v, float) and not math.isfinite(v):
+        if isinstance(v, NUMBER) and not _finite(v):
             _bad(add, path, p.name, "must be finite")
         elif why := _outside(p, v):
             _bad(add, path, p.name, why)
@@ -173,7 +181,7 @@ def _int_type_range(node, method, path, add):
 
 def _float_lattice(node, method, path, add):
     a = _args(node, method, "min", "max", "decimals")
-    if a is None or not float_decimals_supported(a["decimals"]) or not all(math.isfinite(a[n]) for n in ("min", "max")):
+    if a is None or not float_decimals_supported(a["decimals"]) or not all(_finite(a[n]) for n in ("min", "max")):
         return  # another rule's record
     try:
         float_lattice_bounds(a["min"], a["max"], a["decimals"])
@@ -463,7 +471,7 @@ def _frame(column, node, add, streams, names, engine):
     cols = node.get("cols", [column]) if isinstance(node, dict) else []
     for i, name in enumerate(cols if isinstance(cols, list) else ()):
         try:
-            first = names.setdefault(name, (column, i))
+            first = names.setdefault(str(name) if engine == "spark" else name, (column, i))
         except TypeError:
             continue
         if first != (column, i):
