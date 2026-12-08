@@ -242,3 +242,35 @@ Operator's words: "JSON Schema + `generate` (Recomendado)"; this candidate carri
 2. Q5, deleting `tests/test_1_advanced_validator.py` and `tests/test_1_common_validator.py`: "Remover com o mapa (Recommended)" — they leave only after a map in which each of the 137 tests names its corpus counterpart; a test without one blocks the removal.
 3. Q8, `specs/constitution.md:25` applied to a renamed method or a parameter moved beside `method`: "Renomear não é novo (Recommended)" — every renamed method keeps its 1M and 10M row under its new name; no row is added.
 4. SPEC and PLAN: "Aprovar SPEC e PLAN (Recommended)" — 6 jobs, 39 tasks, up to 4 agents in parallel.
+
+## 7. Rulings during implementation
+
+The requirements above stay as approved (`specs/releases/AGENTS.md` §2: a candidate is never amended); each line below states what was delivered where a ruling made during implementation moved it. Reasons: the grill record `.dadaia/reports/rand-engine/2026-12-08T143329Z-main-thread-grill-rc10-contract-core.md`, under each ruling's id. Dates: git dates of the commits naming each ruling (the record heads M29-M37 "2026-12-09").
+
+Operator, 2026-12-08, one call, three answers (verbatim):
+
+13. Keys 0.8 accepted and ignored (`anomaly_values` on a key or correlated column, `null_rate` in a `compose` part, `cols` on an ordinary Spark column, `anomaly_values` and `apply` on Spark): "Recusar com erro (Recommended)". The engine refuses each.
+14. A number parameter that is `inf` or `nan`: "Recusar sempre (Recommended)". Every one is refused, `out_of_domain`.
+15. The column name: "Só texto ou inteiro (Recommended)". A spec key is a `str` or an `int` (a `bool` is not), else `wrong_type`.
+
+Main thread, 2026-12-08, agent rulings:
+
+- M13 (FR64, AC64.4): the bytes hashed for a spec key are its UTF-8 text for a `str`, else the byte `0xFF` then the UTF-8 text of `str(key)`; one function decides the streams and the `key_rule` collision.
+- M15: a rule refuses only for a reason the generator acts on, a SPEC line or a ledger row, with one decider; the Spark pool rule is 0.8's, whole; a positive `anomaly_rate` without `anomaly_values` is `missing_param`; an anomaly value's dtype fit is the 1-row net's (`cannot_generate`); `apply` is accepted on `fk`, refused on `pk`; `born_before` takes any mapping.
+- AC64.4 on Spark (M15, intake record 295): the crc32 collision is judged on NumPy only; Spark has no per-column stream.
+- M16: the `legacy_kwargs` fix is flat all the way down (an fk `parent`, each `compose` part); a `method` key in `born_before` is refused; `fk` is a key method.
+- Rename table, two rows the FR63 table lacks: column key `args` -> the parameters by name, spec-level `constraints` -> `pk` and `fk` columns, each refused `renamed`; a column named `args` or `transformers` with no `method` is `missing_method`.
+- M17: on Spark two spec keys with the same text are `duplicate_output`; `SparkGenerator` names each column `str(key)`.
+- M18: the public API tests assert a 0.8 validation text as the record's code and path.
+- M19, narrowed by M25: a number beyond float64 is `out_of_domain` on a parameter whose value becomes a float; the four `born_before` fields are exact.
+- M20: Job 5's closing grep excepts the internal nested call form and the legacy detection (`core/_keys.py`, `core/_py_core.py`, `validators/catalog.py`, `validators/spec_validator.py`, the corpus, the `tests/test_1_*` contract files).
+- M26: AC60.5's map was re-read: each assert of the deleted files beyond a verdict (names, values, dtypes, counts) lives again as a literal assert, and the generate test asserts the frame's column names; the 1-row net writes its record through the engine's recorder, keeping the spec key.
+- M27: on Spark `cols` is refused on every column, `unknown_param` at `<col>.cols`, its `fix` naming `DataGenerator`.
+- M28, as corrected: `.errors` holds one record per (column, path, code), the first; the column is compared with its type, so `1` and `"1"` keep one record each.
+- M29 (AC66.2): the schema states only the column grammar the catalog holds as data; the subset compared with the engine is derived from the catalog on the value, not from the code.
+- M30 (AC65.2): `RandSpec` is the fifth export; the reference page documents the callable exports.
+- M33 (AC67.1): `Method.summary`, one line per method, is the one source of the `Produces` cell and of the grammar card's line.
+- M34 (Q6): the four CI test legs install `jsonschema` by pip beside `pytest`.
+- M35 (AC67.1): a generated cell says only what the library accepts: `constant` `value` is a scalar; a default is printed unless writing it on the example gets a record at that parameter (`pk` `domain` and `key` print none).
+- M36 (FR65): `RandSpec` is `Mapping[Any, <the union of the method TypedDicts>]` and a dict parameter is bare `dict`; the key rule stays a runtime refusal. AC65.3 as delivered: the annotation names `RandSpec` beside `dict`, not in place of it: `Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict` (`rand_engine/main/data_generator.py:81`).
+- M37 (AC67.1, AC66.2): every catalog method is named once in the generated tables of `docs/1_DATA_GENERATOR.md`, `SKILL.md` and the `llms.txt` card, with the catalog's required and optional names; the schema accepts `apply: []` wherever the library takes `apply`.
