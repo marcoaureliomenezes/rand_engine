@@ -6,6 +6,7 @@ import pandas as pd
 import numpy as np
 import pyarrow as pa
 from typing import Callable, Generator, Hashable, List
+from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
@@ -77,7 +78,7 @@ class DataGenerator:
   True
   """
       
-  def __init__(self, random_spec: Callable[[], dict] | dict, seed: int = None):
+  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec, seed: int = None):
     self.lazy_random_spec = random_spec
     evaluated_spec = self.__evaluate_spec()
     if not callable(random_spec):
