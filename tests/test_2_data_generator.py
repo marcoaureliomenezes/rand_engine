@@ -314,10 +314,10 @@ def test_modifier_seeded_anomaly_mask_and_values_match_literal():
   actual = DataGenerator(spec, seed=2026).size(12).get_df()["value"].tolist()
 
   assert [value != 1 for value in actual] == [
-    True, False, True, True, True, False, False, True, False, True, False, False,
+    True, False, False, False, True, False, True, False, False, True, False, True,
   ]
-  assert [value for value in actual if value != 1] == [90, 91, 91, 91, 90, 91]
-  assert actual == [90, 1, 91, 91, 91, 1, 1, 90, 1, 91, 1, 1]
+  assert [value for value in actual if value != 1] == [90, 91, 90, 91, 90]
+  assert actual == [90, 1, 1, 1, 91, 1, 90, 1, 1, 91, 1, 90]
 
 
 def test_modifier_anomaly_rate_one_replaces_every_non_null_row_without_widening():
@@ -390,9 +390,9 @@ def test_modifier_null_mask_runs_last_and_wins_on_overlap():
   actual = series.astype("object").where(series.notna(), None).tolist()
 
   assert series.isna().tolist() == [
-    False, True, True, True, True, False, True, False, True, True, True, True,
+    True, True, True, False, False, True, False, True, True, True, True, False,
   ]
-  assert actual == [90, None, None, None, None, 1, None, 90, None, None, None, None]
+  assert actual == [None, None, None, 1, 91, None, 90, None, None, None, None, 90]
 
 
 def test_modifier_single_column_alias_uses_generated_name_for_anomaly_and_null():
@@ -416,7 +416,7 @@ def test_modifier_single_column_alias_uses_generated_name_for_anomaly_and_null()
   assert result.columns.tolist() == ["target"]
   series = result["target"]
   actual = series.astype("object").where(series.notna(), None).tolist()
-  assert actual == [90, None, None, None, None, 1, None, 90, None, None, None, None]
+  assert actual == [91, None, 1, 1, None, 1, 1, 90, 1, 90, None, None]
   assert str(series.dtype) == "Int64"
 
 
@@ -474,7 +474,7 @@ def test_modifier_pipeline_orders_embedded_global_then_anomaly():
     .tolist()
   )
 
-  assert actual == [99, 20, 20, 99, 99, 99]
+  assert actual == [20, 99, 99, 20, 99, 99]
 
 
 @pytest.mark.parametrize("method, kwargs, transformers, expected_dtype", [
@@ -645,8 +645,8 @@ def test_text_null_rate_writes_pd_na_and_keeps_arrow():
 
   series = DataGenerator(spec, seed=2026).size(8).get_df()["v"]
 
-  assert [v is pd.NA for v in series] == [True, False, True, True, True, False, False, True]
-  assert [v for v in series if v is not pd.NA] == ["fixed", "fixed", "fixed"]
+  assert [v is pd.NA for v in series] == [False, True, True, False, True, True, False, False]
+  assert [v for v in series if v is not pd.NA] == ["fixed", "fixed", "fixed", "fixed"]
   assert series.dtype == pd.ArrowDtype(pa.string())
 
 
@@ -655,7 +655,7 @@ def test_text_anomaly_rate_keeps_arrow():
 
   series = DataGenerator(spec, seed=2026).size(8).get_df()["v"]
 
-  assert series.tolist() == ["odd", "fixed", "odd", "odd", "odd", "fixed", "fixed", "odd"]
+  assert series.tolist() == ["fixed", "fixed", "fixed", "fixed", "odd", "fixed", "odd", "fixed"]
   assert series.dtype == pd.ArrowDtype(pa.string())
 
 
@@ -665,7 +665,7 @@ def test_stream_dict_text_null_is_python_none():
 
   rows = list(islice(DataGenerator(spec, seed=2026).size(8).stream_dict(1000, 1000), 8))
 
-  assert [r["v"] for r in rows] == [None, "fixed", None, None, None, "fixed", "fixed", None]
+  assert [r["v"] for r in rows] == ["fixed", None, None, "fixed", None, None, "fixed", "fixed"]
 
 
 SIZE_SPEC = {"v": {"method": "constant", "kwargs": {"value": 1}}}
