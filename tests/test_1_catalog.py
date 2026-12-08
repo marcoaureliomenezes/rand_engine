@@ -171,7 +171,9 @@ def test_every_flat_example_validates(name):
 def test_every_example_generates_through_call_args(name):
     method = METHOD_CATALOG[name]
     values = method.gen(5, rng=np.random.default_rng(0), **call_args(method.example))
-    assert len(values) == 5
+    outs = method.out(method.example)
+    columns = [values] if len(outs) == 1 else values
+    assert len(columns) == len(outs) and all(len(c) == 5 for c in columns)
 
 
 def test_call_args_maps_names_and_drops_the_method_key():
