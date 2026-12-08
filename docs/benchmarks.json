@@ -6,7 +6,7 @@
   "runner": "GitHub Actions 1000042455",
   "records": [
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 1000000,
       "get_df_s": 0.004264559000006329,
       "rows_per_us": 222.19911351425054,
@@ -15,7 +15,7 @@
       "peak_mib": 15.261783599853516
     },
     {
-      "method": "int_zfilled",
+      "method": "digit_string",
       "rows": 1000000,
       "get_df_s": 0.030078406000001223,
       "rows_per_us": 32.70420365770827,
@@ -24,7 +24,7 @@
       "peak_mib": 45.77986145019531
     },
     {
-      "method": "floats",
+      "method": "float",
       "rows": 1000000,
       "get_df_s": 0.003819511999992642,
       "rows_per_us": 219.0382337806267,
@@ -33,7 +33,7 @@
       "peak_mib": 15.323554992675781
     },
     {
-      "method": "floats_normal",
+      "method": "normal",
       "rows": 1000000,
       "get_df_s": 0.01210751900001128,
       "rows_per_us": 82.0346630905786,
@@ -87,7 +87,7 @@
       "peak_mib": 0.0035104751586914062
     },
     {
-      "method": "distincts",
+      "method": "choice",
       "rows": 1000000,
       "get_df_s": 0.007406346999999869,
       "rows_per_us": 118.53039380063153,
@@ -96,7 +96,7 @@
       "peak_mib": 7.631694793701172
     },
     {
-      "method": "distincts_prop",
+      "method": "weighted_choice",
       "rows": 1000000,
       "get_df_s": 0.007907267999996748,
       "rows_per_us": 110.1181916904274,
@@ -105,7 +105,7 @@
       "peak_mib": 7.639923095703125
     },
     {
-      "method": "unix_timestamps",
+      "method": "epoch_seconds",
       "rows": 1000000,
       "get_df_s": 0.003225909000008187,
       "rows_per_us": 279.65517026000015,
@@ -123,7 +123,7 @@
       "peak_mib": 83.92601871490479
     },
     {
-      "method": "booleans",
+      "method": "boolean",
       "rows": 1000000,
       "get_df_s": 0.011578008999990175,
       "rows_per_us": 82.74459633657247,
@@ -132,7 +132,7 @@
       "peak_mib": 16.21434497833252
     },
     {
-      "method": "dates",
+      "method": "date_text",
       "rows": 1000000,
       "get_df_s": 0.00928991300000348,
       "rows_per_us": 83.86480791687337,
@@ -141,7 +141,7 @@
       "peak_mib": 22.92039680480957
     },
     {
-      "method": "distincts_map",
+      "method": "choice_map",
       "rows": 1000000,
       "get_df_s": 0.014031827000010821,
       "rows_per_us": 64.6484135893191,
@@ -150,7 +150,7 @@
       "peak_mib": 7.632549285888672
     },
     {
-      "method": "distincts_multi_map",
+      "method": "choice_levels",
       "rows": 1000000,
       "get_df_s": 0.01682166800000573,
       "rows_per_us": 57.29714471137149,
@@ -159,7 +159,7 @@
       "peak_mib": 7.632741928100586
     },
     {
-      "method": "distincts_map_prop",
+      "method": "weighted_choice_map",
       "rows": 1000000,
       "get_df_s": 0.02004795599999909,
       "rows_per_us": 49.71729420719745,
@@ -168,7 +168,7 @@
       "peak_mib": 7.634217262268066
     },
     {
-      "method": "complex_distincts",
+      "method": "compose",
       "rows": 1000000,
       "get_df_s": 0.09867674199999499,
       "rows_per_us": 9.778391721707493,
@@ -195,7 +195,7 @@
       "peak_mib": 45.77887439727783
     },
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 10000000,
       "get_df_s": 0.032810656999998855,
       "rows_per_us": 304.518537413761,
@@ -204,7 +204,7 @@
       "peak_mib": 152.59088516235352
     },
     {
-      "method": "int_zfilled",
+      "method": "digit_string",
       "rows": 10000000,
       "get_df_s": 0.25099114300000736,
       "rows_per_us": 38.09710550650143,
@@ -213,7 +213,7 @@
       "peak_mib": 457.7671661376953
     },
     {
-      "method": "floats",
+      "method": "float",
       "rows": 10000000,
       "get_df_s": 0.04751691199999186,
       "rows_per_us": 210.24828051249054,
@@ -222,7 +222,7 @@
       "peak_mib": 152.65265655517578
     },
     {
-      "method": "floats_normal",
+      "method": "normal",
       "rows": 10000000,
       "get_df_s": 0.13157011399999874,
       "rows_per_us": 75.87439972411109,
@@ -276,7 +276,7 @@
       "peak_mib": 0.0035104751586914062
     },
     {
-      "method": "distincts",
+      "method": "choice",
       "rows": 10000000,
       "get_df_s": 0.08299420499999144,
       "rows_per_us": 115.63084058603141,
@@ -285,7 +285,7 @@
       "peak_mib": 76.29624557495117
     },
     {
-      "method": "distincts_prop",
+      "method": "weighted_choice",
       "rows": 10000000,
       "get_df_s": 0.16518320500000527,
       "rows_per_us": 59.22127914681983,
@@ -294,7 +294,7 @@
       "peak_mib": 76.30447387695312
     },
     {
-      "method": "unix_timestamps",
+      "method": "epoch_seconds",
       "rows": 10000000,
       "get_df_s": 0.03871416100000147,
       "rows_per_us": 257.3520527441966,
@@ -312,7 +312,7 @@
       "peak_mib": 839.2360773086548
     },
     {
-      "method": "booleans",
+      "method": "boolean",
       "rows": 10000000,
       "get_df_s": 0.11985323700000095,
       "rows_per_us": 82.91388419993127,
@@ -321,7 +321,7 @@
       "peak_mib": 162.12651538848877
     },
     {
-      "method": "dates",
+      "method": "date_text",
       "rows": 10000000,
       "get_df_s": 0.1495491200000032,
       "rows_per_us": 65.3437318473042,
@@ -330,7 +330,7 @@
       "peak_mib": 228.91404914855957
     },
     {
-      "method": "distincts_map",
+      "method": "choice_map",
       "rows": 10000000,
       "get_df_s": 0.33650290500000324,
       "rows_per_us": 29.285148786004655,
@@ -339,7 +339,7 @@
       "peak_mib": 76.29710006713867
     },
     {
-      "method": "distincts_multi_map",
+      "method": "choice_levels",
       "rows": 10000000,
       "get_df_s": 0.2770885350000043,
       "rows_per_us": 35.92025029134591,
@@ -348,7 +348,7 @@
       "peak_mib": 76.29729270935059
     },
     {
-      "method": "distincts_map_prop",
+      "method": "weighted_choice_map",
       "rows": 10000000,
       "get_df_s": 0.2992124089999919,
       "rows_per_us": 33.17871517515776,
@@ -357,7 +357,7 @@
       "peak_mib": 76.29876804351807
     },
     {
-      "method": "complex_distincts",
+      "method": "compose",
       "rows": 10000000,
       "get_df_s": 1.1199012639999921,
       "rows_per_us": 8.770030533410873,
@@ -412,32 +412,33 @@
       "base_sink_s": 4.673510906000004
     },
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 1000000,
       "modifier": "null_rate",
       "get_df_s": 0.00624488199997586,
       "rows_per_us": 157.15970915404145
     },
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 1000000,
       "modifier": "anomaly_rate",
       "get_df_s": 0.008273206000012578,
       "rows_per_us": 120.28347446996244
     },
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 10000000,
       "modifier": "null_rate",
       "get_df_s": 0.07718914899999163,
       "rows_per_us": 128.87979133124293
     },
     {
-      "method": "integers",
+      "method": "integer",
       "rows": 10000000,
       "modifier": "anomaly_rate",
       "get_df_s": 0.09512330800001223,
       "rows_per_us": 104.41995394313332
     }
-  ]
+  ],
+  "note": "keys renamed in rc-10 from the record of 7d7f772; not re-measured; the next CI run replaces this file"
 }
