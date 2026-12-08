@@ -19,6 +19,7 @@ try:
 except ModuleNotFoundError:
   import tomli as TEST_TOML
 
+import jsonschema
 import pytest
 
 from rand_engine.cli import CASES
@@ -61,7 +62,8 @@ def agent_case():
 
 
 @pytest.mark.parametrize("doc", [*(pytest.param(p, id=p.relative_to(DOCS).as_posix()) for p in sorted(DOCS.glob("**/*.md"))),
-                                 pytest.param(SKILL, id="SKILL.md")])
+                                 pytest.param(SKILL, id="SKILL.md"),
+                                 pytest.param(ROOT / "rand_engine" / "cases" / "agent.md.txt", id="agent.md.txt")])
 def test_doc_python_blocks_execute_in_order(doc, tmp_path, monkeypatch, request):
   """Every `python` block runs, in file order, in one namespace."""
   blocks = [body for info, body in python_blocks(doc) if info == "python"]
@@ -90,21 +92,6 @@ def _table_rows(path: Path, headers: tuple[str, ...]) -> list[list[str]]:
   return [[cell.strip() for cell in row.strip("|").split("|")] for row in match.group(1).splitlines()]
 
 
-def _parameter_names(cell: str) -> frozenset[str]:
-  """Read parameter identifiers, excluding parenthesized literal/default detail."""
-  return frozenset(re.findall(r"`([A-Za-z_]\w*)`", re.sub(r"\([^()]*\)", "", cell)))
-
-
-def method_parameter_rows(path: Path, headers: tuple[str, ...]) -> dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]]:
-  """Method -> exact required kwargs, optional kwargs, and top-level column fields."""
-  rows = _table_rows(path, headers)
-  return {
-      method: (_parameter_names(cells[1]), _parameter_names(cells[2]), _parameter_names(cells[3]))
-      for cells in rows
-      for method in re.findall(r"`(\w+)`", cells[0])
-  }
-
-
 def skill_method_table() -> dict[str, str]:
   """Method name -> the Spark column's text, for every row of SKILL.md's method table."""
   rows = _table_rows(SKILL, ("Method", "Required kwargs", "Optional kwargs", "Column fields", "Produces", "Spark"))
@@ -115,12 +102,6 @@ def spark_outcome(spec) -> str:
   """How Spark validation treats a spec, in the table's vocabulary."""
   from rand_engine.validators.spec_validator import check
   return "refused" if check({"c": dict(spec)}, "spark") else "yes"
-
-
-def test_skill_method_table_lists_every_method():
-  """SKILL.md's method table names exactly the methods of METHOD_CATALOG."""
-  from rand_engine.validators.catalog import METHOD_CATALOG
-  assert set(skill_method_table()) == set(METHOD_CATALOG)
 
 
 def test_skill_method_table_spark_column_is_what_validation_does():
@@ -310,30 +291,6 @@ def test_spark_doc_runs_the_refusal_of_new_methods():
   code = block_text("2_SPARK_GENERATOR.md")
   assert "SpecValidationError" in code and "DataGenerator" in code
   assert any(method in code for method in NEW_METHODS - {"constant"})
-
-
-def test_human_and_skill_method_inventories_match_the_catalog_parameters():
-  """Both method tables separate the catalog's kwargs from top-level column fields."""
-  from rand_engine.validators.catalog import METHOD_CATALOG
-
-  expected = {
-      method: (
-          frozenset(p.name for p in entry.params if p.required),
-          frozenset(p.name for p in entry.params if not p.required),
-          frozenset({"cols"}) if entry.cols_required else frozenset(),
-      )
-      for method, entry in METHOD_CATALOG.items()
-  }
-  human = method_parameter_rows(
-      DOCS / "1_DATA_GENERATOR.md",
-      ("Method", "Required kwargs", "Optional kwargs", "Column fields"),
-  )
-  skill = method_parameter_rows(
-      SKILL,
-      ("Method", "Required kwargs", "Optional kwargs", "Column fields", "Produces", "Spark"),
-  )
-  assert human == expected
-  assert skill == expected
 
 
 def test_spark_method_inventory_matches_live_validation():
@@ -1080,3 +1037,124 @@ def test_every_nav_page_but_home_has_its_own_search_description():
     descriptions[page] = description.group(1).strip("\"'")
   assert {page: 50 <= len(text) <= 160 for page, text in descriptions.items()} == dict.fromkeys(pages, True)
   assert len(set(descriptions.values()) | {site}) == 18
+
+
+GENERATOR = ROOT / "scripts" / "catalog_artifacts.py"
+SCHEMA = ROOT / "rand_engine" / "randspec.schema.json"
+MARKED = {
+    "docs/1_DATA_GENERATOR.md": "methods",
+    "docs/2_SPARK_GENERATOR.md": "spark-methods",
+    "skills/rand-engine/SKILL.md": "skill-methods",
+    "rand_engine/llms.txt": "grammar",
+}
+ARTIFACTS = ["rand_engine/randspec_types.py", "rand_engine/randspec.schema.json", *MARKED]
+
+
+@pytest.fixture(scope="module")
+def drifted():
+  """The repo-relative artifact paths `catalog_artifacts.py --check` reports."""
+  result = subprocess.run([sys.executable, str(GENERATOR), "--check"], cwd=ROOT, capture_output=True, text=True,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+  assert result.returncode in (0, 1), result.stderr
+  assert (result.returncode == 1) == bool(result.stdout.strip()), result.stdout
+  return result.stdout.split()
+
+
+@pytest.mark.parametrize("artifact", ARTIFACTS)
+def test_generated_artifact_equals_the_generators_output(artifact, drifted):
+  """Each committed artifact exists and is not among the paths `--check` reports as drifted."""
+  assert (ROOT / artifact).is_file()
+  assert artifact not in drifted
+
+
+@pytest.mark.parametrize("artifact, name", MARKED.items())
+def test_marker_block_has_exactly_one_begin_and_one_end_line(artifact, name):
+  """A file holds one `begin` and one `end` line of its catalog block."""
+  lines = [line.strip() for line in _text(ROOT / artifact).splitlines()]
+  assert lines.count(f"<!-- catalog:{name}:begin -->") == 1
+  assert lines.count(f"<!-- catalog:{name}:end -->") == 1
+
+
+def _schema() -> dict:
+  return json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+
+def _column_schema(schema: dict) -> dict:
+  column = schema["additionalProperties"]
+  if "$ref" in column:
+    node = schema
+    for part in column["$ref"].removeprefix("#/").split("/"):
+      node = node[part]
+    return node
+  return column
+
+
+def test_schema_states_the_draft_2020_12_grammar_of_a_spec():
+  """A spec is an object of columns; a column needs a method from the catalog's names, and each method has one if/then."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  schema = _schema()
+  assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+  assert schema["type"] == "object"
+  column = _column_schema(schema)
+  assert column["type"] == "object"
+  assert "method" in column["required"]
+  assert sorted(column["properties"]["method"]["enum"]) == sorted(METHOD_CATALOG)
+  assert column.get("additionalProperties") is False or column.get("unevaluatedProperties") is False
+  branches = column["allOf"]
+  assert sorted(b["if"]["properties"]["method"]["const"] for b in branches) == sorted(METHOD_CATALOG)
+  assert all("then" in b for b in branches)
+
+
+def _json_rows(rows):
+  return [row for row in rows if _is_json(row["spec"])]
+
+
+def _is_json(spec) -> bool:
+  try:
+    return json.loads(json.dumps(spec, allow_nan=False)) == spec
+  except (TypeError, ValueError):
+    return False
+
+
+def _declared_domain(row) -> bool:
+  """True when the row's path names a parameter whose catalog entry declares a min, max, gt or enum."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  column = row["column"]
+  node = row["spec"].get(column) if column and isinstance(row["spec"], dict) else None
+  if not isinstance(node, dict) or node.get("method") not in METHOD_CATALOG:
+    return False
+  params, param = METHOD_CATALOG[node["method"]].params, None
+  for segment in (re.sub(r"\[\d+\]", "", part) for part in row["path"].split(".")[1:]):
+    param = next((p for p in params if p.name == segment), None)
+    if param is None:
+      return False
+    params = param.fields
+  return param is not None and any(v is not None for v in (param.min, param.max, param.gt, param.enum))
+
+
+def _expressible(row) -> bool:
+  from rand_engine.validators.spec_validator import CODES
+
+  return row["code"] in CODES[:CODES.index("wrong_type") + 1] or (row["code"] == "out_of_domain" and _declared_domain(row))
+
+
+def test_schema_accepts_every_valid_json_corpus_spec():
+  """The schema accepts each right row whose spec is JSON data."""
+  from tests.fixtures.f1_corpus_right import RIGHT
+
+  rows = _json_rows(RIGHT)
+  assert len(rows) >= 74
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert [row["id"] for row in rows if not validator.is_valid(row["spec"])] == []
+
+
+def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express():
+  """The schema refuses each wrong row whose spec is JSON data and whose NumPy code is a shape, type, key or declared-domain refusal."""
+  from tests.fixtures.f1_corpus_wrong import WRONG
+
+  rows = [row for row in _json_rows(WRONG) if _expressible(row)]
+  assert len(rows) >= 120
+  validator = jsonschema.Draft202012Validator(_schema())
+  assert [row["id"] for row in rows if validator.is_valid(row["spec"])] == []

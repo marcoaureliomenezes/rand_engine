@@ -356,10 +356,58 @@ def test_every_shipped_module_imports():
         importlib.import_module(".".join(("rand_engine", *path.relative_to(root).with_suffix("").parts)))
 
 
-def test_public_export_surface_remains_exactly_four_names():
+def test_public_export_surface_is_exactly_five_names():
     import rand_engine
 
-    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError"]
+    assert sorted(rand_engine.__all__) == ["DataGenerator", "RandSpec", "RandSpecs", "SparkGenerator", "SpecValidationError"]
+
+
+def test_randspec_is_importable_from_the_package():
+    from rand_engine import RandSpec
+
+    assert RandSpec is not None
+
+
+def test_each_method_has_one_typeddict_of_its_catalog_parameters_plus_the_column_keys():
+    import typing
+
+    from rand_engine import randspec_types
+    from rand_engine.validators.catalog import COLUMN_KEYS, METHOD_CATALOG
+
+    typed = {}
+    for cls in vars(randspec_types).values():
+        if typing.is_typeddict(cls):
+            hints = typing.get_type_hints(cls)
+            if typing.get_origin(hints.get("method")) is typing.Literal:
+                typed[typing.get_args(hints["method"])] = set(hints)
+    assert typed == {
+        (name,): {p.name for p in entry.params} | set(COLUMN_KEYS) for name, entry in METHOD_CATALOG.items()
+    }
+
+
+def test_randspec_maps_a_column_name_to_the_union_of_the_method_typeddicts():
+    import typing
+    from collections.abc import Mapping
+
+    from rand_engine import RandSpec, randspec_types
+
+    args = typing.get_args(RandSpec)
+    assert typing.get_origin(RandSpec) in (dict, Mapping)
+    assert args[0] is str
+    assert set(typing.get_args(args[1])) == {c for c in vars(randspec_types).values() if typing.is_typeddict(c) and
+                                             typing.get_origin(typing.get_type_hints(c).get("method")) is typing.Literal}
+
+
+def test_importing_the_package_loads_nothing_beyond_the_three_runtime_dependencies():
+    code = (
+        "import sys, json; import numpy, pandas, pyarrow; "
+        "before = {m.split('.')[0] for m in sys.modules}; import rand_engine; "
+        "print(json.dumps(sorted({m.split('.')[0] for m in sys.modules} - before - sys.stdlib_module_names)))"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE_")}
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ["rand_engine"]
 
 
 def test_ordinary_import_neither_requires_nor_imports_faker():
@@ -550,6 +598,20 @@ def test_version_falls_back_when_distribution_is_not_installed(monkeypatch):
 def test_wheel_ships_py_typed(built_wheel):
     with ZipFile(built_wheel) as wheel:
         assert "rand_engine/py.typed" in wheel.namelist()
+
+
+def test_installed_wheel_reads_the_schema_through_importlib_resources(built_wheel, tmp_path):
+    with ZipFile(built_wheel) as wheel:
+        wheel.extractall(tmp_path)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE_")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONPATH"] = str(tmp_path)
+    code = "import importlib.resources as r, json; print(json.dumps(json.loads((r.files('rand_engine') / 'randspec.schema.json').read_text('utf-8'))))"
+    result = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    tracked = json.loads((Path(__file__).parents[2] / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8"))
+    assert json.loads(result.stdout) == tracked
+    assert tracked["$schema"] == "https://json-schema.org/draft/2020-12/schema"
 
 
 def test_wheel_ships_llms_txt_equal_to_the_tracked_file(built_wheel):
