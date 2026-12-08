@@ -4,13 +4,17 @@ import operator
 import re
 import string
 import zlib
+from collections.abc import Mapping
 from dataclasses import replace
 from difflib import get_close_matches
+from functools import reduce
+
+import numpy as np
 
 from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
 from rand_engine.validators.catalog import (
-    COLUMN_KEYS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, Param, is_declared_scalar,
+    BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
 )
 
 CODES = (
@@ -18,12 +22,8 @@ CODES = (
     "legacy_kwargs", "missing_param", "wrong_type", "out_of_domain", "cols_required", "cols_count",
     "duplicate_output", "key_rule", "apply_invalid", "cannot_generate",
 )
-COLUMN_KEY_TYPES = {"cols": list, "null_rate": NUMBER, "anomaly_rate": NUMBER, "anomaly_values": list}
-MODIFIER_RATES = tuple(Param(name, NUMBER, False, min=0, max=1) for name in ("null_rate", "anomaly_rate"))
 BOUNDS = (("min", "at least", operator.lt), ("max", "at most", operator.gt), ("gt", "greater than", operator.le))
 OPS = {"<=": operator.le, "<": operator.lt}
-STYLES = ("sequence", "permuted")
-BORN_BEFORE = ("parent_start", "parent_rate", "child_start", "child_rate")
 SPARK_REFUSED = tuple(k for k in COLUMN_KEYS if k not in ("method", "cols"))  # the modifier keys and apply
 
 
@@ -52,19 +52,27 @@ def _unknown(node, method, path, add, top):
     name_of = node["method"]
     known = _known(method, top)
     for name in node:
-        if name in known:
+        if name in known or name == "kwargs":
             continue
         where = f"{path}.{name}"
-        if name == "kwargs":
-            flat = {**(node[name] if isinstance(node[name], dict) else {}), **{k: v for k, v in node.items() if k != "kwargs"}}
-            add(where, "legacy_kwargs", f"{where}: kwargs is no longer accepted", f"write the parameters flat on the column: {ascii(flat)}")
-        elif name in RENAMED_KEYS:
+        if name in RENAMED_KEYS:
             add(where, "renamed", f"{where}: {name} was renamed", f"use {RENAMED_KEYS[name]}")
         elif (name_of, name) in RENAMED_PARAMS:
             add(where, "renamed", f"{where}: {name} was renamed", f"use {RENAMED_PARAMS[(name_of, name)]}")
         else:
             near = get_close_matches(str(name), sorted(known), n=1)
             add(where, "unknown_param", f"{where}: {name_of} takes no {name}", f"use one of {', '.join(sorted(known))}", near[0] if near else None)
+
+
+def _legacy(node, method, path, add, top):
+    """One record for `kwargs`: the column spelled flat, its method and parameter names already renamed."""
+    if "kwargs" not in node:
+        return
+    name = RENAMED_METHODS.get(str(node.get("method")), node.get("method"))
+    inner = node["kwargs"] if isinstance(node["kwargs"], dict) else {}
+    rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in ("kwargs", "method")}}
+    flat = {RENAMED_PARAMS.get((str(name), k), k): v for k, v in rest.items()}
+    add(f"{path}.kwargs", "legacy_kwargs", f"{path}.kwargs: kwargs is no longer accepted", f"write the column flat: {ascii(flat)}")
 
 
 def _missing(node, method, path, add, top):
@@ -74,10 +82,9 @@ def _missing(node, method, path, add, top):
 
 
 def _types(node, method, path, add, top):
-    declared = {p.name: p.type for p in method.params} | (COLUMN_KEY_TYPES if top else {})
-    for name, expected in declared.items():
-        if name in node and not _type_ok(node[name], expected):
-            add(f"{path}.{name}", "wrong_type", f"{path}.{name}: expected {_type_name(expected)}", f"give {name} a {_type_name(expected)}")
+    for p in (*method.params, *(COLUMN_PARAMS if top else ())):
+        if p.name in node and not _type_ok(node[p.name], p.type):
+            add(f"{path}.{p.name}", "wrong_type", f"{path}.{p.name}: expected {_type_name(p.type)}", f"give {p.name} a {_type_name(p.type)}")
 
 
 def _apply(node, method, path, add, top):
@@ -110,7 +117,7 @@ def _outside(p, v):
 
 def _domain(node, method, path, add, top):
     """Param.min, max, gt, enum and Method.relations; a float that is not finite is refused before any comparison."""
-    for p in (*method.params, *(MODIFIER_RATES if top else ())):
+    for p in (*method.params, *(COLUMN_PARAMS if top else ())):
         if p.name not in node or p.type is object or not _type_ok(node[p.name], p.type):
             continue
         v = node[p.name]
@@ -127,22 +134,13 @@ def _domain(node, method, path, add, top):
 
 
 def _modifiers(node, method, path, add, top):
-    """Require anomaly_values for a positive anomaly_rate, each one fitting the column's Arrow type."""
-    if not top or method.kind != "ordinary" or not isinstance(node.get("anomaly_values"), list):
-        return
-    values, rate = node["anomaly_values"], node.get("anomaly_rate")
-    if isinstance(rate, NUMBER) and rate > 0 and not values:
-        _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param")
-    try:
-        (kind,) = map(str, method.out(node))
-    except (LookupError, TypeError, ValueError, AttributeError):  # ponytail: a malformed column is another rule's record
-        return
-    num = lambda v: v is None or isinstance(v, NUMBER) and not isinstance(v, bool)
-    fits = {"integer": lambda v: isinstance(v, int) and not isinstance(v, bool) or isinstance(v, float) and v.is_integer(),
-            "number": num, "string": lambda v: v is None or isinstance(v, str), "bool": lambda v: isinstance(v, bool)}
-    key = "integer" if kind.startswith(("int", "uint")) else "number" if kind in ("double", "float") else kind
-    if key in fits and not all(map(fits[key], values)):
-        _bad(add, path, "anomaly_values", f"every value must fit the column's {kind}")
+    """Require anomaly_values, each a declared scalar, for a positive anomaly_rate; the dtype fit is the generator's."""
+    rate, values = node.get("anomaly_rate"), node.get("anomaly_values", [])
+    if top and method.kind == "ordinary" and _type_ok(rate, NUMBER) and rate > 0:
+        if not values:
+            _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param")
+        elif isinstance(values, list) and not all(map(is_declared_scalar, values)):
+            _bad(add, path, "anomaly_values", "every value must be a declared scalar")
 
 
 def _int_type_range(node, method, path, add):
@@ -300,8 +298,6 @@ def _one_int_field(template):
 def _pk_rules(node, method, path, add):
     key = lambda name, why: _bad(add, path, name, why, "key_rule")
     style, start, step = node.get("style", "sequence"), node.get("start", 0), node.get("step", 1)
-    if isinstance(style, str) and style not in STYLES:
-        key("style", f"must be one of {', '.join(STYLES)}")
     for name in ("domain", "key") if style == "sequence" else ("step",) if style == "permuted" else ():
         if name in node:
             key(name, f"a {style} pk takes no {name}")
@@ -317,22 +313,6 @@ def _pk_rules(node, method, path, add):
         key("format", "needs exactly one integer replacement field, e.g. 'C-{:08d}'")
 
 
-def _born_before(born, path, add):
-    for name in BORN_BEFORE:
-        v = born.get(name)
-        if name not in born:
-            _bad(add, path, name, "is required", "missing_param")
-        elif type(v) not in (int, float):
-            _bad(add, path, name, "must be a builtin int or float", "wrong_type")
-        elif not math.isfinite(v):
-            _bad(add, path, name, "must be finite")
-        elif name.endswith("rate") and v <= 0:
-            _bad(add, path, name, "must be above 0")
-    for name in born:
-        if name not in BORN_BEFORE:
-            _bad(add, path, name, f"takes only {', '.join(BORN_BEFORE)}", "unknown_param")
-
-
 def _fk_rules(node, method, path, add):
     parent, size = node.get("parent"), node.get("parent_size")
     if isinstance(parent, dict) and parent.get("method") != "pk":
@@ -341,21 +321,16 @@ def _fk_rules(node, method, path, add):
         walk(parent, f"{path}.parent", add, top=False)
         if _isint(size) and _isint(parent.get("domain")) and size > parent["domain"]:
             _bad(add, path, "parent_size", f"must not exceed the parent's domain {parent['domain']}")
-    if isinstance(node.get("born_before"), dict):
-        _born_before(node["born_before"], f"{path}.born_before", add)
 
 
 def _pool(node, method, path, add):
-    """Spark's pool rule, replacing `pool_one_type`: `values`, or the keys of positive weight, hold one type apart from None."""
-    name = "values" if "values" in node else "weights"
+    """Spark's pool rule, replacing `pool_one_type`: the pool, or the keys of positive weight, must be writable into one column."""
+    (name,) = (p.name for p in method.params)
     pool = node.get(name)
     if isinstance(pool, dict) and all(map(_isint, pool.values())):
         pool = [k for k, w in pool.items() if w > 0]
-    if isinstance(pool, list):
-        mixed = _mixed([v for v in pool if v is not None])
-        why = "must not be empty" if not pool and name == "values" else mixed and f"must hold one type, found {mixed}"
-        if why or (why := pool and _spark_pool_problem(pool)):
-            _bad(add, path, name, why)
+    if isinstance(pool, list) and (why := "must not be empty" if not pool and name == "values" else pool and _spark_pool_problem(pool)):
+        _bad(add, path, name, why)
 
 
 def _spark_pool_problem(pool):
@@ -368,14 +343,25 @@ def _spark_pool_problem(pool):
     if column.dtype.kind not in "biufMmO":
         return f"holds {column.dtype} values, which Spark cannot write unchanged"
     if column.dtype.kind == "O":
-        from pyspark.sql.types import _infer_schema  # ponytail: pyspark's private inference; a rename is an ImportError in every CI row
+        from pyspark.sql.types import StringType, _infer_schema, _merge_type  # ponytail: pyspark's private inference; a rename is an ImportError in every CI row
+        values = [v for v in column.tolist() if v is not None]
         try:
-            for v in column.tolist():
-                if v is not None:
-                    _infer_schema((v,), ["c"]).toInternal((v,))
-        except Exception:
-            return "holds a value Spark cannot type or convert"
-    if any(_isint(v) and not -2 ** 63 <= v < 2 ** 63 for v in pool):
+            kinds = [_infer_schema((v,), ["c"]) for v in values]
+            schema = reduce(_merge_type, kinds)
+            for v in values:
+                schema.toInternal((v,))
+        except Exception as error:
+            named = getattr(error, "getMessageParameters", dict)() or {}
+            if "data_type1" not in named:
+                return "holds a value Spark cannot type or convert"
+            return f"holds {named['data_type1']} and {named['data_type2']}, which Spark merges in order and cannot merge into one column"
+        if isinstance(schema.fields[0].dataType, StringType):
+            for kind in kinds:
+                name = kind.fields[0].dataType.simpleString()
+                if name not in ("boolean", "bigint", "double", "string") and not name.startswith("decimal"):
+                    return f"holds {name} beside text, which Spark writes as a Java object string"
+            return ""
+    if column.dtype.kind in "iuO" and any(isinstance(v, (int, np.integer)) and not isinstance(v, bool) and not -(2**63) <= v < 2**63 for v in pool):
         return "holds an integer outside int64, which Spark writes as null"
     return ""
 
@@ -400,8 +386,7 @@ def _cols(node, method, path, add, top):
 
 def _named(node, method, path, add, top):
     for name in method.checks:
-        if name in CHECKS:
-            CHECKS[name](node, method, path, add)
+        CHECKS[name](node, method, path, add)
 
 
 def _excluded(node, method, path, add, top):
@@ -411,18 +396,28 @@ def _excluded(node, method, path, add, top):
             _bad(add, path, name, f"{node['method']} takes no {name}", "key_rule")
 
 
-RULES = [_unknown, _missing, _types, _apply, _domain, _modifiers, _cols, _excluded, _named]
+def _fields(node, method, path, add, top):
+    """Judge each mapping-valued parameter by its nested parameters, as a column of its own."""
+    for p in method.params:
+        if p.fields and isinstance(node.get(p.name), Mapping):  # the node's own `method` is the parameter's name
+            walk({**node[p.name], "method": p.name}, f"{path}.{p.name}", add, top=False, method=replace(method, params=p.fields, relations=(), checks=()))
+
+
+RULES = [_legacy, _unknown, _missing, _types, _apply, _domain, _fields, _modifiers, _cols, _excluded, _named]
 
 
 def _method(node, column, add):
     """Return the catalog entry a column names, or None after one record saying why not."""
     where = f"{column}.method"
-    if "method" not in node:
+    if "method" not in node and column in RENAMED_KEYS:
+        add(str(column), "renamed", f"{column}: {column} was renamed", f"use {RENAMED_KEYS[column]}")
+    elif "method" not in node:
         add(where, "missing_method", f"{where}: a column needs a method", f"add method: one of {', '.join(METHOD_CATALOG)}")
     elif not isinstance(node["method"], str):
         add(where, "wrong_type", f"{where}: expected str", "name the method as a string")
     elif node["method"] in RENAMED_METHODS:
         add(where, "renamed", f"{where}: {node['method']} was renamed", f"use {RENAMED_METHODS[node['method']]}")
+        _legacy(node, None, str(column), add, True)
     elif node["method"] not in METHOD_CATALOG:
         near = get_close_matches(node["method"], METHOD_CATALOG, n=1)
         add(where, "unknown_method", f"{where}: no method {node['method']}", f"use one of {', '.join(METHOD_CATALOG)}", near[0] if near else None)
@@ -443,9 +438,9 @@ def stream_key(key):
     return zlib.crc32(key.encode() if isinstance(key, str) else b"\xff" + str(key).encode())
 
 
-def _frame(column, node, add, streams, names):
-    """Frame rules of one column: its stream key and each output name must be new."""
-    if (s := stream_key(column)) in streams:
+def _frame(column, node, add, streams, names, engine):
+    """Frame rules of one column: its stream key (NumPy only, Spark has no per-column stream) and each output name must be new."""
+    if (s := stream_key(column)) in streams and engine == "numpy":
         add(str(column), "key_rule", f"{column}: the name hashes like {streams[s]!r}, so both would share a stream", "rename one of the two columns")
     streams.setdefault(s, column)
     cols = node.get("cols", [column]) if isinstance(node, dict) else []
@@ -460,11 +455,7 @@ def _frame(column, node, add, streams, names):
 
 
 def _spark(node, method, column, add):
-    """Return the Spark reading of a column as (node, method), or None after one record when the method cannot run there.
-
-    The modifier keys and apply are unknown on Spark and left unread; `Method.spark` gives the defaults,
-    the refused values, the limits and the checks that replace the NumPy check of their family.
-    """
+    """Return the Spark reading of a column as (node, method), or None after one record when the method cannot run there."""
     where = str(column)
     if "spark" not in method.engines:
         add(f"{where}.method", "unknown_method", f"{where}.method: {node['method']} has no Spark engine", "use a method with a Spark engine")
@@ -473,9 +464,9 @@ def _spark(node, method, column, add):
         if name in node:
             add(f"{where}.{name}", "unknown_param", f"{where}.{name}: {node['method']} takes no {name} on Spark", f"remove {name}")
     s = method.spark
-    own = tuple(s.get("checks", ()))
+    checks = s.get("checks", {})
     node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
-    return node, replace(method, checks=tuple(c for c in method.checks if c.split("_")[0] not in own) + own)
+    return node, replace(method, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks))
 
 
 def _spark_limits(node, method, path, add):
@@ -492,6 +483,8 @@ def _spark_limits(node, method, path, add):
 
 def check(spec, engine):
     """Return the records of every defect in a flat spec for `engine` ("numpy" or "spark"); [] when it is valid. Never mutates `spec`."""
+    if engine not in BOTH:
+        raise ValueError(f"engine must be one of {', '.join(BOTH)}, got {engine!r}")
     out = []
     if not isinstance(spec, dict):
         _recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
@@ -500,7 +493,7 @@ def check(spec, engine):
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         add = _recorder(out, column)
-        _frame(column, node, add, streams, names)
+        _frame(column, node, add, streams, names, engine)
         if not isinstance(node, dict):
             add(str(column), "wrong_type", f"{column}: expected a dict", "write the column as {method: ...}")
         elif method := _method(node, column, add):
