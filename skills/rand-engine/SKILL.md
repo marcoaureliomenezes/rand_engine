@@ -1,6 +1,6 @@
 ---
 name: rand-engine
-description: Generates synthetic data from a declarative RandSpec (a dict of column -> method + kwargs) with the rand-engine Python library. Use it for fake or test data, mock pandas DataFrames, stress-test data, Kafka-style event streams, related tables with pk/fk, Spark DataFrames or Faker pools, and whenever rand-engine or RandSpec is mentioned.
+description: Generates synthetic data from a declarative RandSpec (a dict of column -> method + parameters) with the rand-engine Python library. Use it for fake or test data, mock pandas DataFrames, stress-test data, Kafka-style event streams, related tables with pk/fk, Spark DataFrames or Faker pools, and whenever rand-engine or RandSpec is mentioned.
 ---
 
 # rand-engine
@@ -29,7 +29,7 @@ It writes `PROJECT/AGENTS.md` for rand-engine use only. If the project already h
 
 ## The RandSpec grammar
 
-A spec maps each column name to `{"method": ..., "kwargs": {...}}`. Build with `DataGenerator(spec, seed=None)`, set rows with `.size(n)`, then `.get_df()` (pandas), `.stream_dict(min_throughput, max_throughput)` (endless dicts) or `.write` / `.writeStream`.
+A spec maps each column name to `{"method": ..., <parameters>}`. Build with `DataGenerator(spec, seed=None)`, set rows with `.size(n)`, then `.get_df()` (pandas), `.stream_dict(min_throughput, max_throughput)` (endless dicts) or `.write` / `.writeStream`.
 
 Optional column keys:
 
@@ -37,23 +37,23 @@ Optional column keys:
 |---|---|
 | `null_rate` | share of rows set to null (0 to 1) |
 | `anomaly_rate` + `anomaly_values` | share of rows replaced by a draw from the non-empty list `anomaly_values` |
-| `transformers` | list of functions applied value by value |
-| `cols` | names of the columns a correlated method produces (`distincts_map`, `distincts_map_prop`, `distincts_multi_map`) |
+| `apply` | list of functions applied value by value |
+| `cols` | names of the columns a correlated method produces (`choice_map`, `weighted_choice_map`, `choice_levels`) |
 
-`null_rate` and `anomaly_rate` work on single-column NumPy-engine methods only: `pk`, `fk`, `distincts_map`, `distincts_map_prop`, `distincts_multi_map` and `complex_distincts` refuse them. `.transformers([f, ...])` takes whole-frame functions (DataFrame -> DataFrame), run after the column ones. The same spec, seed and size always give the same frame.
+`null_rate` and `anomaly_rate` work on single-column NumPy-engine methods only: `pk`, `fk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` refuse them. `.transformers([f, ...])` takes whole-frame functions (DataFrame -> DataFrame), run after the column ones. The same spec, seed and size always give the same frame.
 
 ```python
 from rand_engine import DataGenerator
 
 spec = {
-    "user_id": {"method": "int_zfilled", "kwargs": {"length": 8}},
-    "age": {"method": "integers", "kwargs": {"min": 18, "max": 80}, "null_rate": 0.1},
-    "plan": {"method": "distincts_prop", "kwargs": {"distincts": {"free": 8, "pro": 2}},
-             "transformers": [str.upper]},
-    "spend": {"method": "floats", "kwargs": {"min": 0, "max": 500, "decimals": 2},
+    "user_id": {"method": "digit_string", "length": 8},
+    "age": {"method": "integer", "min": 18, "max": 80, "null_rate": 0.1},
+    "plan": {"method": "weighted_choice", "weights": {"free": 8, "pro": 2},
+             "apply": [str.upper]},
+    "spend": {"method": "float", "min": 0, "max": 500, "decimals": 2,
               "anomaly_rate": 0.05, "anomaly_values": [-1.0, 99999.0]},
-    "device_os": {"method": "distincts_map", "cols": ["device", "os"],
-                  "kwargs": {"distincts": {"phone": ["android", "ios"], "pc": ["linux", "windows"]}}},
+    "device_os": {"method": "choice_map", "cols": ["device", "os"],
+                  "map": {"phone": ["android", "ios"], "pc": ["linux", "windows"]}},
 }
 
 def flag_adult(df):
@@ -71,48 +71,48 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 
 | Method | Required kwargs | Optional kwargs | Column fields | Produces | Spark |
 |---|---|---|---|---|---|
-| `integers` | `min`, `max` | `int_type` | — | ints in range | yes |
-| `int_zfilled` | `length` | — | — | zero-padded digit string | yes |
-| `floats` | `min`, `max` | `decimals` | — | uniform floats | yes |
-| `floats_normal` | `mean`, `std` | `decimals` | — | normal floats | yes |
-| `booleans` | — | `true_prob` | — | bools | yes |
-| `distincts` | `distincts` | — | — | uniform pick from a list | yes |
-| `distincts_prop` | `distincts` | — | — | weighted pick from a dict | yes |
-| `unix_timestamps` | `start`, `end` | `date_format` | — | epoch seconds | yes |
-| `dates` | `start`, `end` | `date_format` | — | date strings | yes |
+| `integer` | `min`, `max` | `int_type` | — | ints in range | yes |
+| `digit_string` | `length` | — | — | zero-padded digit string | yes |
+| `float` | `min`, `max` | `decimals` | — | uniform floats | yes |
+| `normal` | `mean`, `std` | `decimals` | — | normal floats | yes |
+| `boolean` | — | `true_rate` | — | bools | yes |
+| `choice` | `values` | — | — | uniform pick from a list | yes |
+| `weighted_choice` | `weights` | — | — | weighted pick from a dict | yes |
+| `epoch_seconds` | `start`, `end` | `date_format` | — | epoch seconds | yes |
+| `date_text` | `start`, `end` | `date_format` | — | date strings | yes |
 | `uuid4` | — | — | — | uuid strings | yes |
 | `exponential` | — | `scale`, `decimals` | — | skewed positive floats | refused |
 | `lognormal` | — | `mean`, `std`, `decimals` | — | heavy-tailed floats | refused |
-| `poisson` | — | `lam` | — | counts | refused |
-| `zipf` | — | `a` | — | rank-skewed ints | refused |
+| `poisson` | — | `mean` | — | counts | refused |
+| `zipf` | — | `exponent` | — | rank-skewed ints | refused |
 | `constant` | `value` | — | — | the same scalar in every row | refused |
-| `distincts_map` | `distincts` | — | `cols` | correlated key/value columns | refused |
-| `distincts_map_prop` | `distincts` | — | `cols` | weighted correlated pair | refused |
-| `distincts_multi_map` | `distincts` | — | `cols` | correlated columns, one per level | refused |
-| `complex_distincts` | `pattern`, `replacement`, `templates` | — | — | strings built from templates | refused |
+| `choice_map` | `map` | — | `cols` | correlated key/value columns | refused |
+| `weighted_choice_map` | `map` | — | `cols` | weighted correlated pair | refused |
+| `choice_levels` | `map` | — | `cols` | correlated columns, one per level | refused |
+| `compose` | `parts` | `pattern`, `slot` | — | strings built from parts | refused |
 | `pk` | — | `style`, `start`, `step`, `domain`, `key`, `format` | — | unique keys | yes |
 | `fk` | `parent`, `parent_size` | `skew`, `born_before` | — | references to parent keys | yes |
 
-**Column fields** are required keys outside `kwargs`. Only the three map methods require `cols`;
+**Column fields** are required keys beside the method's parameters. Only the three map methods require `cols`;
 `null_rate`, `anomaly_rate`, and `anomaly_values` are global NumPy-only modifiers.
 
-`dates` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `int_zfilled` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `null_rate` and `anomaly_rate` are NumPy only. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `distincts` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
+`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `null_rate` and `anomaly_rate` are NumPy only. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
 
 ## Related tables: pk and fk
 
 `pk` is unique by construction: `style` `"sequence"` (default; `start`, `step`) or `"permuted"` (needs `domain`, optional `key`), with an optional `format` such as `"C-{:06d}"`. `fk` takes `parent` (the parent's exact `pk` column spec) and `parent_size` (rows the parent generated), plus optional `skew` (> 0 gives Zipf hot parents). Nothing is stored: the child rebuilds parent keys from the parent spec.
 
 ```python
-customer_id = {"method": "pk", "kwargs": {"start": 1, "format": "C-{:04d}"}}
+customer_id = {"method": "pk", "start": 1, "format": "C-{:04d}"}
 
 customers = DataGenerator({
     "customer_id": customer_id,
-    "city": {"method": "distincts", "kwargs": {"distincts": ["Rio", "Recife"]}},
+    "city": {"method": "choice", "values": ["Rio", "Recife"]},
 }, seed=1).size(500).get_df()
 
 orders = DataGenerator({
-    "order_id": {"method": "pk", "kwargs": {"start": 1}},
-    "customer_id": {"method": "fk", "kwargs": {"parent": customer_id, "parent_size": 500, "skew": 1.1}},
+    "order_id": {"method": "pk", "start": 1},
+    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 500, "skew": 1.1},
 }, seed=2).size(2_000).get_df()
 
 assert customers["customer_id"].is_unique
@@ -137,18 +137,14 @@ event_time_born_before = {
     "child_start": 2,
     "child_rate": 1.0,
 }
-event_time_parent = {"method": "pk", "kwargs": {"start": 1}}
+event_time_parent = {"method": "pk", "start": 1}
 event_time_parents = DataGenerator({"customer_id": event_time_parent}, seed=1).size(4).get_df()
 event_time_orders = DataGenerator({
-    "customer_id": {"method": "fk", "kwargs": {
-        "parent": event_time_parent, "parent_size": 4, "born_before": event_time_born_before,
-    }},
+    "customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4, "born_before": event_time_born_before},
 }, seed=2).size(4).get_df()
 try:
-    DataGenerator({"customer_id": {"method": "fk", "kwargs": {
-        "parent": event_time_parent, "parent_size": 4,
-        "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1},
-    }}}, seed=2).size(1).get_df()
+    DataGenerator({"customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4,
+        "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}, seed=2).size(1).get_df()
 except RandEngineError as error:
     event_time_zero_eligible = "customer_id" in str(error)
 else:
@@ -162,8 +158,8 @@ assert event_time_orders["customer_id"].isin(event_time_parents["customer_id"]).
 
 ```python
 gen = DataGenerator({
-    "id": {"method": "pk", "kwargs": {"start": 1}},
-    "name": {"method": "distincts", "kwargs": {"distincts": ["ana", "bia"]}},
+    "id": {"method": "pk", "start": 1},
+    "name": {"method": "choice", "values": ["ana", "bia"]},
 }, seed=1).size(1_000)
 
 gen.write.format("parquet").save("out/clients.parquet")
@@ -179,7 +175,7 @@ Each microbatch converts to pandas records, preserving public Python values.
 ```python
 from itertools import islice
 
-stream = DataGenerator({"event_id": {"method": "pk", "kwargs": {"start": 1}}}, seed=3).size(10)
+stream = DataGenerator({"event_id": {"method": "pk", "start": 1}}, seed=3).size(10)
 records = list(islice(stream.stream_dict(min_throughput=500, max_throughput=1000), 25))
 assert [r["event_id"] for r in records] == list(range(1, 26))
 ```
@@ -197,7 +193,7 @@ from pyspark.sql import SparkSession, functions as F
 from rand_engine import SparkGenerator
 
 spark = SparkSession.builder.getOrCreate()
-spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+spec = {"age": {"method": "integer", "min": 18, "max": 80}}
 df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 ```
 
@@ -218,7 +214,7 @@ Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. It refuses to overwr
 from rand_engine.validators.exceptions import SpecValidationError
 
 try:
-    DataGenerator({"age": {"method": "integers", "kwargs": {"min": 0}}})
+    DataGenerator({"age": {"method": "integer", "min": 0}})
 except SpecValidationError as error:
     assert "max" in str(error)
 else:

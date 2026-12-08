@@ -22,7 +22,7 @@ specific classes identify where the operation failed.
 from rand_engine import DataGenerator
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
-bad_spec = {"age": {"method": "not-a-method", "kwargs": {}}}
+bad_spec = {"age": {"method": "not-a-method"}}
 try:
     DataGenerator(bad_spec)
 except SpecValidationError as error:
@@ -30,7 +30,7 @@ except SpecValidationError as error:
 else:
     raise AssertionError("expected SpecValidationError")
 
-spec = {"age": {"method": "integers", "kwargs": {"min": 18, "max": 80}}}
+spec = {"age": {"method": "integer", "min": 18, "max": 80}}
 try:
     DataGenerator(spec).size(1).write.format("csv").option("engine", "fast").save("out/ages.csv")
 except RandEngineError as error:

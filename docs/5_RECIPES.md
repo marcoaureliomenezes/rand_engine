@@ -10,7 +10,7 @@ Short, runnable patterns. Every `python` block runs in CI, in order, in one name
 <!-- derived-from: generation-methods sha256:882f79034f7d -->
 <!-- derived-from: templates-and-examples sha256:fa66c7f7252b -->
 
-In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts against rand-engine's 0.159 s; `RandSpecs.faker_pool` draws a pool once and returns a `distincts` spec.
+In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts against rand-engine's 0.159 s; `RandSpecs.faker_pool` draws a pool once and returns a `choice` spec.
 Install the optional extra first: `pip install "rand-engine[faker]"`. It accepts a Faker provider
 such as `name` or `email`, a locale (default `en_US`), a positive `pool_size` (default 100), and
 an optional seed. The seed fixes the materialized pool, then NumPy samples that pool for every row.
@@ -25,7 +25,7 @@ people = DataGenerator({
     "name": name_spec,
     "email": RandSpecs.faker_pool("email", pool_size=500, seed=0),
 }, seed=1).size(2_000).get_df()
-assert people["name"].isin(name_spec["kwargs"]["distincts"]).all()
+assert people["name"].isin(name_spec["values"]).all()
 
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -42,14 +42,14 @@ else:
 <!-- derived-from: templates-and-examples sha256:fa66c7f7252b -->
 
 `RandSpecs.from_schema` maps Arrow metadata to a validated RandSpec. Boolean fields become
-`booleans(true_prob=0.5)`; integer fields become `integers(min=0, max=min(100, type maximum),
-int_type=<Arrow type>)`; floating fields become `floats(0..1, decimals=2)`; string and large-string
-fields become `uuid4`; date fields become `dates(2000-01-01..2030-12-31)`; timezone-naive timestamps
-become second-resolution `dates`; string, large-string, date and timestamp fields generate `string[pyarrow]` columns; and null fields
+`boolean(true_rate=0.5)`; integer fields become `integer(min=0, max=min(100, type maximum),
+int_type=<Arrow type>)`; floating fields become `float(0..1, decimals=2)`; string and large-string
+fields become `uuid4`; date fields become `date_text(2000-01-01..2030-12-31)`; timezone-naive timestamps
+become second-resolution `date_text`; string, large-string, date and timestamp fields generate `string[pyarrow]` columns; and null fields
 become `constant(None)`, an `object` column. Nullable fields retain
 the same recipe: Arrow nullability does not add a RandSpec modifier.
 
-For an override, `kwargs` merge into the default recipe. An override containing `method` replaces
+For an override, its parameters merge into the default recipe. An override containing `method` replaces
 the whole field recipe. The builder refuses non-schemas, unknown fields, duplicate schema names,
 non-dict overrides, unsupported Arrow families without a complete `method` replacement, and any
 resulting invalid RandSpec with `SpecValidationError`.
@@ -64,12 +64,12 @@ schema = pa.schema([
     ("at", pa.timestamp("s")), ("missing", pa.null()),
 ])
 spec = RandSpecs.from_schema(schema, overrides={
-    "score": {"kwargs": {"min": 0, "max": 10}},
-    "label": {"method": "distincts", "kwargs": {"distincts": ["trial", "paid"]}},
+    "score": {"min": 0, "max": 10},
+    "label": {"method": "choice", "values": ["trial", "paid"]},
 })
 df = DataGenerator(spec, seed=1).size(500).get_df()
 assert list(spec) == list(schema.names) and df["score"].between(0, 10).all()
-assert spec["label"] == {"method": "distincts", "kwargs": {"distincts": ["trial", "paid"]}}
+assert spec["label"] == {"method": "choice", "values": ["trial", "paid"]}
 
 try:
     RandSpecs.from_schema(pa.schema([("amount", pa.decimal128(10, 2))]))
@@ -111,8 +111,8 @@ import json
 from itertools import islice
 
 events = DataGenerator({
-    "event_id": {"method": "pk", "kwargs": {"start": 1}},
-    "kind": {"method": "distincts", "kwargs": {"distincts": ["click", "view"]}},
+    "event_id": {"method": "pk", "start": 1},
+    "kind": {"method": "choice", "values": ["click", "view"]},
 }, seed=1).size(100)
 
 records = [json.dumps(r).encode() for r in islice(events.stream_dict(min_throughput=500, max_throughput=1000), 20)]
@@ -140,8 +140,8 @@ import pandas as pd
 
 for day in ["2024-01-01", "2024-01-02"]:
     sales = DataGenerator({
-        "sale_id": {"method": "pk", "kwargs": {"start": 1, "format": day.replace("-", "") + "{:06d}"}},
-        "amount": {"method": "floats", "kwargs": {"min": 1, "max": 500}},
+        "sale_id": {"method": "pk", "start": 1, "format": day.replace("-", "") + "{:06d}"},
+        "amount": {"method": "float", "min": 1, "max": 500},
     }, seed=int(day[-2:])).size(1_000)
     sales.write.format("parquet").options(numFiles=2, compression="zstd").save(f"lake/sales/day={day}")
 
@@ -156,17 +156,17 @@ assert len(lake) == 2_000 and lake["sale_id"].is_unique
 Share the parent's `pk` spec with the child's `fk`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md).
 
 ```python
-customer_pk = {"method": "pk", "kwargs": {"start": 1, "format": "C{:05d}"}}
-order_pk = {"method": "pk", "kwargs": {"start": 1}}
+customer_pk = {"method": "pk", "start": 1, "format": "C{:05d}"}
+order_pk = {"method": "pk", "start": 1}
 
 customers = DataGenerator({"customer_id": customer_pk}, seed=1).size(500).get_df()
 orders = DataGenerator({
     "order_id": order_pk,
-    "customer_id": {"method": "fk", "kwargs": {"parent": customer_pk, "parent_size": 500, "skew": 1.0}},
+    "customer_id": {"method": "fk", "parent": customer_pk, "parent_size": 500, "skew": 1.0},
 }, seed=2).size(2_000).get_df()
 items = DataGenerator({
-    "order_id": {"method": "fk", "kwargs": {"parent": order_pk, "parent_size": 2_000}},
-    "qty": {"method": "integers", "kwargs": {"min": 1, "max": 5}},
+    "order_id": {"method": "fk", "parent": order_pk, "parent_size": 2_000},
+    "qty": {"method": "integer", "min": 1, "max": 5},
 }, seed=3).size(3_000).get_df()
 
 assert orders.merge(customers, on="customer_id").shape[0] == 2_000

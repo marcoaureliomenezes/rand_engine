@@ -14,16 +14,16 @@ pip install "rand-engine[faker]"  # optional: Faker pools
 
 ## One dict in, one DataFrame out
 
-A spec maps each column to a `method` and its `kwargs`; the seed makes it reproducible.
+A spec maps each column to a `method` and its parameters; the seed makes it reproducible.
 
 ```python
 from rand_engine import DataGenerator
 
 spec = {
-    "order_id": {"method": "pk", "kwargs": {"start": 1}},
-    "amount":   {"method": "floats", "kwargs": {"min": 5, "max": 200}, "null_rate": 0.05},
-    "status":   {"method": "distincts_prop", "kwargs": {"distincts": {"paid": 9, "refunded": 1}}},
-    "day":      {"method": "dates", "kwargs": {"start": "2024-01-01", "end": "2024-12-31"}},
+    "order_id": {"method": "pk", "start": 1},
+    "amount":   {"method": "float", "min": 5, "max": 200, "null_rate": 0.05},
+    "status":   {"method": "weighted_choice", "weights": {"paid": 9, "refunded": 1}},
+    "day":      {"method": "date_text", "start": "2024-01-01", "end": "2024-12-31"},
 }
 df = DataGenerator(spec, seed=42).size(1_000_000).get_df()
 print(df.head(3))
@@ -40,11 +40,11 @@ print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
 ## Related tables: every order points at a real customer
 
 ```python
-customer_id = {"method": "pk", "kwargs": {"start": 1, "format": "C-{:04d}"}}
+customer_id = {"method": "pk", "start": 1, "format": "C-{:04d}"}
 customers = DataGenerator({"customer_id": customer_id}, seed=1).size(1_000).get_df()
 orders = DataGenerator({
-    "order_id":    {"method": "pk", "kwargs": {"start": 1}},
-    "customer_id": {"method": "fk", "kwargs": {"parent": customer_id, "parent_size": 1_000}},
+    "order_id":    {"method": "pk", "start": 1},
+    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 1_000},
 }, seed=2).size(5_000).get_df()
 print(orders.head(3))
 print("orphans:", int((~orders["customer_id"].isin(customers["customer_id"])).sum()))
@@ -64,9 +64,9 @@ import json
 from itertools import islice
 
 events = DataGenerator({
-    "event_id": {"method": "pk", "kwargs": {"start": 1}},
-    "kind":     {"method": "distincts", "kwargs": {"distincts": ["click", "view", "buy"]}},
-    "amount":   {"method": "floats", "kwargs": {"min": 1, "max": 300}},
+    "event_id": {"method": "pk", "start": 1},
+    "kind":     {"method": "choice", "values": ["click", "view", "buy"]},
+    "amount":   {"method": "float", "min": 1, "max": 300},
 }, seed=7).size(100).stream_dict(min_throughput=500, max_throughput=1000)
 for event in islice(events, 3):
     event.pop("timestamp_created")  # wall-clock field added by stream_dict

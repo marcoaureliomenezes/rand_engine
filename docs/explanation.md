@@ -5,7 +5,7 @@ description: Design model covering RandSpec as a plain dict, a NumPy core with o
 
 ## The RandSpec model
 
-A RandSpec is a plain dict: each column names a `method` and its `kwargs`. The library validates it, never mutates it, and a spec that validates generates.
+A RandSpec is a plain dict: each column names a `method` and its parameters. The library validates it, never mutates it, and a spec that validates generates.
 
 ## NumPy core, Spark supported
 
@@ -23,7 +23,7 @@ In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 
 from rand_engine import DataGenerator
 
 names = ["Ana", "Bruno", "Carla"]
-df = DataGenerator({"name": {"method": "distincts", "kwargs": {"distincts": names}}}, seed=1).size(100).get_df()
+df = DataGenerator({"name": {"method": "choice", "values": names}}, seed=1).size(100).get_df()
 assert df["name"].isin(names).all()
 ```
 

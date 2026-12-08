@@ -29,15 +29,15 @@ installed NumPy version, RandSpec and requested batch/row bounds. Use `SparkGene
 ordinary columns in an existing Spark job. Its seed controls only `pk` and `fk` key columns;
 ordinary Spark columns remain unseeded.
 
-`SparkGenerator` accepts ordinary methods, stateless keys, and `int_zfilled` lengths through
+`SparkGenerator` accepts ordinary methods, stateless keys, and `digit_string` lengths through
 15. It refuses `uint64`, inclusive integer domains wider than `2**53`, NumPy-only
 distributions such as `poisson`, and modifiers such as `null_rate`. The four correlated
-methods `distincts_map`, `distincts_map_prop`, `distincts_multi_map`, and `complex_distincts`
+methods `choice_map`, `weighted_choice_map`, `choice_levels`, and `compose`
 are refused too: Spark raises `SpecValidationError` and points at `DataGenerator`. See the
 [Spark method table](2_SPARK_GENERATOR.md#methods) for the supported surface rather than
 copying an exhaustive grammar into a job.
 
-`int_zfilled` accepts an integer `length` from 1 through 18 in `DataGenerator`; invalid
+`digit_string` accepts an integer `length` from 1 through 18 in `DataGenerator`; invalid
 lengths fail validation before generation. SQLite is one batch output table through
 `write.format("sqlite")`; it is not a database lookup or a production database integration.
 See [Writing files](3_WRITING_FILES.md#sqlite-table-sink) for its table, append and overwrite
@@ -52,7 +52,7 @@ from rand_engine import DataGenerator, RandSpecs, SparkGenerator
 ```
 
 Then run your existing RandSpecs through construction before a production job. Version 0.8
-makes several invalid inputs fail earlier, including `int_zfilled` lengths outside 1..18. Use
+makes several invalid inputs fail earlier, including `digit_string` lengths outside 1..18. Use
 the [errors guide](errors.md) to correct each problem the validators report, not one message at a time.
 
 The unreleased changes refuse several specs that 0.8.1 accepted; the Unreleased [CHANGELOG](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md) entries name each refusal.

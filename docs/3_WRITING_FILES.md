@@ -11,9 +11,9 @@ import os
 from rand_engine import DataGenerator
 
 spec = {
-    "id": {"method": "pk", "kwargs": {"start": 1}},
-    "name": {"method": "distincts", "kwargs": {"distincts": ["ana", "bia"]}},
-    "active": {"method": "booleans", "kwargs": {}},
+    "id": {"method": "pk", "start": 1},
+    "name": {"method": "choice", "values": ["ana", "bia"]},
+    "active": {"method": "boolean"},
 }
 gen = DataGenerator(spec, seed=1).size(1_000)
 
@@ -81,7 +81,7 @@ parts = [pd.read_csv(f"out/parts/{f}", sep=";") for f in sorted(os.listdir("out/
 ids = pd.concat(parts)["id"]
 assert len(ids) == 1_000 and ids.is_unique
 
-spec_log = {"level": {"method": "distincts", "kwargs": {"distincts": ["info", "warn"]}}}
+spec_log = {"level": {"method": "choice", "values": ["info", "warn"]}}
 log = DataGenerator(spec_log, seed=2).size(1_000)
 log.write.format("csv").options(numFiles=2, maxRowsPerBatch=100).save("out/log.csv")
 log.write.format("csv").options(numFiles=2).mode("append").save("out/log.csv")
