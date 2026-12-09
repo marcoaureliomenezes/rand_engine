@@ -221,7 +221,7 @@ class SparkGenerator:
     if self._key_metadata:
       if "id" in self._key_metadata:
         dataframe = dataframe.drop("id")
-      dataframe = self._add_key_columns(dataframe, source_index, size)
+      dataframe = self._add_key_columns(dataframe, source_index)
       return dataframe.select(*(
         self.F.col(f"`{column.replace('`', '``')}`").alias(column)
         for column in self.metadata
@@ -232,14 +232,14 @@ class SparkGenerator:
     return dataframe
 
 
-  def _add_key_columns(self, dataframe, source_index, size):
+  def _add_key_columns(self, dataframe, source_index):
     """Build stateless key columns from the source indexes carried by Spark."""
     from pyspark.sql.types import LongType, StringType, StructField, StructType
 
     key_metadata = self._key_metadata
     key_seed = self._key_seed
     for column, config in key_metadata.items():
-      if config["method"] != "fk" or size == 0:
+      if config["method"] != "fk":
         continue
       born_before = config.get("born_before")
       if born_before is None:
