@@ -13,6 +13,7 @@ from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
 from rand_engine.validators.catalog import METHOD_CATALOG
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
+from rand_engine.validators.dataset import compile_table, table_seed
 from rand_engine.validators.spec_validator import check, recorder, stream_key
 
 
@@ -79,18 +80,56 @@ class DataGenerator:
   """
       
   def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None):
-    self.lazy_random_spec = random_spec
-    evaluated_spec = self.__evaluate_spec()
     if not callable(random_spec):
-      self.__refuse_invalid(evaluated_spec)
-    self.__refuse_ungeneratable(evaluated_spec)
+      self.__refuse_invalid(random_spec)
+    self._setup(random_spec, seed)
 
+
+  def _setup(self, random_spec, seed):
+    """Evaluate ``random_spec``, refuse what cannot generate, and seed this generator; the one point both construction paths pass."""
+    self.lazy_random_spec = random_spec
+    self.__refuse_ungeneratable(self.__evaluate_spec())
     seed_sequence = np.random.SeedSequence(seed)
     self._entropy = seed_sequence.entropy
     self._column_streams: dict[object, list[np.random.Generator]] = {}
     self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
+    self._from_dataset = False
     self._transformers: List[Callable] = []
+
+
+  @classmethod
+  def from_dataset(cls, dataset: dict, table: str, seed: int = None):
+    """
+    Build the generator of one table of a dataset document.
+
+    Parameters
+    ----------
+    dataset : dict
+        ``{"tables": {name: {"rows": int, "columns": {...}}}}``; an fk column names its
+        parent as ``"table.column"`` in ``references``.
+    table : str
+        The table to generate; its rows are the dataset's, ``size`` is refused.
+    seed : int, optional
+        Dataset seed; each table draws from its own stream of it.
+
+    Returns
+    -------
+    DataGenerator
+        A generator whose ``get_df`` yields exactly the table's rows.
+
+    Raises
+    ------
+    SpecValidationError
+        If the document is invalid.
+    RandEngineError
+        If ``table`` is not in the document.
+    """
+    spec, rows = compile_table(dataset, table, "numpy")
+    generator = cls.__new__(cls)
+    generator._setup(spec, table_seed(seed, table))
+    generator._size, generator._from_dataset = rows, True
+    return generator
 
 
   def _streams(self, key: Hashable) -> list[np.random.Generator]:
@@ -241,6 +280,8 @@ class DataGenerator:
     >>> DataGenerator(spec, seed=42).size(lambda: 5).get_df().shape
     (5, 1)
     """
+    if self._from_dataset:
+      raise RandEngineError("size() is refused on a from_dataset generator: the dataset's rows decide the row count")
     self._size = size
     return self
 
