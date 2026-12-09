@@ -462,7 +462,7 @@ def test_dataset_fks_read_back_from_parquet_have_no_orphan(seed, tmp_path):
   dataset = _customers_orders()
   for table in ("customers", "orders"):
     DataGenerator.from_dataset(dataset, table, seed=seed).write.format("parquet").save(str(tmp_path / table))
-  customers, orders = pd.read_parquet(tmp_path / "customers"), pd.read_parquet(tmp_path / "orders")
+  customers, orders = (pd.read_parquet(tmp_path / f"{table}.parquet") for table in ("customers", "orders"))
   assert customers["customer_id"].tolist() == list(range(1, 1001))
   assert len(orders) == 5000
   assert set(orders["customer_id"]) <= set(range(1, 1001))
