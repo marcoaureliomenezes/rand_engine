@@ -102,20 +102,22 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 
 ## Related tables: pk and fk
 
-`pk` is unique by construction: `style` `"sequence"` (default; `start`, `step`) or `"permuted"` (needs `domain`, optional `key`), with an optional `format` such as `"C-{:06d}"`. `fk` takes `parent` (the parent's exact `pk` column spec) and `parent_size` (rows the parent generated), plus optional `skew` (> 0 gives Zipf hot parents). Nothing is stored: the child rebuilds parent keys from the parent spec.
+`pk` is unique by construction: `style` `"sequence"` (default; `start`, `step`) or `"permuted"` (needs `domain`, optional `key`), with an optional `format` such as `"C-{:06d}"`. `fk` takes `references` (`"table.column"`, a `pk` column of another table of the same dataset) plus optional `skew` (> 0 gives Zipf hot parents). Relations live in a dataset built with `DataGenerator.from_dataset(dataset, table, seed)`: each table yields exactly its `rows`, `size(...)` is refused on it, and one seed gives each table its own stream. An `fk` given to `DataGenerator(...)` or `SparkGenerator(...)` directly is refused with `key_rule`, since an fk exists only in a `from_dataset` table. Nothing is stored: each table rebuilds its parents' keys from the dataset document.
 
 ```python
-customer_id = {"method": "pk", "start": 1, "format": "C-{:04d}"}
+dataset = {"tables": {
+    "customers": {"rows": 500, "columns": {
+        "customer_id": {"method": "pk", "start": 1, "format": "C-{:04d}"},
+        "city": {"method": "choice", "values": ["Rio", "Recife"]},
+    }},
+    "orders": {"rows": 2_000, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id", "skew": 1.1},
+    }},
+}}
 
-customers = DataGenerator({
-    "customer_id": customer_id,
-    "city": {"method": "choice", "values": ["Rio", "Recife"]},
-}, seed=1).size(500).get_df()
-
-orders = DataGenerator({
-    "order_id": {"method": "pk", "start": 1},
-    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 500, "skew": 1.1},
-}, seed=2).size(2_000).get_df()
+customers = DataGenerator.from_dataset(dataset, "customers", seed=1).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=2).get_df()
 
 assert customers["customer_id"].is_unique
 assert orders["customer_id"].isin(customers["customer_id"]).all()
@@ -139,14 +141,20 @@ event_time_born_before = {
     "child_start": 2,
     "child_rate": 1.0,
 }
-event_time_parent = {"method": "pk", "start": 1}
-event_time_parents = DataGenerator({"customer_id": event_time_parent}, seed=1).size(4).get_df()
-event_time_orders = DataGenerator({
-    "customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4, "born_before": event_time_born_before},
-}, seed=2).size(4).get_df()
+event_time_dataset = {"tables": {
+    "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+    "orders": {"rows": 4, "columns": {"customer_id": {
+        "method": "fk", "references": "customers.customer_id", "born_before": event_time_born_before}}},
+}}
+event_time_parents = DataGenerator.from_dataset(event_time_dataset, "customers", seed=1).get_df()
+event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=2).get_df()
 try:
-    DataGenerator({"customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4,
-        "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}, seed=2).size(1).get_df()
+    DataGenerator.from_dataset({"tables": {
+        "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+        "orders": {"rows": 1, "columns": {"customer_id": {
+            "method": "fk", "references": "customers.customer_id",
+            "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}},
+    }}, "orders", seed=2).get_df()
 except RandEngineError as error:
     event_time_zero_eligible = "customer_id" in str(error)
 else:

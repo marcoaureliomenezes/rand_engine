@@ -115,15 +115,17 @@ for column, definition in correlated_specs.items():
 ```
 
 ```python
-parent = {"method": "pk", "start": 100}
-key_spec = {
-    "customer_id": parent,
-    "buyer_id": {"method": "fk", "parent": parent, "parent_size": 8},
-}
-keyed = SparkGenerator(spark, F, key_spec, seed=7).size(8).get_df()
-assert keyed.columns == ["customer_id", "buyer_id"]
-spark_keys = [tuple(row) for row in keyed.orderBy("customer_id").collect()]
-pandas_keys = list(DataGenerator(key_spec, seed=7).size(8).get_df().itertuples(index=False, name=None))
+dataset = {"tables": {
+    "customers": {"rows": 8, "columns": {"customer_id": {"method": "pk", "start": 100}}},
+    "orders": {"rows": 8, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "buyer_id": {"method": "fk", "references": "customers.customer_id"},
+    }},
+}}
+keyed = SparkGenerator.from_dataset(spark, F, dataset, "orders", seed=7).get_df()
+assert keyed.columns == ["order_id", "buyer_id"]
+spark_keys = [tuple(row) for row in keyed.orderBy("order_id").collect()]
+pandas_keys = list(DataGenerator.from_dataset(dataset, "orders", seed=7).get_df().itertuples(index=False, name=None))
 assert spark_keys == pandas_keys
 
 from rand_engine.validators.exceptions import SpecValidationError
