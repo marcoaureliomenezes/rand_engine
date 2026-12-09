@@ -40,20 +40,23 @@ print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
 ## Related tables: every order points at a real customer
 
 ```python
-customer_id = {"method": "pk", "start": 1, "format": "C-{:04d}"}
-customers = DataGenerator({"customer_id": customer_id}, seed=1).size(1_000).get_df()
-orders = DataGenerator({
-    "order_id":    {"method": "pk", "start": 1},
-    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 1_000},
-}, seed=2).size(5_000).get_df()
+dataset = {"tables": {
+    "customers": {"rows": 1_000, "columns": {"customer_id": {"method": "pk", "start": 1, "format": "C-{:04d}"}}},
+    "orders": {"rows": 5_000, "columns": {
+        "order_id":    {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id"},
+    }},
+}}
+customers = DataGenerator.from_dataset(dataset, "customers", seed=1).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=1).get_df()
 print(orders.head(3))
 print("orphans:", int((~orders["customer_id"].isin(customers["customer_id"])).sum()))
 ```
 ```text
    order_id customer_id
-0         1      C-0265
-1         2      C-0658
-2         3      C-0169
+0         1      C-0781
+1         2      C-0545
+2         3      C-0136
 orphans: 0
 ```
 

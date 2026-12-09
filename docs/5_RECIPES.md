@@ -153,21 +153,24 @@ assert len(lake) == 2_000 and lake["sale_id"].is_unique
 
 <!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
 
-Share the parent's `pk` spec with the child's `fk`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md).
+Declare the tables in one dataset and point each `fk` at a parent column with `references: "table.column"`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md).
 
 ```python
-customer_pk = {"method": "pk", "start": 1, "format": "C{:05d}"}
-order_pk = {"method": "pk", "start": 1}
+dataset = {"tables": {
+    "customers": {"rows": 500, "columns": {"customer_id": {"method": "pk", "start": 1, "format": "C{:05d}"}}},
+    "orders": {"rows": 2_000, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id", "skew": 1.0},
+    }},
+    "items": {"rows": 3_000, "columns": {
+        "order_id": {"method": "fk", "references": "orders.order_id"},
+        "qty": {"method": "integer", "min": 1, "max": 5},
+    }},
+}}
 
-customers = DataGenerator({"customer_id": customer_pk}, seed=1).size(500).get_df()
-orders = DataGenerator({
-    "order_id": order_pk,
-    "customer_id": {"method": "fk", "parent": customer_pk, "parent_size": 500, "skew": 1.0},
-}, seed=2).size(2_000).get_df()
-items = DataGenerator({
-    "order_id": {"method": "fk", "parent": order_pk, "parent_size": 2_000},
-    "qty": {"method": "integer", "min": 1, "max": 5},
-}, seed=3).size(3_000).get_df()
+customers = DataGenerator.from_dataset(dataset, "customers", seed=1).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=1).get_df()
+items = DataGenerator.from_dataset(dataset, "items", seed=1).get_df()
 
 assert orders.merge(customers, on="customer_id").shape[0] == 2_000
 assert items.merge(orders, on="order_id").shape[0] == 3_000
