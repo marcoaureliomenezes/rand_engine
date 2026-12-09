@@ -36,8 +36,8 @@ def test_fk_depends_on_the_generator_seed():
 
 
 def test_two_get_df_calls_return_identical_keys():
-  spec = {"id": PK, "parent_id": {"method": "fk", "parent": PK, "parent_size": 100}}
-  generator = DataGenerator(spec).size(1000)
+  spec = _keys(1000)
+  generator = DataGenerator.from_dataset(spec, "child")
   first, second = generator.get_df(), generator.get_df()
   assert first["id"].equals(second["id"])
   assert first["parent_id"].equals(second["parent_id"])
@@ -132,12 +132,16 @@ FMT = {"start": 1, "format": "C-{:08d}"}
 
 
 def _fk(parent_kwargs, parent_size, size, seed=2, skew=None, col="parent_id", born_before=None):
-  kw = {"parent": {"method": "pk", **parent_kwargs}, "parent_size": parent_size}
+  kw = {"references": "parent.id"}
   if skew is not None:
     kw["skew"] = skew
   if born_before is not None:
     kw["born_before"] = born_before
-  return DataGenerator({col: {"method": "fk", **kw}}, seed=seed).size(size).get_df()[col]
+  dataset = {"tables": {
+    "parent": {"rows": parent_size, "columns": {"id": {"method": "pk", **parent_kwargs}}},
+    "orders": {"rows": size, "columns": {col: {"method": "fk", **kw}}},
+  }}
+  return DataGenerator.from_dataset(dataset, "orders", seed=seed).get_df()[col]
 
 
 EVENT_TIME = {
@@ -318,8 +322,10 @@ def test_fk_skew_sends_children_to_scattered_hot_parents(parent_size, child_size
 
 def test_two_fk_columns_with_identical_kwargs_differ():
   """Two fk columns with identical kwargs pick different parents: the column name is hashed in."""
-  kw = {"parent": PK, "parent_size": 1000}
-  df = DataGenerator({"a": {"method": "fk", **kw}, "b": {"method": "fk", **dict(kw)}}, seed=1).size(1000).get_df()
+  kw = {"references": "parent.id"}
+  dataset = {"tables": {"parent": {"rows": 1000, "columns": {"id": PK}},
+                        "child": {"rows": 1000, "columns": {"a": {"method": "fk", **kw}, "b": {"method": "fk", **dict(kw)}}}}}
+  df = DataGenerator.from_dataset(dataset, "child", seed=1).get_df()
   assert (df["a"] != df["b"]).mean() > 0.9
 
 
@@ -344,12 +350,12 @@ def test_fk_seed_mixes_the_fk_kwargs():
 
 def test_fk_child_from_a_second_process_joins_the_parent_parquet(tmp_path):
   """A child generated in a second process joins the parent Parquet written by the first."""
-  parent_kwargs = {**PERM, "format": "C-{:08d}"}
-  pk = {"method": "pk", **parent_kwargs}
-  fk = {"method": "fk", "parent": pk, "parent_size": 1000, "skew": 1.2}
+  pk = {"method": "pk", **{**PERM, "format": "C-{:08d}"}}
+  dataset = {"tables": {"parent": {"rows": 1000, "columns": {"id": pk}},
+                        "child": {"rows": 10**4, "columns": {"pid": {"method": "fk", "references": "parent.id", "skew": 1.2}}}}}
   head = "from rand_engine.main.data_generator import DataGenerator as G;"
-  for spec, seed, name in [({"id": pk}, 1, "parent"), ({"pid": fk}, 2, "child")]:
-    code = head + f"G({spec!r}, seed={seed}).size({1000 if name == 'parent' else 10**4}).get_df().to_parquet({str(tmp_path / name)!r})"
+  for name in ("parent", "child"):
+    code = head + f"G.from_dataset({dataset!r}, {name!r}, seed=1).get_df().to_parquet({str(tmp_path / name)!r})"
     subprocess.run([sys.executable, "-c", code], check=True)
   import pandas as pd
   parent, child = pd.read_parquet(tmp_path / "parent")["id"], pd.read_parquet(tmp_path / "child")["pid"]
@@ -378,8 +384,11 @@ def test_fk_over_a_parent_leaving_int64_raises():
     _fk({"start": 2**63 - 5}, 100, 10)
 
 
-FK100 = {"method": "fk", "parent": PK, "parent_size": 100}
-KEYS = {"id": PK, "parent_id": FK100}
+def _keys(rows):
+  return {"tables": {
+    "parent": {"rows": 100, "columns": {"id": PK}},
+    "child": {"rows": rows, "columns": {"id": PK, "parent_id": {"method": "fk", "references": "parent.id"}}},
+  }}
 
 
 def _fake_clock(monkeypatch):
@@ -399,10 +408,10 @@ def _read_dir(path):
 
 def test_stream_dict_keys_continue_across_microbatches():
   """Ten stream_dict microbatches of 100 records carry the keys of one 1000-row get_df."""
-  generator = DataGenerator(KEYS, seed=7).size(100)
+  generator = DataGenerator.from_dataset(_keys(100), "child", seed=7)
   stream = generator.stream_dict(min_throughput=10**6, max_throughput=10**6)
   records = [next(stream) for _ in range(1000)]
-  batch = DataGenerator(KEYS, seed=7).size(1000).get_df()
+  batch = DataGenerator.from_dataset(_keys(1000), "child", seed=7).get_df()
   assert [r["id"] for r in records] == list(range(1, 1001))
   assert [r["parent_id"] for r in records] == batch["parent_id"].tolist()
 
@@ -411,9 +420,9 @@ def test_write_stream_keys_continue_across_microbatches(tmp_path, monkeypatch):
   """writeStream into 10 files carries ids 1..1000 and the parent_id of one 1000-row get_df"""
   _fake_clock(monkeypatch)
   path = tmp_path / "stream"
-  DataGenerator(KEYS, seed=7).size(100).writeStream.format("parquet").option("timeout", 9.5).trigger(1).start(str(path))
+  DataGenerator.from_dataset(_keys(100), "child", seed=7).writeStream.format("parquet").option("timeout", 9.5).trigger(1).start(str(path))
   num_files, written = _read_dir(f"{path}")
-  batch = DataGenerator(KEYS, seed=7).size(1000).get_df()
+  batch = DataGenerator.from_dataset(_keys(1000), "child", seed=7).get_df()
   assert num_files == 10
   assert written["id"].tolist() == list(range(1, 1001))
   assert written["parent_id"].tolist() == batch["parent_id"].tolist()
@@ -421,7 +430,7 @@ def test_write_stream_keys_continue_across_microbatches(tmp_path, monkeypatch):
 
 def test_streamed_child_fk_sits_in_the_parent_pk_set():
   """A streamed child's fk values past its first microbatch stay in parent rows [0, 100)."""
-  child = DataGenerator({"parent_id": FK100}, seed=3).size(50).stream_dict(min_throughput=10**6, max_throughput=10**6)
+  child = DataGenerator.from_dataset(_keys(50), "child", seed=3).stream_dict(min_throughput=10**6, max_throughput=10**6)
   values = {next(child)["parent_id"] for _ in range(500)}
   assert values <= set(range(1, 101)) and len(values) > 50
 
@@ -429,7 +438,7 @@ def test_streamed_child_fk_sits_in_the_parent_pk_set():
 def test_save_over_num_files_continues_keys_across_files(tmp_path):
   """One save split into 4 uneven files, read back, holds pks 1..1003 once each; the child's fks sit in the parent set."""
   path = tmp_path / "keys"
-  DataGenerator(KEYS, seed=7).size(1003).write.format("parquet").option("numFiles", 4).save(str(path))
+  DataGenerator.from_dataset(_keys(1003), "child", seed=7).write.format("parquet").option("numFiles", 4).save(str(path))
   num_files, written = _read_dir(f"{path}")
   assert num_files == 4
   assert written["id"].tolist() == list(range(1, 1004))
@@ -439,9 +448,13 @@ def test_save_over_num_files_continues_keys_across_files(tmp_path):
 def test_spec_with_keys_is_unchanged_by_generation(tmp_path):
   """get_df, a stream_dict microbatch and a batch write leave the input spec dict unchanged."""
   import copy
-  spec = {"id": {"method": "pk", "style": "permuted", "domain": 10**4, "format": "C-{:05d}"}, "parent_id": FK100}
+  spec = {"tables": {
+    "parent": {"rows": 100, "columns": {"id": PK}},
+    "child": {"rows": 10, "columns": {"id": {"method": "pk", "style": "permuted", "domain": 10**4, "format": "C-{:05d}"},
+                                      "parent_id": {"method": "fk", "references": "parent.id"}}},
+  }}
   before = copy.deepcopy(spec)
-  generator = DataGenerator(spec, seed=1).size(10)
+  generator = DataGenerator.from_dataset(spec, "child", seed=1)
   generator.get_df()
   next(generator.stream_dict(min_throughput=10**6, max_throughput=10**6))
   generator.write.format("parquet").option("numFiles", 2).save(str(tmp_path / "spec"))

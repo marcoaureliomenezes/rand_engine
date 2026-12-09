@@ -618,8 +618,9 @@ def test_every_generated_text_column_is_arrow():
   for m, cols in COLS.items():
     spec[m] = {"method": m, "cols": [f"{m}_{c}" for c in cols], **SAMPLE_KWARGS[m]}
   spec["pk"] = {"method": "pk", "style": "sequence", "start": 1, "step": 1, "format": "id-{}"}
-  spec["fk"] = {"method": "fk", "parent": spec["pk"], "parent_size": 10}
-  df = DataGenerator(spec, seed=1).size(20).get_df()
+  spec["fk"] = {"method": "fk", "references": "parent.pk"}
+  dataset = {"tables": {"parent": {"rows": 10, "columns": {"pk": spec["pk"]}}, "child": {"rows": 20, "columns": spec}}}
+  df = DataGenerator.from_dataset(dataset, "child", seed=1).get_df()
   expected = {m: arrow for m in text + ["constant", "pk", "fk"]}
   expected.update({f"{m}_{c}": arrow for m, cols in COLS.items() for c in cols})
   assert df.dtypes.to_dict() == expected
@@ -726,8 +727,10 @@ VALIDATED_BUT_UNGENERABLE = {
 }
 ANOMALY_SPEC = {"a": {"method": "integer", "min": 0, "max": 9,
                       "anomaly_rate": 0.1, "anomaly_values": ["x"]}}
-FK_NO_PARENT_AT_ROW_0 = {"parent_id": {"method": "fk", "parent": {"method": "pk", "start": 1}, "parent_size": 10,
-  "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}
+FK_NO_PARENT_AT_ROW_0 = {"tables": {
+  "parent": {"rows": 10, "columns": {"id": {"method": "pk", "start": 1}}},
+  "child": {"rows": 10, "columns": {"parent_id": {"method": "fk", "references": "parent.id",
+    "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}}}}
 UNGENERABLE_RECORDS = {
   "dates_bad_format": ("out_of_domain", "d.start"),
   "dates_start_after_end": ("out_of_domain", "d.end"),
@@ -752,7 +755,7 @@ VALID_SPEC = {"v": {"method": "constant", "value": 1}}
 @pytest.mark.parametrize("spec, expected", CONSTRUCTION_REFUSALS.values(), ids=CONSTRUCTION_REFUSALS)
 def test_validated_spec_that_cannot_generate_is_refused_at_construction(spec, expected):
   with pytest.raises(SpecValidationError) as error:
-    DataGenerator(spec, seed=1)
+    DataGenerator.from_dataset(spec, "child", seed=1) if "tables" in spec else DataGenerator(spec, seed=1)
   assert _records(error) == expected
 
 
