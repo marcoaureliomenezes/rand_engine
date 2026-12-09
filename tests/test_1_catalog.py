@@ -101,7 +101,7 @@ def test_params_equal_the_gen_signature_through_arg(name):
 def test_pk_and_fk_params_are_the_user_facing_subset_of_their_gen_signature():
     pk, fk = METHOD_CATALOG["pk"], METHOD_CATALOG["fk"]
     assert sorted(p.name for p in pk.params) == ["domain", "format", "key", "start", "step", "style"]
-    assert sorted(p.name for p in fk.params) == ["born_before", "parent", "parent_size", "skew"]
+    assert sorted(p.name for p in fk.params) == ["born_before", "references", "skew"]
     assert {p.arg for p in fk.params} <= set(_gen_params(fk))
 
 
@@ -192,10 +192,31 @@ def test_engines_name_spark_exactly_for_the_spark_methods():
     assert all(m.engines == ("numpy",) for n, m in _entries() if n not in SPARK_METHODS)
 
 
+def _resolved(column):
+    """The column as the dataset compiler hands it on: each `references` text replaced by its parent and rows."""
+    if "references" not in column:
+        return column
+    parent, rows = catalog.EXAMPLE_PARENTS[column["references"]]
+    return {**column, "references": {"parent": parent, "rows": rows}}
+
+
+def test_the_fk_example_names_the_one_parent_of_the_example_context():
+    assert METHOD_CATALOG["fk"].example == {"method": "fk", "references": "customers.id"}
+    assert catalog.EXAMPLE_PARENTS == {"customers.id": ({"method": "pk"}, 10)}
+    assert METHOD_CATALOG["fk"].out(_resolved(METHOD_CATALOG["fk"].example)) == (pa.int64(),)
+
+
+def test_fk_references_is_required_text_bound_to_the_gen_parent_and_the_other_parameters_are_optional():
+    params = {p.name: p for p in METHOD_CATALOG["fk"].params}
+    assert (params["references"].type, params["references"].required, params["references"].arg) == (str, True, "parent")
+    assert (params["skew"].required, params["born_before"].required) == (False, False)
+    assert "parent_size" not in params and not params["references"].nested
+
+
 @pytest.mark.parametrize("name", sorted(NAMES))
 def test_every_entry_declares_out_as_arrow_types(name):
     method = METHOD_CATALOG[name]
-    types = method.out(method.example)
+    types = method.out(_resolved(method.example))
     assert isinstance(types, tuple) and types and all(isinstance(t, pa.DataType) for t in types)
 
 
@@ -212,8 +233,8 @@ def test_out_follows_the_flat_column():
     assert out({"method": "choice_map", "map": {"a": [1, 2]}}) == (pa.string(), pa.int64())
     assert out({"method": "pk"}) == (pa.int64(),)
     assert out({"method": "pk", "format": "{:05d}"}) == (pa.string(),)
-    assert out({"method": "fk", "parent": {"method": "pk"}, "parent_size": 3}) == (pa.int64(),)
-    assert out({"method": "fk", "parent": {"method": "pk", "format": "{}"}, "parent_size": 3}) == (pa.string(),)
+    assert out({"method": "fk", "references": {"parent": {"method": "pk"}, "rows": 3}}) == (pa.int64(),)
+    assert out({"method": "fk", "references": {"parent": {"method": "pk", "format": "{}"}, "rows": 3}}) == (pa.string(),)
 
 
 def _structurally_valid(column):
@@ -237,9 +258,7 @@ def test_every_flat_example_validates(name, engine):
     if name == "compose":
         for part in example["parts"]:
             _structurally_valid(part)
-    if name == "fk":
-        _structurally_valid(example["parent"])
-    assert check({"c": example}, engine) == []
+    assert check({"c": example}, engine, catalog.EXAMPLE_PARENTS) == []
 
 
 @pytest.mark.parametrize("name", sorted(NAMES - {"pk", "fk", "compose"}))
@@ -257,7 +276,9 @@ def test_call_args_maps_names_and_drops_the_method_key():
     assert call_args({"method": "integer", "min": 1, "max": 9}) == {"min": 1, "max": 9}
 
 
-FK = {"method": "fk", "parent": {"method": "pk", "start": 1, "format": "P{}"}, "parent_size": 100, "skew": 0.5}
+FK = {
+    "method": "fk", "references": {"parent": {"method": "pk", "start": 1, "format": "P{}"}, "rows": 100}, "skew": 0.5,
+}
 FK_NESTED = {
     "parent": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5,
 }
@@ -292,7 +313,7 @@ COMPOSE_NESTED = {
 }
 
 
-def test_call_args_nests_a_flat_fk_parent_into_the_form_the_key_core_reads():
+def test_call_args_splats_a_resolved_fk_reference_into_the_parent_and_parent_size_the_key_core_reads():
     assert call_args(FK) == FK_NESTED
 
 
