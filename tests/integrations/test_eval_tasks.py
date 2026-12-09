@@ -78,30 +78,43 @@ def child_env(*paths):
 
 
 PK_FK = ROOT / "evals/tasks/pk-fk-constraints"
-CUSTOMER_PK = '{"method": "pk", "start": 1}'
+CUSTOMER_PK = {"method": "pk", "start": 1}
+OTHER_PK = {"method": "pk", "start": 1, "style": "permuted", "domain": 1000, "key": 7}
+SOLVE = """from rand_engine import DataGenerator
+
+dataset = {dataset!r}
+DataGenerator.from_dataset(dataset, "customers", seed=1).get_df().to_parquet("customers.parquet")
+DataGenerator.from_dataset(dataset, "orders", seed=2).get_df().to_parquet("orders.parquet")
+"""
 
 
-def run_pk_fk_check(tmp_path, parent):
-    reference = (PK_FK / "tests/solution/solve.py").read_text(encoding="utf-8")
-    solve = reference.replace("customer_pk = " + CUSTOMER_PK, f"customer_pk = {CUSTOMER_PK}\nfk_parent = {parent}").replace('"parent": customer_pk', '"parent": fk_parent')
-    assert solve.count("fk_parent") == 2 and solve != reference, "the reference solve no longer holds the text the parent swap replaces"
-    (tmp_path / "solve.py").write_text(solve, encoding="utf-8")
+def run_pk_fk_check(tmp_path, customer_pk, references="customers.customer_id"):
+    """Runs the check on a dataset-form solve: customers (1000), an `ids` table of 1000 permuted keys, orders (5000) whose customer_id references `references`."""
+    dataset = {"tables": {
+        "customers": {"rows": 1000, "columns": {"customer_id": customer_pk}},
+        "ids": {"rows": 1000, "columns": {"customer_id": OTHER_PK}},
+        "orders": {"rows": 5000, "columns": {"order_id": {"method": "pk", "start": 1}, "customer_id": {"method": "fk", "references": references}}},
+    }}
+    (tmp_path / "solve.py").write_text(SOLVE.format(dataset=dataset), encoding="utf-8")
     env = child_env()
     subprocess.run([sys.executable, "solve.py"], cwd=tmp_path, env=env, check=True)
     return subprocess.run([sys.executable, str(PK_FK / "tests/check.py")], cwd=tmp_path, env=env, capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("parent", [
-    '{"method": "pk", "step": 1, "start": 1}',
-    '{"method": "pk", "start": 1, "style": "sequence", "step": 1}',
+@pytest.mark.parametrize("customer_pk", [
+    {"method": "pk", "start": 1},
+    {"method": "pk", "step": 1, "start": 1},
+    {"method": "pk", "start": 1, "style": "sequence", "step": 1},
 ])
-def test_pk_fk_check_accepts_a_parent_equal_to_the_pk_after_its_defaults(tmp_path, parent):
-    result = run_pk_fk_check(tmp_path, parent)
+def test_pk_fk_check_accepts_a_recorded_parent_equal_to_the_customers_pk(tmp_path, customer_pk):
+    result = run_pk_fk_check(tmp_path, customer_pk)
     assert result.returncode == 0 and '"layer": "pass"' in result.stdout, result.stdout + result.stderr
 
 
-def test_pk_fk_check_refuses_a_parent_that_is_another_pk(tmp_path):
-    result = run_pk_fk_check(tmp_path, '{"method": "pk", "start": 1, "style": "permuted", "domain": 1000, "key": 7}')
+def test_pk_fk_check_refuses_a_recorded_parent_that_is_another_pk(tmp_path):
+    control = run_pk_fk_check(tmp_path, CUSTOMER_PK)
+    assert control.returncode == 0, control.stdout + control.stderr
+    result = run_pk_fk_check(tmp_path, CUSTOMER_PK, references="ids.customer_id")
     assert result.returncode == 1 and '"layer": "3"' in result.stdout and '"layer": "pass"' not in result.stdout, result.stdout + result.stderr
 
 
