@@ -327,6 +327,23 @@ def test_worker_hung_past_the_cap_is_killed_at_the_cap(tmp_path, monkeypatch):
   assert time.monotonic() - t < 10
 
 
+def test_serve_times_the_fk_row_on_this_tree():
+  assert speed.serve({"row": "fk", "rows": 1000})["s"] > 0
+
+
+def test_serve_builds_the_hand_fk_form_when_the_class_has_no_from_dataset(monkeypatch):
+  built = []
+
+  class Stub:
+    def __init__(self, spec, seed=None): built.append((spec, seed))
+    def size(self, n): return self
+    def get_df(self): return None
+
+  monkeypatch.setattr("rand_engine.main.data_generator.DataGenerator", Stub)
+  assert speed.serve({"row": "fk", "rows": 1000})["s"] >= 0
+  assert built == [({"c": {"method": "fk", "parent": speed.PK, "parent_size": 1000}}, 42)]
+
+
 TERMINAL_HEAD = "7d7f77278a9f86cfd8da395680b31ac7d5bc6211"
 TERMINAL_BASE = "46ce1b1508406b7f071d45f5ad0d7c606106d116"
 
