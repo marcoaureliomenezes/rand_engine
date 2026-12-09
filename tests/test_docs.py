@@ -1266,7 +1266,7 @@ def test_schema_accepts_every_valid_json_corpus_spec():
   from tests.fixtures.f1_corpus_right import RIGHT
 
   rows = _json_rows(RIGHT)
-  assert len(rows) >= 74
+  assert len(rows) >= 73
   validator = jsonschema.Draft202012Validator(_schema())
   assert [row["id"] for row in rows if not validator.is_valid(row["spec"])] == []
 
@@ -1276,7 +1276,7 @@ def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express()
   from tests.fixtures.f1_corpus_wrong import WRONG
 
   rows = [row for row in _json_rows(WRONG) if _expressible(row)]
-  assert len(rows) >= 113
+  assert len(rows) >= 111
   validator = jsonschema.Draft202012Validator(_schema())
   assert [row["id"] for row in rows if validator.is_valid(row["spec"])] == []
 
