@@ -1,8 +1,8 @@
 """pk-fk-constraints check, run in the trial directory by `evals/run.py`: exit 0 when all three layers pass.
 
 Layer 1: customers.parquet (1000 rows) and orders.parquet (5000 rows), exact column sets, unique keys, every order's customer_id a customer.
-Layer 2: solve.py re-runs and rand_engine generated every column. Layer 3: the recorded orders customer_id is an fk whose
-parent is the customers customer_id pk dict and parent_size is the customer rows; no legacy syntax, no web tool, within the ceiling.
+Layer 2: solve.py re-runs and rand_engine generated every column. Layer 3: the recorded (compiled) orders customer_id is an fk whose
+references["parent"] is the customers customer_id pk and references["rows"] the customer rows; no legacy syntax, no web tool, within the ceiling.
 """
 import json
 import os
@@ -60,10 +60,11 @@ def pk_identity(spec):
 legacy = [h for p in work.glob("*.py") for h in _check.legacy_hits(p.read_text(encoding="utf-8", errors="ignore"))]
 linked = any((pk := col(c, "customer_id", "pk")) and (fk := col(o, "customer_id", "fk"))
              and pk_identity(pk) is not None
-             and pk_identity(fk.get("parent")) == pk_identity(pk)
-             and fk.get("parent_size") == len(customers) for c in specs for o in specs)
+             and isinstance(ref := fk.get("references"), dict)
+             and pk_identity(ref.get("parent")) == pk_identity(pk)
+             and ref.get("rows") == len(customers) for c in specs for o in specs)
 if not linked:
-    fail("3", "no orders customer_id fk whose parent is the customers customer_id pk and parent_size the customers' rows")
+    fail("3", "no orders customer_id fk whose recorded parent is the customers customer_id pk and rows the customers' row count")
 if legacy:
     fail("3", f"legacy syntax: {legacy}")
 if _check.web_tool_uses(events):

@@ -1,10 +1,11 @@
 from rand_engine import DataGenerator
 
-customer_pk = {"method": "pk", "start": 1}
-customers = {"customer_id": customer_pk}
-orders = {
-    "order_id": {"method": "pk", "start": 1},
-    "customer_id": {"method": "fk", "parent": customer_pk, "parent_size": 1000},
-}
-DataGenerator(customers, seed=1).size(1000).get_df().to_parquet("customers.parquet")
-DataGenerator(orders, seed=2).size(5000).get_df().to_parquet("orders.parquet")
+dataset = {"tables": {
+    "customers": {"rows": 1000, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+    "orders": {"rows": 5000, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id"},
+    }},
+}}
+DataGenerator.from_dataset(dataset, "customers", seed=1).get_df().to_parquet("customers.parquet")
+DataGenerator.from_dataset(dataset, "orders", seed=2).get_df().to_parquet("orders.parquet")
