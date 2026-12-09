@@ -1,5 +1,4 @@
 """The dataset compiler: judges a `{tables: {name: {rows, columns}}}` document and turns one table into a flat spec."""
-import copy
 import re
 
 from numpy.random import SeedSequence
@@ -84,10 +83,7 @@ def compile_table(doc, table, engine):
         raise SpecValidationError(errors)
     if table not in doc["tables"]:
         raise RandEngineError(f"no table {table!r}; the tables are {', '.join(map(repr, doc['tables']))}")
-    tables = copy.deepcopy(doc["tables"])
-    parents = _parents(tables)
-    spec = tables[table]["columns"]
-    for node in spec.values():
-        if "references" in node:
-            node["references"] = dict(zip(("parent", "rows"), parents[node["references"]]))
-    return spec, tables[table]["rows"]
+    parents = _parents(doc["tables"])
+    spec = {c: {**n, "references": dict(zip(("parent", "rows"), parents[n["references"]]))} if "references" in n else n
+            for c, n in doc["tables"][table]["columns"].items()}
+    return spec, doc["tables"][table]["rows"]
