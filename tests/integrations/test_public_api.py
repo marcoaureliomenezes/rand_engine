@@ -1157,3 +1157,13 @@ def test_a_flat_column_generates_on_spark_generator(spark_session, spark_functio
     df = SparkGenerator(spark_session, spark_functions, FLAT_AGE, seed=1).size(50).get_df()
     ages = [row["age"] for row in df.collect()]
     assert len(ages) == 50 and all(18 <= a <= 80 for a in ages)
+
+
+def test_from_dataset_is_a_classmethod_on_both_generators_and_adds_no_export():
+    import inspect
+    import rand_engine
+    from rand_engine import DataGenerator, SparkGenerator
+
+    assert inspect.ismethod(DataGenerator.from_dataset) and inspect.ismethod(SparkGenerator.from_dataset)
+    assert list(inspect.signature(SparkGenerator.from_dataset).parameters) == ["spark", "F", "dataset", "table", "seed"]
+    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]

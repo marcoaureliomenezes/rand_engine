@@ -1,3 +1,4 @@
+import inspect
 from random import randint
 import pickle
 import numpy as np
@@ -845,3 +846,9 @@ def test_max_rows_per_batch_files_equal_get_df(fmt, tmp_path):
   DataGenerator(spec, seed=11).size(1000).write.format(fmt).option("maxRowsPerBatch", 100).save(str(path))
   read = pd.read_csv(path) if fmt == "csv" else pd.read_parquet(path)
   assert _rows(read) == expected
+
+
+def test_from_dataset_is_a_classmethod_yielding_the_table_rows():
+  dataset = {"tables": {"t": {"rows": 4, "columns": {"id": {"method": "pk", "start": 10}}}}}
+  assert DataGenerator.from_dataset(dataset, "t", seed=1).get_df()["id"].tolist() == [10, 11, 12, 13]
+  assert list(inspect.signature(DataGenerator.from_dataset).parameters) == ["dataset", "table", "seed"]

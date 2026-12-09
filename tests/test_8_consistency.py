@@ -446,3 +446,59 @@ def test_spec_with_keys_is_unchanged_by_generation(tmp_path):
   next(generator.stream_dict(min_throughput=10**6, max_throughput=10**6))
   generator.write.format("parquet").option("numFiles", 2).save(str(tmp_path / "spec"))
   assert spec == before
+
+
+def _customers_orders(customers=1000, orders=5000):
+  return {"tables": {
+    "customers": {"rows": customers, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+    "orders": {"rows": orders, "columns": {"order_id": {"method": "pk"},
+                                           "customer_id": {"method": "fk", "references": "customers.customer_id"}}},
+  }}
+
+
+@pytest.mark.parametrize("seed", [1, None])
+def test_dataset_fks_read_back_from_parquet_have_no_orphan(seed, tmp_path):
+  import pandas as pd
+  dataset = _customers_orders()
+  for table in ("customers", "orders"):
+    DataGenerator.from_dataset(dataset, table, seed=seed).write.format("parquet").save(str(tmp_path / table))
+  customers, orders = pd.read_parquet(tmp_path / "customers"), pd.read_parquet(tmp_path / "orders")
+  assert customers["customer_id"].tolist() == list(range(1, 1001))
+  assert len(orders) == 5000
+  assert set(orders["customer_id"]) <= set(range(1, 1001))
+
+
+def test_two_tables_share_no_draws_and_keep_equal_pk_values():
+  columns = {"id": {"method": "pk"}, "v": {"method": "integer", "min": 0, "max": 10**9}}
+  twins = {"tables": {name: {"rows": 20, "columns": columns} for name in ("a", "b")}}
+  a, b = (DataGenerator.from_dataset(twins, name, seed=3).get_df() for name in ("a", "b"))
+  assert a["id"].tolist() == b["id"].tolist() == list(range(20))
+  assert a["v"].tolist() != b["v"].tolist()
+  kids = _customers_orders(1000, 50)
+  kids["tables"]["more"] = kids["tables"]["orders"]
+  x, y = (DataGenerator.from_dataset(kids, name, seed=3).get_df()["customer_id"] for name in ("orders", "more"))
+  assert x.tolist() != y.tolist()
+
+
+def test_from_dataset_yields_exactly_its_rows():
+  dataset = _customers_orders(7, 11)
+  assert [len(DataGenerator.from_dataset(dataset, t, seed=1).get_df()) for t in ("customers", "orders")] == [7, 11]
+
+
+@pytest.mark.parametrize("table", ["customers", "orders"])
+def test_from_dataset_refuses_size_on_a_referenced_parent_and_on_a_child(table):
+  with pytest.raises(RandEngineError):
+    DataGenerator.from_dataset(_customers_orders(), table, seed=1).size(10)
+
+
+def test_a_refused_dataset_raises_before_any_row():
+  bad = _customers_orders()
+  bad["tables"]["orders"]["columns"]["customer_id"]["references"] = "nobody.id"
+  with pytest.raises(SpecValidationError) as error:
+    DataGenerator.from_dataset(bad, "orders", seed=1)
+  assert [(r["code"], r["path"]) for r in error.value.errors] == [("key_rule", "tables.orders.columns.customer_id.references")]
+
+
+def test_an_unknown_table_raises_rand_engine_error():
+  with pytest.raises(RandEngineError):
+    DataGenerator.from_dataset(_customers_orders(), "nope", seed=1)
