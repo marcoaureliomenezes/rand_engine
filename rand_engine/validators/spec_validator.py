@@ -78,10 +78,10 @@ def _flat(node):
     inner = node["kwargs"] if isinstance(node.get("kwargs"), Mapping) else {}
     rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in ("kwargs", "method")}}
     flat = {"apply" if k == "transformers" else RENAMED_PARAMS.get((str(name), k), k): v for k, v in rest.items()}
-    if "parent" in flat:
-        flat["parent"] = _flat(flat["parent"])
-    if isinstance(flat.get("parts"), list):
-        flat["parts"] = [_flat(part) for part in flat["parts"]]
+    spec = METHOD_CATALOG.get(str(name))
+    for p in spec.params if spec else ():
+        if p.nested and p.name in flat:
+            flat[p.name] = [_flat(c) for c in flat[p.name]] if isinstance(flat[p.name], list) else _flat(flat[p.name])
     return flat
 
 

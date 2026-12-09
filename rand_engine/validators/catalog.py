@@ -24,7 +24,8 @@ class Param:
     """A flat parameter. `arg` is the gen_* argument name; `min`/`max` are inclusive, `gt` exclusive, `enum` the allowed values.
 
     `fields` are the parameters of a mapping-valued parameter, judged like the parameters of a column;
-    `exact` marks a number kept as an integer, so one beyond float64 is allowed.
+    `exact` marks a number kept as an integer, so one beyond float64 is allowed;
+    `nested` marks a parameter that holds columns: one column, or a list of them.
     """
     name: str
     type: type | tuple[type, ...]
@@ -37,6 +38,7 @@ class Param:
     enum: tuple | None = None
     fields: tuple["Param", ...] = ()
     exact: bool = False
+    nested: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,12 +174,12 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("choice_levels", _gml, [_p(_gml, "map", dict, "distincts")], _levels_out,
        {"map": {"a": [["b", "c"], ["d"]]}, "cols": ["k", "l", "m"]}, NUMPY, checks=("map_levels",), **MAP_CORRELATED, summary="correlated columns, one per level"),
     # `parts` is required although gen_complex_distincts defaults `templates`: a compose without parts draws nothing
-    _m("compose", _gx, [_p(_gx, "pattern", str), _p(_gx, "slot", str, "replacement"), Param("parts", list, True, None, "templates")],
+    _m("compose", _gx, [_p(_gx, "pattern", str), _p(_gx, "slot", str, "replacement"), Param("parts", list, True, None, "templates", nested=True)],
        _fixed(pa.string()), {"pattern": "x.x", "slot": "x", "parts": [{"method": "digit_string", "length": 3}, {"method": "choice", "values": ["a", "b"]}]},
        NUMPY, kind="correlated", checks=("compose_rules",), summary="strings built from parts"),
     _m("pk", _gk, [_p(_kp, "style", str, enum=("sequence", "permuted")), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
                    _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", checks=("pk_rules",), summary="unique keys"),
-    _m("fk", _gfk, [_p(_gfk, "parent", dict), _p(_gfk, "parent_size", int, min=1), _p(_gfk, "skew", NUMBER, min=0),
+    _m("fk", _gfk, [_p(_gfk, "parent", dict, nested=True), _p(_gfk, "parent_size", int, min=1), _p(_gfk, "skew", NUMBER, min=0),
                     _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
        lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="key", checks=("fk_rules",), summary="references to parent keys"),
 ])
@@ -193,18 +195,16 @@ RENAMED_PARAMS = {(name, p.arg): p.name for name, m in METHOD_CATALOG.items() fo
 RENAMED_KEYS = {"transformers": "apply", "args": "the parameters by name", "constraints": "pk and fk columns"}
 
 
-def _nested(column: dict) -> dict:
-    return {"method": column["method"], "kwargs": call_args(column)}
+def _nested(value):
+    """A nested column as {'method', 'kwargs'}; a list of them, column by column."""
+    if isinstance(value, list):
+        return [_nested(column) for column in value]
+    return {"method": value["method"], "kwargs": call_args(value)}
 
 
 def call_args(column: dict) -> dict:
-    """The gen_* keyword arguments of a flat column: names mapped through `arg`, `parent` and `parts` nested as {'method', 'kwargs'}."""
-    args = {p.arg: column[p.name] for p in METHOD_CATALOG[column["method"]].params if p.name in column}
-    if "parent" in args:
-        args["parent"] = _nested(args["parent"])
-    if "templates" in args:
-        args["templates"] = [_nested(part) for part in args["templates"]]
-    return args
+    """The gen_* keyword arguments of a flat column: names mapped through `arg`, `nested` parameters as {'method', 'kwargs'}."""
+    return {p.arg: _nested(column[p.name]) if p.nested else column[p.name] for p in METHOD_CATALOG[column["method"]].params if p.name in column}
 
 
 def is_declared_scalar(value: Any) -> bool:

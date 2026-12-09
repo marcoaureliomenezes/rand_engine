@@ -33,10 +33,8 @@ COLUMN = {"$ref": "#/$defs/column"}
 
 def _node(param: Param) -> dict:
   """The JSON Schema of one parameter: its type, declared bounds and enum, nested columns by reference."""
-  if param.name == "parent":
-    return COLUMN
-  if param.name == "parts":
-    return {"type": "array", "items": COLUMN}
+  if param.nested:
+    return {"type": "array", "items": COLUMN} if param.type is list else COLUMN
   types = param.type if isinstance(param.type, tuple) else (param.type,)
   names = {JSON_TYPES.get(t) for t in types}
   node = {} if None in names else {"type": "number" if "number" in names else names.pop()}
@@ -192,7 +190,7 @@ def main() -> int:
       if not check:
         file.write_text(text, encoding="utf-8", newline="\n")
   listed = [*(drifted if check else []), *missing]
-  listed and print("\n".join(listed))
+  if listed: print("\n".join(listed))
   return int(bool(missing or check and drifted))
 
 
