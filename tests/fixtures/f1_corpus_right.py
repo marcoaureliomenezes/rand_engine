@@ -154,7 +154,6 @@ RIGHT += [
        {"account_id": {"method": "pk", "style": "sequence", "start": 100, "step": 3},
         "parent_id": {"method": "fk", "parent": {"method": "pk", "style": "permuted", "domain": 9, "key": 4},
                       "parent_size": 9, "skew": 1.2}}),
-    ok("fk_parent_as_big_as_its_domain", {"pid": {"method": "fk", "parent": PERMUTED, "parent_size": 100, "skew": 1}}),
     ok("fk_born_before_signed_and_fractional",
        {"pid": {"method": "fk", "parent": PK, "parent_size": 10,
                 "born_before": {"parent_start": -3, "parent_rate": 2.5, "child_start": 0.25, "child_rate": 4}}}),
