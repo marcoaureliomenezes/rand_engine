@@ -77,6 +77,18 @@ class SparkGenerator:
         If the document is invalid.
     RandEngineError
         If ``table`` is not in the document.
+
+    Examples
+    --------
+    >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
+    >>> from rand_engine import SparkGenerator  # doctest: +SKIP
+    >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
+    >>> dataset = {"tables": {
+    ...     "users": {"rows": 3, "columns": {"id": {"method": "pk"}}},
+    ...     "orders": {"rows": 5, "columns": {"user_id": {"method": "fk", "references": "users.id"}}},
+    ... }}  # doctest: +SKIP
+    >>> SparkGenerator.from_dataset(spark, F, dataset, "orders", seed=42).get_df().count()  # doctest: +SKIP
+    5
     """
     spec, rows = compile_table(dataset, table, "spark")
     generator = cls.__new__(cls)
