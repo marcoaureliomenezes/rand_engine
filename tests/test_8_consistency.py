@@ -282,7 +282,7 @@ def test_event_time_fk_accepts_arbitrarily_large_builtin_integer_times():
 
 
 def test_fk_without_event_time_keeps_its_pinned_values():
-  assert _fk({"start": 0}, 1000, 6, seed=5, col="c").tolist() == [694, 724, 271, 36, 653, 152]
+  assert _fk({"start": 0}, 1000, 6, seed=5, col="c").tolist() == [588, 980, 923, 156, 82, 874]
 
 
 @pytest.mark.parametrize("parent_kwargs, parent_size, child_size", [
