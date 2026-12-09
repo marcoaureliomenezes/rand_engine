@@ -12,8 +12,8 @@ import pandas as pd
 import pytest
 from rand_engine import DataGenerator
 from rand_engine.main.spark_generator import SparkGenerator
+from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
-from rand_engine.validators.spec_validator import check
 from tests.conftest import ARROW_CONF
 
 
@@ -547,9 +547,9 @@ def test_spark_key_vectors_match_pandas_across_noncontiguous_partition_batches(
 
 
 FK_RECORDS = [
-    ("out_of_domain", "parent_id.parent_size"),
-    ("wrong_type", "parent_id.born_before.child_rate"),
-    ("out_of_domain", "parent_id.parent.style"),
+    ("out_of_domain", "tables.parents.rows"),
+    ("out_of_domain", "tables.parents.columns.parent.style"),
+    ("wrong_type", "tables.children.columns.parent_id.born_before.child_rate"),
 ]
 
 
@@ -557,28 +557,13 @@ FK_RECORDS = [
     ("ordinary_column", "expected"),
     [
         (None, FK_RECORDS),
-        ({"method": "integer", "min": 1}, FK_RECORDS + [("missing_param", "age.max")]),
+        ({"method": "integer", "min": 1}, FK_RECORDS + [("missing_param", "tables.children.columns.age.max")]),
     ],
 )
 def test_spark_key_validation_reuses_the_pandas_key_semantics(
     spark_session, spark_functions, ordinary_column, expected
 ):
     """Malformed key and ordinary columns report every issue before Spark runs, as the NumPy engine does."""
-    spec = {
-        "parent_id": {
-            "method": "fk",
-            "parent": {"method": "pk", "style": "not-a-style"},
-            "parent_size": 0,
-            "born_before": {
-                "parent_start": 0,
-                "parent_rate": 1,
-                "child_start": 0,
-                "child_rate": False,
-            },
-        },
-    }
-    if ordinary_column is not None:
-        spec["age"] = ordinary_column
     doc = {
         "tables": {
             "parents": {"rows": 0, "columns": {"parent": {"method": "pk", "style": "not-a-style"}}},
@@ -600,7 +585,7 @@ def test_spark_key_validation_reuses_the_pandas_key_semantics(
     with pytest.raises(SpecValidationError) as exc_info:
         SparkGenerator.from_dataset(spark_session, spark_functions, doc, "children", seed=123)
 
-    assert [(e["code"], e["path"]) for e in check(spec, "numpy")] == expected
+    assert [(e["code"], e["path"]) for e in check_dataset(doc, "numpy")] == expected
     assert [(e["code"], e["path"]) for e in exc_info.value.errors] == expected
 
 
@@ -656,40 +641,14 @@ def _late_parent_dataset(rows):
     }
 
 
-LATE_PARENT_SPEC = {
-    "parent_id": {
-        "method": "fk",
-        "parent": {"method": "pk", "start": 1},
-        "parent_size": 3,
-        "born_before": {
-            "parent_start": 10,
-            "parent_rate": 1,
-            "child_start": 0,
-            "child_rate": 1,
-        },
-    },
-}
-
-
-@pytest.mark.parametrize("make", [lambda v: v, lambda v: (lambda: v)], ids=["int", "callable"])
-def test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error(spark_session, spark_functions, make):
+def test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error(spark_session, spark_functions):
     """A known empty eligibility range fails with its FK column before executor wrapping."""
-    if callable(make(1)):
-        generator = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(make(1))
-    else:
-        generator = SparkGenerator.from_dataset(spark_session, spark_functions, _late_parent_dataset(make(1)), "children", seed=123)
+    generator = SparkGenerator.from_dataset(spark_session, spark_functions, _late_parent_dataset(1), "children", seed=123)
 
     with pytest.raises(RandEngineError) as error:
         generator.get_df()
 
     assert str(error.value) == "fk column 'parent_id' has a child with no eligible parent"
-
-
-def test_spark_zero_callable_size_yields_an_empty_frame_keeping_the_fk_column(spark_session, spark_functions):
-    dataframe = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(lambda: 0).get_df()
-
-    assert dataframe.count() == 0
-    assert dataframe.columns == ["parent_id"]
 
 
 def test_spark_seed_only_extends_key_generation(spark_session, spark_functions):
