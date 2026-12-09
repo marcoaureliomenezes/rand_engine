@@ -490,45 +490,33 @@ class TestSparkIntegerWidthExactly2Pow53:
         assert (len(values), min(values) >= 0, max(values) <= 2**53 - 1) == (200, True, True)
 
 
-def _key_parity_spec():
+def _key_parity_dataset():
     return {
-        "id": {"method": "pk", "style": "sequence", "start": 41, "step": 3},
-        "kind": {"method": "choice", "values": ["account"]},
-        "__rand_engine_source_index": {
-            "method": "pk",
-            "style": "sequence", "start": -20, "step": 2,
-        },
-        "permuted_id": {
-            "method": "pk",
-            "style": "permuted", "domain": 64, "start": 1000, "key": 9,
-        },
-        "formatted_id": {
-            "method": "pk",
-            "style": "sequence", "start": 12, "step": 2, "format": "ORD-{:04d}",
-        },
-        "uniform_parent": {
-            "method": "fk",
-            "parent": {"method": "pk", "style": "sequence", "start": 700, "step": 5},
-            "parent_size": 9,
-        },
-        "skewed_parent": {
-            "method": "fk",
-            "parent": {
-                "method": "pk",
-                "style": "permuted", "domain": 9, "start": 900, "key": 2, "format": "P-{:04d}",
+        "tables": {
+            "parents": {
+                "rows": 9,
+                "columns": {
+                    "uniform": {"method": "pk", "style": "sequence", "start": 700, "step": 5},
+                    "skewed": {"method": "pk", "style": "permuted", "domain": 9, "start": 900, "key": 2, "format": "P-{:04d}"},
+                    "eligible": {"method": "pk", "style": "sequence", "start": 4, "step": 2},
+                },
             },
-            "parent_size": 9,
-            "skew": 1.2,
-        },
-        "eligible_parent": {
-            "method": "fk",
-            "parent": {"method": "pk", "style": "sequence", "start": 4, "step": 2},
-            "parent_size": 9,
-            "born_before": {
-                "parent_start": 0,
-                "parent_rate": 1,
-                "child_start": 0,
-                "child_rate": 2,
+            "children": {
+                "rows": 12,
+                "columns": {
+                    "id": {"method": "pk", "style": "sequence", "start": 41, "step": 3},
+                    "kind": {"method": "choice", "values": ["account"]},
+                    "__rand_engine_source_index": {"method": "pk", "style": "sequence", "start": -20, "step": 2},
+                    "permuted_id": {"method": "pk", "style": "permuted", "domain": 64, "start": 1000, "key": 9},
+                    "formatted_id": {"method": "pk", "style": "sequence", "start": 12, "step": 2, "format": "ORD-{:04d}"},
+                    "uniform_parent": {"method": "fk", "references": "parents.uniform"},
+                    "skewed_parent": {"method": "fk", "references": "parents.skewed", "skew": 1.2},
+                    "eligible_parent": {
+                        "method": "fk",
+                        "references": "parents.eligible",
+                        "born_before": {"parent_start": 0, "parent_rate": 1, "child_start": 0, "child_rate": 2},
+                    },
+                },
             },
         },
     }
@@ -539,8 +527,9 @@ def test_spark_key_vectors_match_pandas_across_noncontiguous_partition_batches(
     spark_session, spark_functions, monkeypatch, partitions
 ):
     """Keys use source indexes rather than a partition-local Arrow batch offset."""
-    spec = _key_parity_spec()
-    expected = DataGenerator(spec, seed=123).size(12).get_df().to_dict("records")
+    doc = _key_parity_dataset()
+    spec = doc["tables"]["children"]["columns"]
+    expected = DataGenerator.from_dataset(doc, "children", seed=123).get_df().to_dict("records")
     range_ = spark_session.range
 
     def repartitioned_range(size):
@@ -550,7 +539,7 @@ def test_spark_key_vectors_match_pandas_across_noncontiguous_partition_batches(
         )
 
     monkeypatch.setattr(spark_session, "range", repartitioned_range)
-    dataframe = SparkGenerator(spark_session, spark_functions, spec, seed=123).size(12).get_df()
+    dataframe = SparkGenerator.from_dataset(spark_session, spark_functions, doc, "children", seed=123).get_df()
 
     assert dataframe.columns == list(spec)
     assert "__rand_engine_source_index" in dataframe.columns
@@ -590,9 +579,26 @@ def test_spark_key_validation_reuses_the_pandas_key_semantics(
     }
     if ordinary_column is not None:
         spec["age"] = ordinary_column
+    doc = {
+        "tables": {
+            "parents": {"rows": 0, "columns": {"parent": {"method": "pk", "style": "not-a-style"}}},
+            "children": {
+                "rows": 1,
+                "columns": {
+                    "parent_id": {
+                        "method": "fk",
+                        "references": "parents.parent",
+                        "born_before": {"parent_start": 0, "parent_rate": 1, "child_start": 0, "child_rate": False},
+                    },
+                },
+            },
+        },
+    }
+    if ordinary_column is not None:
+        doc["tables"]["children"]["columns"]["age"] = ordinary_column
 
     with pytest.raises(SpecValidationError) as exc_info:
-        SparkGenerator(spark_session, spark_functions, spec, seed=123)
+        SparkGenerator.from_dataset(spark_session, spark_functions, doc, "children", seed=123)
 
     assert [(e["code"], e["path"]) for e in check(spec, "numpy")] == expected
     assert [(e["code"], e["path"]) for e in exc_info.value.errors] == expected
@@ -632,6 +638,24 @@ def test_spark_key_zero_size_keeps_the_requested_schema(spark_session, spark_fun
     assert dataframe.count() == 0
 
 
+def _late_parent_dataset(rows):
+    return {
+        "tables": {
+            "parents": {"rows": 3, "columns": {"parent": {"method": "pk", "start": 1}}},
+            "children": {
+                "rows": rows,
+                "columns": {
+                    "parent_id": {
+                        "method": "fk",
+                        "references": "parents.parent",
+                        "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1},
+                    },
+                },
+            },
+        },
+    }
+
+
 LATE_PARENT_SPEC = {
     "parent_id": {
         "method": "fk",
@@ -650,7 +674,10 @@ LATE_PARENT_SPEC = {
 @pytest.mark.parametrize("make", [lambda v: v, lambda v: (lambda: v)], ids=["int", "callable"])
 def test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error(spark_session, spark_functions, make):
     """A known empty eligibility range fails with its FK column before executor wrapping."""
-    generator = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(make(1))
+    if callable(make(1)):
+        generator = SparkGenerator(spark_session, spark_functions, LATE_PARENT_SPEC, seed=123).size(make(1))
+    else:
+        generator = SparkGenerator.from_dataset(spark_session, spark_functions, _late_parent_dataset(make(1)), "children", seed=123)
 
     with pytest.raises(RandEngineError) as error:
         generator.get_df()
