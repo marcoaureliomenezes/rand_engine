@@ -182,6 +182,9 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("fk", _gfk, [Param("references", str, True, None, "parent"), _p(_gfk, "skew", NUMBER, min=0), _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
        lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", summary="references to parent keys"),
 ])
+# the parameters of a dataset document and of each of its tables
+TABLE = (Param("rows", int, True, min=1), Param("columns", dict, True))
+DATASET = (Param("tables", dict, True),)
 # the one parent the `fk` example references, as the dataset compiler hands it to `check`: reference -> (pk column, rows)
 EXAMPLE_PARENTS = {"customers.id": ({"method": "pk"}, 10)}
 
