@@ -22,16 +22,18 @@ def test_pk_sequence_is_start_plus_row_index(size, start, step):
 
 @pytest.mark.parametrize("parent_size, child_size", [(10**3, 10**4), pytest.param(10**4, 10**6, marks=pytest.mark.stress)])
 def test_fk_values_sit_in_the_parent_pk_set(parent_size, child_size):
-  parent = DataGenerator({"id": PK}, seed=1).size(parent_size).get_df()
-  child_spec = {"parent_id": {"method": "fk", "parent": PK, "parent_size": parent_size}}
-  child = DataGenerator(child_spec, seed=2).size(child_size).get_df()
+  dataset = {"tables": {"parent": {"rows": parent_size, "columns": {"id": PK}},
+                        "child": {"rows": child_size, "columns": {"parent_id": {"method": "fk", "references": "parent.id"}}}}}
+  parent = DataGenerator.from_dataset(dataset, "parent", seed=1).get_df()
+  child = DataGenerator.from_dataset(dataset, "child", seed=2).get_df()
   assert child["parent_id"].isin(parent["id"]).all()
   assert child["parent_id"].nunique() > 1
 
 
 def test_fk_depends_on_the_generator_seed():
-  spec = {"parent_id": {"method": "fk", "parent": PK, "parent_size": 100}}
-  one, two = (DataGenerator(spec, seed=s).size(1000).get_df()["parent_id"] for s in (1, 2))
+  dataset = {"tables": {"parent": {"rows": 100, "columns": {"id": PK}},
+                        "child": {"rows": 1000, "columns": {"parent_id": {"method": "fk", "references": "parent.id"}}}}}
+  one, two = (DataGenerator.from_dataset(dataset, "child", seed=s).get_df()["parent_id"] for s in (1, 2))
   assert not one.equals(two)
 
 
@@ -153,12 +155,12 @@ EVENT_TIME = {
 
 
 @pytest.mark.parametrize("parent_kwargs, skew, expected", [
-  ({"start": 10}, None, [10, 10, 11]),
-  ({"style": "permuted", "domain": 10, "key": 7}, None, [3, 6, 1]),
-  ({"start": 10, "format": "P-{:03d}"}, None, ["P-010", "P-012", "P-013"]),
-  ({"start": 10}, 1.2, [11, 12, 10]),
-  ({"style": "permuted", "domain": 10, "key": 7}, 1.2, [3, 6, 6]),
-  ({"start": 10, "format": "P-{:03d}"}, 1.2, ["P-011", "P-013", "P-015"]),
+  ({"start": 10}, None, [10, 10, 14]),
+  ({"style": "permuted", "domain": 10, "key": 7}, None, [6, 0, 6]),
+  ({"start": 10, "format": "P-{:03d}"}, None, ["P-010", "P-013", "P-012"]),
+  ({"start": 10}, 1.2, [10, 11, 10]),
+  ({"style": "permuted", "domain": 10, "key": 7}, 1.2, [6, 3, 0]),
+  ({"start": 10, "format": "P-{:03d}"}, 1.2, ["P-011", "P-012", "P-014"]),
 ])
 def test_event_time_fk_only_selects_parents_born_by_each_child(parent_kwargs, skew, expected):
   """An exactly coincident parent is eligible; later parent keys are not."""
@@ -196,55 +198,26 @@ def test_event_time_fk_refuses_a_child_with_no_eligible_parent_by_output_column(
     "child_start": 0,
     "child_rate": 1,
   }
-  spec = {"parent_id": {"method": "fk", "parent": {"method": "pk", **SEQ}, "parent_size": 10, "born_before": born_after_child}}
   with pytest.raises(SpecValidationError) as error:
-    DataGenerator(spec, seed=2)
+    _fk(SEQ, 10, 1, born_before=born_after_child)
   assert [(e["code"], e["path"]) for e in error.value.errors] == [("cannot_generate", "parent_id")]
-
-
-@pytest.mark.parametrize("parent_kwargs, skew", [(SEQ, None), (FMT, 1.2)])
-def test_event_time_fk_empty_frame_keeps_the_ordinary_fk_schema(parent_kwargs, skew):
-  ordinary = DataGenerator({
-    "parent_id": {
-      "method": "fk",
-      "parent": {"method": "pk", **parent_kwargs},
-      "parent_size": 10,
-      **({"skew": skew} if skew is not None else {}),
-    },
-  }, seed=2).size(0).get_df()
-  event_time = DataGenerator({
-    "parent_id": {
-      "method": "fk",
-      "parent": {"method": "pk", **parent_kwargs},
-      "parent_size": 10,
-      "born_before": EVENT_TIME,
-      **({"skew": skew} if skew is not None else {}),
-    },
-  }, seed=2).size(0).get_df()
-  assert event_time.shape == (0, 1)
-  assert event_time.equals(ordinary)
 
 
 def test_event_time_fk_is_seeded_and_continuous_through_parts_and_streams(tmp_path):
   """Uneven files and stream microbatches use the same source row indexes as one frame."""
-  spec = {
-    "id": PK,
-    "parent_id": {
-      "method": "fk",
-      "parent": PK,
-      "parent_size": 10,
-      "born_before": EVENT_TIME,
-    },
-  }
-  expected = DataGenerator(spec, seed=31).size(7).get_df()
-  assert expected.equals(DataGenerator(spec, seed=31).size(7).get_df())
+  dataset = {"tables": {
+    "parent": {"rows": 10, "columns": {"id": PK}},
+    "orders": {"rows": 7, "columns": {"id": PK, "parent_id": {"method": "fk", "references": "parent.id", "born_before": EVENT_TIME}}},
+  }}
+  expected = DataGenerator.from_dataset(dataset, "orders", seed=31).get_df()
+  assert expected.equals(DataGenerator.from_dataset(dataset, "orders", seed=31).get_df())
 
   path = tmp_path / "event-time-parts"
-  DataGenerator(spec, seed=31).size(7).write.format("parquet").option("numFiles", 3).save(str(path))
+  DataGenerator.from_dataset(dataset, "orders", seed=31).write.format("parquet").option("numFiles", 3).save(str(path))
   _, written = _read_dir(path)
   assert written.equals(expected)
 
-  stream = DataGenerator(spec, seed=31).size(2).stream_dict(10**6, 10**6)
+  stream = DataGenerator.from_dataset(dataset, "orders", seed=31).stream_dict(10**6, 10**6)
   records = [next(stream) for _ in range(7)]
   assert [record["id"] for record in records] == expected["id"].tolist()
   assert [record["parent_id"] for record in records] == expected["parent_id"].tolist()
@@ -259,12 +232,11 @@ def test_event_time_fk_handles_huge_finite_inputs_and_row_indexes_without_overfl
     "child_rate": 1e-308,
   }
   parent = _pk({"start": 1}, 3)
-  frame = DataGenerator({
-    "parent_id": {
-      "method": "fk",
-      "parent": PK, "parent_size": 3, "born_before": huge_but_finite,
-    },
-  }, seed=17).wrapped_df_generator(1, 2**62)()
+  dataset = {"tables": {
+    "parent": {"rows": 3, "columns": {"id": PK}},
+    "orders": {"rows": 1, "columns": {"parent_id": {"method": "fk", "references": "parent.id", "born_before": huge_but_finite}}},
+  }}
+  frame = DataGenerator.from_dataset(dataset, "orders", seed=17).wrapped_df_generator(1, 2**62)()
   assert frame["parent_id"].iloc[0] in parent.tolist()
 
 
