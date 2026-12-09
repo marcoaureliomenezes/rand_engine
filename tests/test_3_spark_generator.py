@@ -775,3 +775,71 @@ def test_spark_text_pool_keeps_none_as_null_with_and_without_string_inference(sp
         dtypes, values = _pool_column(spark_session, spark_functions, ["x", "y", None])
     assert dtypes == [("c", "string")]
     assert values == {"'x'", "'y'", "None"}
+
+
+def _dataset(customers=1000, orders=5000):
+    return {
+        "tables": {
+            "customers": {"rows": customers, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+            "orders": {
+                "rows": orders,
+                "columns": {
+                    "order_id": {"method": "pk"},
+                    "customer_id": {"method": "fk", "references": "customers.customer_id"},
+                },
+            },
+        },
+    }
+
+
+def _spark_dataset(spark_session, spark_functions, table, seed):
+    return SparkGenerator.from_dataset(spark_session, spark_functions, _dataset(), table, seed=seed)
+
+
+@pytest.mark.parametrize("seed", [1, None])
+def test_spark_dataset_fks_have_no_orphan(spark_session, spark_functions, seed):
+    """Every order fk is a customer key and each table yields exactly its declared rows."""
+    customers = _spark_dataset(spark_session, spark_functions, "customers", seed).get_df().toPandas()
+    orders = _spark_dataset(spark_session, spark_functions, "orders", seed).get_df().toPandas()
+
+    assert len(customers) == 1000
+    assert len(orders) == 5000
+    assert set(orders["customer_id"]) <= set(customers["customer_id"])
+
+
+@pytest.mark.parametrize("partitions", [1, 4])
+def test_spark_dataset_keys_match_numpy_for_each_partition_count(
+    spark_session, spark_functions, monkeypatch, partitions
+):
+    """Spark and NumPy `from_dataset` give the same key columns for one document, table and seed."""
+    doc = _dataset(customers=40, orders=100)
+    expected = DataGenerator.from_dataset(doc, "orders", seed=7).get_df()
+    range_ = spark_session.range
+    monkeypatch.setattr(spark_session, "range", lambda size: range_(size).repartition(partitions))
+
+    actual = SparkGenerator.from_dataset(spark_session, spark_functions, doc, "orders", seed=7).get_df().toPandas()
+
+    columns = ["order_id", "customer_id"]
+    assert actual[columns].sort_values("order_id").reset_index(drop=True).equals(
+        expected[columns].sort_values("order_id").reset_index(drop=True)
+    )
+
+
+@pytest.mark.parametrize("table", ["customers", "orders"])
+def test_spark_dataset_size_is_refused_for_parent_and_child(spark_session, spark_functions, table):
+    """A `from_dataset` table has its declared rows; `size(n)` raises on a referenced parent and on a child."""
+    generator = _spark_dataset(spark_session, spark_functions, table, 1)
+
+    with pytest.raises(RandEngineError, match="from_dataset"):
+        generator.size(10)
+
+
+def test_spark_dataset_refusals_raise_before_any_row(spark_session, spark_functions):
+    """A refused document raises SpecValidationError; a table the document lacks raises RandEngineError."""
+    bad = _dataset()
+    bad["tables"]["orders"]["columns"]["customer_id"]["references"] = "customers.missing"
+
+    with pytest.raises(SpecValidationError):
+        SparkGenerator.from_dataset(spark_session, spark_functions, bad, "orders", seed=1)
+    with pytest.raises(RandEngineError):
+        SparkGenerator.from_dataset(spark_session, spark_functions, _dataset(), "nope", seed=1)
