@@ -12,6 +12,7 @@ import pytest
 
 from rand_engine import DataGenerator, SparkGenerator
 from rand_engine.validators.catalog import METHOD_CATALOG
+from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
 from tests.fixtures.f1_corpus_right import RIGHT
@@ -406,10 +407,13 @@ def test_a_callable_spec_is_called_once_and_its_defects_are_collected_without_ge
 
 def test_a_method_failure_in_the_one_row_net_is_cannot_generate_naming_the_column():
     born = {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}
-    spec = {"parent_id": {"method": "fk", "parent": {"method": "pk", "start": 1}, "parent_size": 10, "born_before": born}}
-    assert check(spec, "numpy") == []
+    doc = {"tables": {
+        "parents": {"rows": 10, "columns": {"id": {"method": "pk", "start": 1}}},
+        "children": {"rows": 1, "columns": {"parent_id": {"method": "fk", "references": "parents.id", "born_before": born}}},
+    }}
+    assert check_dataset(doc, "numpy") == []
     with pytest.raises(SpecValidationError) as error:
-        DataGenerator(spec)
+        DataGenerator.from_dataset(doc, "children")
     assert codes(error) == [("cannot_generate", "parent_id")]
 
 
@@ -422,9 +426,12 @@ def test_construction_runs_no_apply_function_and_no_global_transformer():
 
 def test_construction_draws_nothing_from_the_seed():
     pk = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
-    spec = {"id": pk, "p": {"method": "fk", "parent": pk, "parent_size": 4}, "x": {"method": "integer", "min": 0, "max": 1000}}
-    assert DataGenerator(spec, seed=7).size(5).get_df().to_dict("list") == {
-        "id": [1, 2, 3, 4, 5], "p": [4, 4, 2, 3, 3], "x": [211, 487, 154, 128, 740]}
+    doc = {"tables": {
+        "parents": {"rows": 4, "columns": {"id": pk}},
+        "t": {"rows": 5, "columns": {"id": pk, "p": {"method": "fk", "references": "parents.id"}, "x": {"method": "integer", "min": 0, "max": 1000}}},
+    }}
+    assert DataGenerator.from_dataset(doc, "t", seed=7).get_df().to_dict("list") == {
+        "id": [1, 2, 3, 4, 5], "p": [2, 2, 3, 1, 4], "x": [285, 852, 492, 428, 913]}
 
 
 @pytest.mark.parametrize("column, expected", [
