@@ -98,6 +98,18 @@ def drain_stream(gen, rows):
   for _ in itertools.islice(gen.stream_dict(), rows): pass
 
 
+def fk_row(DataGenerator, rows):
+  """The fk row's (generator, column): one 1000-row parent, `rows` child rows, built the way this tree accepts."""
+  # ponytail: the hand branch lives only while a compared base tree lacks from_dataset; delete it once the base tree has it
+  if not hasattr(DataGenerator, "from_dataset"):
+    col = column("fk")
+    return DataGenerator({"c": col}, seed=42).size(rows), col
+  from rand_engine.validators.dataset import compile_table
+  doc = {"tables": {"p": {"rows": SAMPLE_KWARGS["fk"]["parent_size"], "columns": {"k": PK}},
+                    "c": {"rows": rows, "columns": {"c": {"method": "fk", "references": "p.k"}}}}}
+  return DataGenerator.from_dataset(doc, "c", seed=42), compile_table(doc, "c", "numpy")[0]["c"]
+
+
 def serve(req):
   from rand_engine.main._rand_generator import RandGenerator
   from rand_engine.main.data_generator import DataGenerator
@@ -108,10 +120,11 @@ def serve(req):
     with tempfile.TemporaryDirectory() as d:
       fn = (lambda: drain_stream(gen, rows)) if row == "stream_dict" else (lambda: gen.write.format(row).save(f"{d}/{row}"))
       return {"s": timed(fn)}
-  gen = DataGenerator({"c": column(row, req.get("modifier"))}, seed=42).size(rows)
+  if row == "fk": gen, col = fk_row(DataGenerator, rows)
+  else: col = column(row, req.get("modifier")); gen = DataGenerator({"c": col}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
   core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[row]
-  core_s = statistics.median(timed(lambda: core(rows, **call_args(column(row)))) for _ in range(RUNS))
+  core_s = statistics.median(timed(lambda: core(rows, **call_args(col))) for _ in range(RUNS))
   tracemalloc.start(); gen.get_df(); peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
   return {"core_s": core_s, "peak_mib": peak / 2**20}
 
