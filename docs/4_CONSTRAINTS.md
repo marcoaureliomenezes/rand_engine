@@ -1,30 +1,36 @@
 ---
-description: Stateless pk and fk keys, with pk parameters, foreign keys with skew, born_before event-time eligibility, row-index continuation across streams and Spark.
+description: Stateless pk and fk keys in a dataset, pk parameters, fk with skew, born_before event-time eligibility, row-index continuation.
 ---
 # Keys — related tables with `pk` and `fk`
 
-Relations are two column methods. A `pk` value is a pure function of its parameters and the row index;
-an `fk` value is a function of its parent's `pk` definition, the generator seed and the row index.
-Nothing is stored between generators: the child rebuilds parent keys from the parent's spec.
+Relations live in a dataset: one document of tables, each with its `rows` and its `columns`.
+A `pk` value is a pure function of its parameters and the row index. An `fk` value names a `pk`
+column of another table (`references`) and is drawn from that column's values by the child table's own stream.
+Nothing is stored between generators: each table rebuilds its parents' keys from the dataset document.
 
 ```python
 from rand_engine import DataGenerator
 
-customer_id = {"method": "pk", "start": 1}
+dataset = {"tables": {
+    "customers": {"rows": 1_000, "columns": {
+        "customer_id": {"method": "pk", "start": 1},
+        "city": {"method": "choice", "values": ["Rio", "Recife"]},
+    }},
+    "orders": {"rows": 2_000, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id"},
+    }},
+}}
 
-customers = DataGenerator({
-    "customer_id": customer_id,
-    "city": {"method": "choice", "values": ["Rio", "Recife"]},
-}, seed=1).size(1_000).get_df()
-
-orders = DataGenerator({
-    "order_id": {"method": "pk", "start": 1},
-    "customer_id": {"method": "fk", "parent": customer_id, "parent_size": 1_000},
-}, seed=2).size(2_000).get_df()
+customers = DataGenerator.from_dataset(dataset, "customers", seed=1).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=1).get_df()
 
 assert customers["customer_id"].is_unique
 assert orders["customer_id"].isin(customers["customer_id"]).all()
 ```
+
+One seed for the whole dataset gives each table its own stream: two tables with the same random column
+spec and the same `seed` draw different values.
 
 ## `pk`
 
@@ -60,20 +66,30 @@ assert DataGenerator(spec, seed=99).size(1_000).get_df().equals(df)
 
 | kwarg | Meaning |
 |---|---|
-| `parent` | the parent's `pk` column spec, exactly as the parent declares it |
-| `parent_size` | number of parent rows to pick from (row indices `0 … parent_size-1`); at most a permuted parent's `domain` |
+| `references` | `"table.column"`: a `pk` column of a table of the same dataset; every value of the child column is one of its values |
 | `skew` | `0` (default): uniform; `> 0`: Zipf with exponent `skew`, the hot parents scattered rather than the first rows |
+| `born_before` | optional event-time mapping, see below |
 
-The child must use the parent's exact `pk` parameters (`format` included) and a `parent_size` no larger
-than the rows the parent generated, or its keys point at rows that do not exist.
+The child names no parent size: the parent table's `rows` decide how many parents exist, so every child
+value sits in its parent's `pk` values by construction. A `references` that names no `pk` column of the
+dataset is refused with `key_rule` at the `references` path.
+
+An fk column given to `DataGenerator(...)` or `SparkGenerator(...)` directly is refused with `key_rule`,
+and its fix names `from_dataset`: an fk exists only in a table built by `from_dataset`.
+
+A table built by `from_dataset` yields exactly its `rows`; `size(...)` on it is refused, since the dataset decides the row count.
 
 ```python
-parent = {"method": "pk", "style": "permuted", "domain": 10_000, "format": "P{:05d}"}
-products = DataGenerator({"product_id": parent}, seed=1).size(200).get_df()
-
-sales = DataGenerator({
-    "product_id": {"method": "fk", "parent": parent, "parent_size": 200, "skew": 1.2},
-}, seed=5).size(4_000).get_df()
+dataset = {"tables": {
+    "products": {"rows": 200, "columns": {
+        "product_id": {"method": "pk", "style": "permuted", "domain": 10_000, "format": "P{:05d}"},
+    }},
+    "sales": {"rows": 4_000, "columns": {
+        "product_id": {"method": "fk", "references": "products.product_id", "skew": 1.2},
+    }},
+}}
+products = DataGenerator.from_dataset(dataset, "products", seed=1).get_df()
+sales = DataGenerator.from_dataset(dataset, "sales", seed=5).get_df()
 
 assert sales["product_id"].isin(products["product_id"]).all()
 top_share = sales["product_id"].value_counts().iloc[0] / len(sales)
@@ -82,13 +98,15 @@ assert top_share > 1 / 200 * 10  # a few parents take most of the rows
 
 ### Event-time eligibility
 
+<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
+
 `born_before` is an optional FK mapping with exactly four fields: `parent_start`, `parent_rate`,
 `child_start`, and `child_rate`. Each is a finite built-in `int` or `float` (never `bool`), and
 the rates are positive. For child row `i`, every parent born at or before that child's event time
-is eligible, inclusively. Eligibility only grows with the row index, so `DataGenerator` refuses at
-construction, with `SpecValidationError` (a `RandEngineError`) naming the FK column, a spec whose
-first child row has no eligible parent; `SparkGenerator` raises `RandEngineError` naming the FK
-column at generation. The key calculation is stateless and supports exact large integer inputs.
+is eligible, inclusively. Eligibility only grows with the row index, so a table whose first child row has
+no eligible parent is refused, with `SpecValidationError` (a `RandEngineError`) naming the FK column.
+`DataGenerator` refuses when `from_dataset` builds the table; `SparkGenerator` refuses at generation.
+The key calculation is stateless and supports exact large integer inputs.
 
 ```python
 from rand_engine.validators.exceptions import RandEngineError
@@ -99,14 +117,20 @@ event_time_born_before = {
     "child_start": 2,
     "child_rate": 1.0,
 }
-event_time_parent = {"method": "pk", "start": 1}
-event_time_parents = DataGenerator({"customer_id": event_time_parent}, seed=1).size(4).get_df()
-event_time_orders = DataGenerator({
-    "customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4, "born_before": event_time_born_before},
-}, seed=2).size(4).get_df()
+event_time_dataset = {"tables": {
+    "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+    "orders": {"rows": 4, "columns": {"customer_id": {
+        "method": "fk", "references": "customers.customer_id", "born_before": event_time_born_before}}},
+}}
+event_time_parents = DataGenerator.from_dataset(event_time_dataset, "customers", seed=1).get_df()
+event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=2).get_df()
 try:
-    DataGenerator({"customer_id": {"method": "fk", "parent": event_time_parent, "parent_size": 4,
-        "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}, seed=2).size(1).get_df()
+    DataGenerator.from_dataset({"tables": {
+        "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+        "orders": {"rows": 1, "columns": {"customer_id": {
+            "method": "fk", "references": "customers.customer_id",
+            "born_before": {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}}}},
+    }}, "orders", seed=2).get_df()
 except RandEngineError as error:
     event_time_zero_eligible = "customer_id" in str(error)
 else:
@@ -133,5 +157,5 @@ assert [r["event_id"] for r in records] == list(range(1, 26))
 
 <!-- derived-from: spark-generator sha256:c7ce7555b0bc -->
 
-`SparkGenerator` accepts the same stateless `pk` and `fk` definitions through its key-only adapter.
-An explicit seed controls those keys only; ordinary Spark columns remain native and unseeded.
+`SparkGenerator.from_dataset(spark, F, dataset, table, seed=None)` builds one table of a dataset on Spark, with the same
+`pk` and `fk` rules as the pandas form. An explicit seed controls those keys only; ordinary Spark columns remain native and unseeded.
