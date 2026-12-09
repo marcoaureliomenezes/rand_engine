@@ -1,7 +1,8 @@
 """Valid flat specs for the engine `check(spec, engine)`.
 
 Each is accepted on NumPy. `spark` is None (accepted on Spark too) or the
-`(code, column, path)` record Spark returns. `bug` names the ledger bug whose
+`(code, column, path)` record Spark returns. `parents` is the dataset context an fk
+spec is checked in (`check`'s third argument) and generated in. `bug` names the ledger bug whose
 repro the spec translates. `net` is "cannot_generate" for a spec the engine
 accepts and the generator's one-row net refuses (the dtype fit of an anomaly
 value is the generator's, not the engine's).
@@ -16,8 +17,13 @@ import numpy as np
 import pandas as pd
 
 
-def ok(id, spec, spark=None, bug=None, net=None):
-    return {"id": id, "spec": spec, "spark": spark, "bug": bug, "net": net}
+def ok(id, spec, spark=None, bug=None, net=None, parents=None):
+    return {"id": id, "spec": spec, "spark": spark, "bug": bug, "net": net, "parents": parents}
+
+
+def referencing(id, spec, node=None, rows=10, **kwargs):
+    """An fk spec whose `references` names the one pk column of the context: `node` (a `pk` start 1) of `rows` rows."""
+    return ok(id, spec, parents={"customers.id": (node or PK, rows)}, **kwargs)
 
 
 def no_spark(column):
@@ -29,6 +35,7 @@ def no_modifier(column, key):
 
 
 PK = {"method": "pk", "start": 1}
+REF = "customers.id"
 BORN = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}
 POOL_REFUSED_BY_SPARK = ("out_of_domain", "c", "c.values")
 
@@ -76,17 +83,18 @@ RIGHT = [
        spark=no_spark("c")),
     ok("pk_sequence", {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}),
     ok("pk_permuted", {"id": {"method": "pk", "style": "permuted", "domain": 1000, "key": 7}}),
-    ok("fk", {"id": PK, "o": {"method": "fk", "parent": PK, "parent_size": 10, "skew": 1.1}}),
-    ok("fk_born_before",
-       {"o": {"method": "fk", "parent": PK, "parent_size": 100,
-              "born_before": {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}}}),
+    referencing("fk", {"id": PK, "o": {"method": "fk", "references": REF, "skew": 1.1}}),
+    referencing("fk_born_before",
+                {"o": {"method": "fk", "references": REF,
+                       "born_before": {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}}}, rows=100),
     ok("modifiers", {"a": {"method": "integer", "min": 0, "max": 9, "null_rate": 0.1, "anomaly_rate": 0.1, "anomaly_values": [99]}},
        spark=no_modifier("a", "null_rate")),
     ok("anomaly_values_alone", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]}},
        spark=no_modifier("a", "anomaly_values")),
     ok("int_key_beside_the_text_key", {1: {"method": "integer", "min": 0, "max": 9}, "1": {"method": "integer", "min": 0, "max": 9}},
        spark=("duplicate_output", "1", "1")),
-    ok("int_named_column_beside_a_pk_and_an_fk", {"id": PK, 1: {"method": "integer", "min": 0, "max": 9}, "o": {"method": "fk", "parent": PK, "parent_size": 10}}),
+    referencing("int_named_column_beside_a_pk_and_an_fk",
+                {"id": PK, 1: {"method": "integer", "min": 0, "max": 9}, "o": {"method": "fk", "references": REF}}),
     ok("apply", {"n": {"method": "choice", "values": ["a", "b"], "apply": [str.upper]}}, spark=no_modifier("n", "apply")),
     ok("several_columns",
        {"id": PK, "age": {"method": "integer", "min": 18, "max": 80}, "c": {"method": "choice", "values": ["a", "b"]}}),
@@ -100,8 +108,9 @@ RIGHT = [
        spark=("out_of_domain", "z", "z.length")),
     ok("anomaly_values_dtype", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.1, "anomaly_values": ["x"]}},
        spark=no_modifier("a", "anomaly_rate"), bug="anomaly-values-dtype-validates-then-raises", net="cannot_generate"),
-    ok("apply_on_fk", {"id": PK, "o": {"method": "fk", "parent": PK, "parent_size": 10, "apply": [str]}}, spark=no_modifier("o", "apply")),
-    ok("fk_born_before_any_mapping", {"o": {"method": "fk", "parent": PK, "parent_size": 100, "born_before": MappingProxyType(BORN)}}),
+    referencing("apply_on_fk", {"id": PK, "o": {"method": "fk", "references": REF, "apply": [str]}}, spark=no_modifier("o", "apply")),
+    referencing("fk_born_before_any_mapping",
+                {"o": {"method": "fk", "references": REF, "born_before": MappingProxyType(BORN)}}, rows=100),
     ok("spark_pool_np_uint64_beyond_int64", {"c": {"method": "choice", "values": [np.uint64(2**63)]}},
        spark=POOL_REFUSED_BY_SPARK, bug="spark-pool-types-fail-or-corrupt"),
     ok("spark_pool_int_beyond_int64", {"c": {"method": "choice", "values": [2**70]}}, spark=POOL_REFUSED_BY_SPARK),
@@ -116,7 +125,6 @@ RIGHT = [
 
 INT = {"method": "integer", "min": 0, "max": 9}
 MAP = {"x": ["y"]}
-PERMUTED = {"method": "pk", "style": "permuted", "domain": 100}
 DATES = {"start": "2020-01-01", "end": "2021-01-01", "date_format": "%d/%m/%Y"}
 # pools and weighted keys of one NumPy type that Spark cannot write into one column (a tuple pool is in test_1_spec_validator.py)
 SPARK_REFUSED_POOLS = [
@@ -150,13 +158,13 @@ RIGHT += [
     ok("pk_permuted_format_and_key",
        {"id": {"method": "pk", "style": "permuted", "domain": 100, "key": 3, "format": "C-{0:,}"},
         "top": {"method": "pk", "style": "permuted", "domain": 2**62, "start": 2**62 - 1}}),
-    ok("pk_sequence_key_columns",
-       {"account_id": {"method": "pk", "style": "sequence", "start": 100, "step": 3},
-        "parent_id": {"method": "fk", "parent": {"method": "pk", "style": "permuted", "domain": 9, "key": 4},
-                      "parent_size": 9, "skew": 1.2}}),
-    ok("fk_born_before_signed_and_fractional",
-       {"pid": {"method": "fk", "parent": PK, "parent_size": 10,
-                "born_before": {"parent_start": -3, "parent_rate": 2.5, "child_start": 0.25, "child_rate": 4}}}),
+    referencing("pk_sequence_key_columns",
+                {"account_id": {"method": "pk", "style": "sequence", "start": 100, "step": 3},
+                 "parent_id": {"method": "fk", "references": REF, "skew": 1.2}},
+                node={"method": "pk", "style": "permuted", "domain": 9, "key": 4}, rows=9),
+    referencing("fk_born_before_signed_and_fractional",
+                {"pid": {"method": "fk", "references": REF,
+                         "born_before": {"parent_start": -3, "parent_rate": 2.5, "child_start": 0.25, "child_rate": 4}}}),
     ok("compose_date_text_part",
        {"c": {"method": "compose", "pattern": "<x>", "slot": "x",
               "parts": [{"method": "date_text", "start": "2024-01-01", "end": "2024-01-02"}]}}, spark=no_spark("c")),

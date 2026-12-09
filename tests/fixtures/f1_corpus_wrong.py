@@ -3,7 +3,8 @@
 Each case names the record the engine returns for NumPy: its `code`, `column`
 and `path` (`<column>.<name>`, `[i]` for a list item, `""` for the spec itself).
 `spark` is "same" (the same record on Spark), None (Spark accepts it) or the
-`(code, column, path)` Spark returns instead. `bug` names the ledger bug whose
+`(code, column, path)` Spark returns instead. `parents` is the dataset context an fk
+row is checked in (`check`'s third argument), None for a constructor spec. `bug` names the ledger bug whose
 repro the case translates; `ruling` names the operator ruling it pins; `fix` is
 a substring of the record's `fix`; `did_you_mean` is the record's suggestion.
 """
@@ -16,11 +17,19 @@ import numpy as np
 import pandas as pd
 
 
-def case(id, spec, code, column, path, spark="same", bug=None, fix="", did_you_mean=None, ruling=None):
+def case(id, spec, code, column, path, spark="same", bug=None, fix="", did_you_mean=None, ruling=None, parents=None):
     return {
         "id": id, "spec": spec, "code": code, "column": column, "path": path,
-        "spark": spark, "bug": bug, "ruling": ruling, "fix": fix, "did_you_mean": did_you_mean,
+        "spark": spark, "bug": bug, "ruling": ruling, "fix": fix, "did_you_mean": did_you_mean, "parents": parents,
     }
+
+
+PARENTS = {"customers.id": ({"method": "pk"}, 10)}
+FK = {"method": "fk", "references": "customers.id"}
+
+
+def in_dataset(*args, **kwargs):
+    return case(*args, parents=PARENTS, **kwargs)
 
 
 def no_spark(column):
@@ -80,7 +89,7 @@ AUDIT_CASES = [
          "unknown_param", "c", "c.values"),
     case("au_date_object_bound", {"d": {"method": "date_text", "start": date(2024, 1, 1), "end": "2024-12-31"}},
          "wrong_type", "d", "d.start"),
-    case("au_null_rate_on_fk", {"o": {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10, "null_rate": 0.1}},
+    in_dataset("au_null_rate_on_fk", {"o": {**FK, "null_rate": 0.1}},
          "unknown_param", "o", "o.null_rate"),
     case("au_int32_overflow", {"a": {"method": "integer", "min": 0, "max": 5_000_000_000}},
          "out_of_domain", "a", "a.max", spark=None),
@@ -185,12 +194,15 @@ RULE_CASES = [
          "unknown_method", "c", "c.parts[0].method", spark=no_spark("c")),
 ]
 
-FK = {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10}
 BORN = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}
 
 
 def born(**changes):
     return {"o": {**FK, "born_before": {**BORN, **changes}}}
+
+
+LEGACY_KWARGS_FK = {"o": {"method": "fk", "kwargs": {
+    "parent": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5}}}
 
 
 # the rules the first review's mutations left alive, and the grill's rulings on anomaly values, apply and legacy kwargs
@@ -207,7 +219,7 @@ RULING_CASES = [
          ruling="ruling-14"),
     case("rl_non_finite_std", {"x": {"method": "normal", "mean": 0, "std": float("nan")}}, "out_of_domain", "x", "x.std",
          ruling="ruling-14"),
-    case("rl_anomaly_values_on_fk", {"o": {**FK, "anomaly_values": [1]}}, "unknown_param", "o", "o.anomaly_values",
+    in_dataset("rl_anomaly_values_on_fk", {"o": {**FK, "anomaly_values": [1]}}, "unknown_param", "o", "o.anomaly_values",
          ruling="ruling-13"),
     case("rl_anomaly_values_on_correlated",
          {"c": {"method": "choice_map", "map": {"x": ["p"]}, "cols": ["k", "v"], "anomaly_values": [1]}},
@@ -220,23 +232,21 @@ RULING_CASES = [
     case("rl_levels_unequal_counts",
          {"c": {"method": "choice_levels", "map": {"a": [["b"], ["c"]], "d": [["e"]]}, "cols": ["k", "l", "m"]}},
          "out_of_domain", "c", "c.map", spark=no_spark("c")),
-    case("rl_born_before_missing_field", {"o": {**FK, "born_before": {k: v for k, v in BORN.items() if k != "child_rate"}}},
+    in_dataset("rl_born_before_missing_field", {"o": {**FK, "born_before": {k: v for k, v in BORN.items() if k != "child_rate"}}},
          "missing_param", "o", "o.born_before.child_rate"),
-    case("rl_born_before_bool", born(parent_start=True), "wrong_type", "o", "o.born_before.parent_start"),
-    case("rl_born_before_non_finite", born(child_start=float("inf")), "out_of_domain", "o", "o.born_before.child_start"),
-    case("rl_born_before_rate_zero", born(parent_rate=0), "out_of_domain", "o", "o.born_before.parent_rate"),
-    case("rl_born_before_extra_name", born(extra=1), "unknown_param", "o", "o.born_before.extra"),
-    case("rl_born_before_not_a_mapping", {"o": {**FK, "born_before": [1]}}, "wrong_type", "o", "o.born_before"),
+    in_dataset("rl_born_before_bool", born(parent_start=True), "wrong_type", "o", "o.born_before.parent_start"),
+    in_dataset("rl_born_before_non_finite", born(child_start=float("inf")), "out_of_domain", "o", "o.born_before.child_start"),
+    in_dataset("rl_born_before_rate_zero", born(parent_rate=0), "out_of_domain", "o", "o.born_before.parent_rate"),
+    in_dataset("rl_born_before_extra_name", born(extra=1), "unknown_param", "o", "o.born_before.extra"),
+    in_dataset("rl_born_before_not_a_mapping", {"o": {**FK, "born_before": [1]}}, "wrong_type", "o", "o.born_before"),
     case("rl_legacy_kwargs_with_old_method_name", {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}},
          "legacy_kwargs", "a", "a.kwargs", fix="{'method': 'integer', 'min': 0, 'max': 9}"),
     case("rl_old_method_name_beside_kwargs", {"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}},
          "renamed", "a", "a.method", fix="integer"),
     case("rl_legacy_kwargs_with_old_param_name", {"b": {"method": "boolean", "kwargs": {"true_prob": 0.3}}},
          "legacy_kwargs", "b", "b.kwargs", fix="{'method': 'boolean', 'true_rate': 0.3}"),
-    case("rl_born_before_method_key", born(method="fk"), "unknown_param", "o", "o.born_before.method", ruling="ruling-13"),
-    case("rl_legacy_kwargs_on_a_0_8_fk", {"o": {"method": "fk", "kwargs": {
-             "parent": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5}}},
-         "legacy_kwargs", "o", "o.kwargs"),
+    in_dataset("rl_born_before_method_key", born(method="fk"), "unknown_param", "o", "o.born_before.method", ruling="ruling-13"),
+    case("rl_legacy_kwargs_on_a_0_8_fk", LEGACY_KWARGS_FK, "legacy_kwargs", "o", "o.kwargs"),
     case("rl_legacy_kwargs_on_a_0_8_compose", {"c": {"method": "complex_distincts", "transformers": [], "kwargs": {
              "pattern": "x-x", "replacement": "x", "templates": [
                  {"method": "integers", "kwargs": {"min": 0, "max": 9}}, {"method": "booleans", "kwargs": {"true_prob": 0.3}}]}}},
@@ -273,7 +283,6 @@ SPARK_INFERENCE_CASES = [
 
 INT = {"method": "integer", "min": 0, "max": 9}
 CM = {"x": ["y"]}
-PARENT = {"method": "pk", "style": "permuted", "domain": 100}
 WCM = {"method": "weighted_choice_map", "cols": ["x", "k"]}
 CHOICE_MAP = {"method": "choice_map", "cols": ["x", "k"]}
 
@@ -283,11 +292,7 @@ def key(**changes):
 
 
 def child(**changes):
-    return {"pid": {"method": "fk", "parent": PARENT, "parent_size": 10, **changes}}
-
-
-def parent(**changes):
-    return child(parent={"method": "pk", **changes})
+    return {"pid": {**FK, **changes}}
 
 
 class T1:
@@ -318,19 +323,30 @@ PK_CASES = [
 
 # fk rules and the born_before values
 FK_CASES = [
-    case("fk_skew_negative", child(skew=-0.1), "out_of_domain", "pid", "pid.skew"),
-    case("fk_skew_text", child(skew="1"), "wrong_type", "pid", "pid.skew"),
-    case("fk_skew_bool", child(skew=True), "wrong_type", "pid", "pid.skew"),
-    case("fk_skew_nan", child(skew=float("nan")), "out_of_domain", "pid", "pid.skew"),
-    case("fk_skew_inf", child(skew=float("inf")), "out_of_domain", "pid", "pid.skew"),
-    case("fk_seed", child(seed=1), "unknown_param", "pid", "pid.seed"),
-    case("fk_born_before_none", {"o": {**FK, "born_before": None}}, "wrong_type", "o", "o.born_before"),
-    case("fk_born_before_decimal", born(parent_start=Decimal("1")), "wrong_type", "o", "o.born_before.parent_start"),
-    case("fk_born_before_fraction", born(parent_start=Fraction(1, 2)), "wrong_type", "o", "o.born_before.parent_start"),
-    case("fk_born_before_numpy_int", born(parent_start=np.int64(1)), "wrong_type", "o", "o.born_before.parent_start"),
-    case("fk_born_before_rate_negative", born(child_rate=-1.0), "out_of_domain", "o", "o.born_before.child_rate"),
-    case("fk_born_before_non_string_name", {"o": {**FK, "born_before": {**BORN, 7: 1}}},
+    in_dataset("fk_skew_negative", child(skew=-0.1), "out_of_domain", "pid", "pid.skew"),
+    in_dataset("fk_skew_text", child(skew="1"), "wrong_type", "pid", "pid.skew"),
+    in_dataset("fk_skew_bool", child(skew=True), "wrong_type", "pid", "pid.skew"),
+    in_dataset("fk_skew_nan", child(skew=float("nan")), "out_of_domain", "pid", "pid.skew"),
+    in_dataset("fk_skew_inf", child(skew=float("inf")), "out_of_domain", "pid", "pid.skew"),
+    in_dataset("fk_seed", child(seed=1), "unknown_param", "pid", "pid.seed"),
+    in_dataset("fk_born_before_none", {"o": {**FK, "born_before": None}}, "wrong_type", "o", "o.born_before"),
+    in_dataset("fk_born_before_decimal", born(parent_start=Decimal("1")), "wrong_type", "o", "o.born_before.parent_start"),
+    in_dataset("fk_born_before_fraction", born(parent_start=Fraction(1, 2)), "wrong_type", "o", "o.born_before.parent_start"),
+    in_dataset("fk_born_before_numpy_int", born(parent_start=np.int64(1)), "wrong_type", "o", "o.born_before.parent_start"),
+    in_dataset("fk_born_before_rate_negative", born(child_rate=-1.0), "out_of_domain", "o", "o.born_before.child_rate"),
+    in_dataset("fk_born_before_non_string_name", {"o": {**FK, "born_before": {**BORN, 7: 1}}},
          "unknown_param", "o", "o.born_before.7"),
+]
+
+# the hand form and a reference given to a constructor: one spec, one record per defect
+HAND_FORM = {"c": {"method": "fk", "parent": {"method": "pk"}, "parent_size": 9}}
+HAND_FORM_CASES = [
+    case("fk_hand_form_parent_renamed", HAND_FORM, "renamed", "c", "c.parent", fix="references"),
+    case("fk_hand_form_references_missing", HAND_FORM, "missing_param", "c", "c.references"),
+    case("fk_hand_form_parent_size_unknown", HAND_FORM, "unknown_param", "c", "c.parent_size"),
+    case("fk_hand_form_needs_a_dataset", HAND_FORM, "key_rule", "c", "c", fix="from_dataset"),
+    case("fk_references_in_a_constructor", {"c": FK}, "key_rule", "c", "c", fix="from_dataset"),
+    case("rl_legacy_kwargs_on_a_0_8_fk_needs_a_dataset", LEGACY_KWARGS_FK, "key_rule", "o", "o", fix="from_dataset"),
 ]
 
 # pools, weights, correlated maps and cols
@@ -368,8 +384,8 @@ MAP_CASES = [
          spark=no_spark("c")),
     case("cols_taken_by_a_pk", {"id": {"method": "pk"}, "m": {**CHOICE_MAP, "map": CM, "cols": ["k", "id"]}},
          "duplicate_output", "m", "m.cols", spark=no_spark("m")),
-    case("cols_taken_by_an_fk", {"pid": {"method": "fk", "parent": PARENT, "parent_size": 10},
-                                 "m": {**CHOICE_MAP, "map": CM, "cols": ["pid", "b"]}},
+    in_dataset("cols_taken_by_an_fk", {"pid": FK,
+                                       "m": {**CHOICE_MAP, "map": CM, "cols": ["pid", "b"]}},
          "duplicate_output", "m", "m.cols", spark=no_spark("m")),
     case("cols_shared_by_a_text_key_and_an_int_key",
          {"1": {**CHOICE_MAP, "map": CM, "cols": ["a", "b"]}, 1: {**CHOICE_MAP, "map": CM, "cols": ["a", "c"]}},
@@ -392,14 +408,15 @@ MAP_CASES = [
 ] + [
     case(f"{method}_takes_no_{modifier}",
          {"c": {"method": method, **body, modifier: 0.5, **({"anomaly_values": [99]} if modifier == "anomaly_rate" else {})}},
-         "unknown_param", "c", f"c.{modifier}", spark="same" if method in ("pk", "fk") else no_spark("c"))
+         "unknown_param", "c", f"c.{modifier}", spark="same" if method in ("pk", "fk") else no_spark("c"),
+         parents=PARENTS if method == "fk" else None)
     for method, body in [
         ("choice_map", {"map": {"a": ["b"]}, "cols": ["category", "value"]}),
         ("weighted_choice_map", {"map": {"a": [["b", 1]]}, "cols": ["category", "value"]}),
         ("choice_levels", {"map": {"a": [["b"]]}, "cols": ["category", "value"]}),
         ("compose", {"pattern": "x", "slot": "x", "parts": [{"method": "choice", "values": ["a"]}]}),
         ("pk", {}),
-        ("fk", {"parent": {"method": "pk"}, "parent_size": 1}),
+        ("fk", {"references": "customers.id"}),
     ]
     for modifier in ("null_rate", "anomaly_rate")
 ]
@@ -542,5 +559,5 @@ SPARK_MIXED_CASES = [
 ]
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
-         + SPARK_INFERENCE_CASES + NAME_CASES + PK_CASES + FK_CASES + MAP_CASES + INT_RANGE_CASES + DATE_CASES
+         + SPARK_INFERENCE_CASES + NAME_CASES + PK_CASES + FK_CASES + HAND_FORM_CASES + MAP_CASES + INT_RANGE_CASES + DATE_CASES
          + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES)

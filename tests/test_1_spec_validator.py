@@ -22,7 +22,7 @@ LEDGER_BUGS = {
     "date-format-required-but-docs-omit-it", "distincts-multi-map-drops-levels-silently",
     "distincts-map-empty-pool-validates", "distincts-multi-map-empty-domain-validates",
     "probability-wrong-type-escapes-validation", "float-decimals-unbounded-validates",
-    "spark-integers-width-2pow53-validates-then-raises", "fk-parent-args-validates",
+    "spark-integers-width-2pow53-validates-then-raises",
     "int-zfilled-nonpositive-length-validates-then-raises", "int-zfilled-length-above-18-validates-then-raises",
     "validator-engine-schema-drift", "method-registry-has-five-owners", "validated-specs-fail-in-generation",
     "distincts-prop-negative-weight-drops-value", "anomaly-values-dtype-validates-then-raises",
@@ -49,6 +49,11 @@ def identities(records):
     return {(type(r["column"]), r["column"], r["path"], r["code"]) for r in records}
 
 
+def run(case, engine):
+    """The engine's records for a corpus row, in its dataset context when the row has one."""
+    return check(case["spec"], engine, case["parents"]) if case["parents"] else check(case["spec"], engine)
+
+
 def spark_verdict(case):
     return (case["code"], case["column"], case["path"]) if case["spark"] == "same" else case["spark"]
 
@@ -62,9 +67,9 @@ def test_codes_are_the_eighteen_members():
     assert set(CODES) == CODE_SET
 
 
-def test_corpus_holds_36_probe_specs_and_the_21_ledger_repros():
+def test_corpus_holds_35_probe_specs_and_the_ledger_repros():
     assert len(FIXTURE_CASES) == 14
-    assert len(AUDIT_CASES) == 22
+    assert len(AUDIT_CASES) == 21
     ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
     assert ledger == LEDGER_BUGS
     assert all(c["bug"] for c in LEDGER_CASES)
@@ -83,7 +88,8 @@ RECORD_COUNTS = {
     "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "two_keys_one_text_both_wrong": 2, "compose_long_slot_beside_a_bad_part": 2,
     "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
     "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
-    "fk_takes_no_anomaly_rate": 2, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
+    "fk_takes_no_anomaly_rate": 2, "rl_legacy_kwargs_on_a_0_8_fk": 2, "fk_hand_form_parent_renamed": 4,
+    "fk_hand_form_references_missing": 4, "fk_hand_form_parent_size_unknown": 4, "fk_hand_form_needs_a_dataset": 4, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
     "float_decimals_text": 3, "normal_mean_text": 3, "normal_std_text": 3, "normal_decimals_text": 3, "exponential_scale_text": 2,
     "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
     "anomaly_rate_above_one": 2, "dm_param_beside_a_non_string_name": 2, "three_defects_wrong_type": 3,
@@ -93,7 +99,7 @@ RECORD_COUNTS = {
 
 @pytest.mark.parametrize("case", WRONG, ids=[c["id"] for c in WRONG])
 def test_wrong_spec_gives_its_record_on_numpy(case):
-    records = check(case["spec"], "numpy")
+    records = run(case, "numpy")
     assert (case["code"], case["column"], case["path"]) in triples(records)
     assert len(records) == RECORD_COUNTS.get(case["id"], 1)
     assert len(identities(records)) == len(records)
@@ -109,7 +115,7 @@ def test_wrong_spec_gives_its_record_on_numpy(case):
 def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
     verdict = spark_verdict(case)
-    records = check(case["spec"], "spark")
+    records = run(case, "spark")
     assert len(identities(records)) == len(records)
     if verdict is None:
         assert records == []
@@ -135,13 +141,13 @@ def test_two_columns_with_the_same_key_text_each_keep_their_record_on_spark():
 
 @pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
 def test_valid_spec_is_accepted_on_numpy(case):
-    assert check(case["spec"], "numpy") == []
+    assert run(case, "numpy") == []
 
 
 @pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
 def test_valid_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
-    records = check(case["spec"], "spark")
+    records = run(case, "spark")
     if case["spark"] is None:
         assert records == []
     else:
@@ -149,7 +155,7 @@ def test_valid_spec_on_spark_agrees_except_the_named_overlay(case):
 
 
 def test_every_code_the_corpus_raises_belongs_to_codes():
-    raised = {r["code"] for c in WRONG for r in check(c["spec"], "numpy")}
+    raised = {r["code"] for c in WRONG for r in run(c, "numpy")}
     assert raised <= CODE_SET
     assert raised == CODE_SET - NOT_FROM_ENGINE
 
@@ -241,19 +247,21 @@ def test_kwargs_is_answered_by_legacy_kwargs():
     assert ("legacy_kwargs", "c", "c.kwargs") in triples(records)
 
 
-@pytest.mark.parametrize("case_id, flat", [
+@pytest.mark.parametrize("case_id, flat, codes", [
     ("rl_legacy_kwargs_on_a_0_8_fk",
-     {"method": "fk", "parent": {"method": "pk", "start": 1, "format": "P{}"}, "parent_size": 100, "skew": 0.5}),
+     {"method": "fk", "parent": {"method": "pk", "start": 1, "format": "P{}"}, "parent_size": 100, "skew": 0.5},
+     {"legacy_kwargs", "renamed", "key_rule"}),
     ("rl_legacy_kwargs_on_a_0_8_compose",
      {"method": "compose", "pattern": "x-x", "slot": "x", "apply": [], "parts": [
-         {"method": "integer", "min": 0, "max": 9}, {"method": "boolean", "true_rate": 0.3}]}),
+         {"method": "integer", "min": 0, "max": 9}, {"method": "boolean", "true_rate": 0.3}]},
+     {"legacy_kwargs", "renamed"}),
 ])
-def test_legacy_kwargs_fix_of_a_nested_column_is_the_whole_column_flat_and_renamed(case_id, flat):
+def test_legacy_kwargs_fix_of_a_nested_column_is_the_whole_column_flat_and_renamed(case_id, flat, codes):
     case = next(c for c in WRONG if c["id"] == case_id)
     records = check(case["spec"], "numpy")
     (legacy,) = [r for r in records if r["code"] == "legacy_kwargs"]
     assert ast.literal_eval(legacy["fix"][legacy["fix"].index("{"):]) == flat
-    assert {r["code"] for r in records} <= {"legacy_kwargs", "renamed"}
+    assert {r["code"] for r in records} <= codes
 
 
 def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
@@ -261,8 +269,19 @@ def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
     assert ("unknown_param", "id", "id.apply") in {(c["code"], c["column"], c["path"]) for c in WRONG if c["id"] == "rl_apply_on_pk"}
 
 
-GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate"]
-SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None]
+GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate" and not c["parents"]]
+SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None and not c["parents"]]
+REFERENCING = [c for c in RIGHT if c["parents"]]
+REFERENCING_SPARK = [c for c in REFERENCING if c["spark"] is None]
+
+
+def dataset_of(case):
+    """The dataset a referencing row lives in: its parent tables from `parents`, and table `orders` holding the spec."""
+    tables = {"orders": {"rows": 5, "columns": case["spec"]}}
+    for reference, (node, rows) in case["parents"].items():
+        table, column = reference.split(".")
+        tables[table] = {"rows": rows, "columns": {column: node}}
+    return {"tables": tables}
 
 
 def declared_names(spec):
@@ -280,6 +299,20 @@ def test_valid_spec_generates_on_data_generator(case):
 @pytest.mark.parametrize("case", SPARK_GENERATES, ids=[c["id"] for c in SPARK_GENERATES])
 def test_valid_spark_enabled_spec_generates_on_spark_generator(case, spark_session, spark_functions):
     df = SparkGenerator(spark_session, spark_functions, case["spec"], seed=1).size(5).get_df()
+    assert df.count() == 5
+    assert df.columns == [str(key) for key in case["spec"]]
+
+
+@pytest.mark.parametrize("case", REFERENCING, ids=[c["id"] for c in REFERENCING])
+def test_valid_referencing_spec_generates_through_from_dataset(case):
+    df = DataGenerator.from_dataset(dataset_of(case), "orders", seed=1).get_df()
+    assert len(df) == 5
+    assert list(df.columns) == list(case["spec"])
+
+
+@pytest.mark.parametrize("case", REFERENCING_SPARK, ids=[c["id"] for c in REFERENCING_SPARK])
+def test_valid_spark_enabled_referencing_spec_generates_through_spark_from_dataset(case, spark_session, spark_functions):
+    df = SparkGenerator.from_dataset(spark_session, spark_functions, dataset_of(case), "orders", seed=1).get_df()
     assert df.count() == 5
     assert df.columns == [str(key) for key in case["spec"]]
 
@@ -459,7 +492,7 @@ def test_poisson_at_the_mean_ceiling_draws_positive_counts():
 
 def test_two_extra_born_before_names_of_different_types_are_two_records():
     born = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0, 7: 1, "extra": 1}
-    records = check({"o": {"method": "fk", "parent": {"method": "pk"}, "parent_size": 10, "born_before": born}}, "numpy")
+    records = check({"o": {"method": "fk", "references": "customers.id", "born_before": born}}, "numpy", {"customers.id": ({"method": "pk"}, 10)})
     assert [(r["code"], r["path"]) for r in records] == [("unknown_param", "o.born_before.7"), ("unknown_param", "o.born_before.extra")]
 
 
