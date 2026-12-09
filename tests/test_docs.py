@@ -101,8 +101,9 @@ def skill_method_table() -> dict[str, str]:
 
 def spark_outcome(spec) -> str:
   """How Spark validation treats a spec, in the table's vocabulary."""
+  from rand_engine.validators.catalog import EXAMPLE_PARENTS
   from rand_engine.validators.spec_validator import check
-  return "refused" if check({"c": dict(spec)}, "spark") else "yes"
+  return "refused" if check({"c": dict(spec)}, "spark", EXAMPLE_PARENTS) else "yes"
 
 
 def test_skill_method_table_spark_column_is_what_validation_does():
@@ -236,18 +237,30 @@ def documented_specs(name, tmp_path, monkeypatch):
   from rand_engine import DataGenerator
   from rand_engine.validators.exceptions import SpecValidationError
   seen = []
-  init = DataGenerator.__init__
+  setup, init = DataGenerator._setup, DataGenerator.__init__
+  reached = []
 
   def record(self, spec, *args, **kwargs):
+    reached.append(True)
     resolved = spec() if callable(spec) else spec
     try:
-      init(self, spec, *args, **kwargs)
+      setup(self, spec, *args, **kwargs)
     except SpecValidationError:
       seen.append((resolved, True))
       raise
     seen.append((resolved, False))
 
-  monkeypatch.setattr(DataGenerator, "__init__", record)
+  def record_pre_setup(self, spec, *args, **kwargs):
+    reached.clear()
+    try:
+      init(self, spec, *args, **kwargs)
+    except SpecValidationError:
+      if not reached:
+        seen.append((spec, True))
+      raise
+
+  monkeypatch.setattr(DataGenerator, "_setup", record)
+  monkeypatch.setattr(DataGenerator, "__init__", record_pre_setup)
   monkeypatch.chdir(tmp_path)
   namespace = {"__name__": "__docs__"}
   for i, body in enumerate(b for info, b in python_blocks(DOCS / name) if info == "python"):
