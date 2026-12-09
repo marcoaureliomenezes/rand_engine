@@ -24,7 +24,7 @@ except (OSError, SyntaxError):
     stand_in.RandSpec = Any
     sys.modules["rand_engine.randspec_types"] = stand_in
 
-from rand_engine.validators.catalog import COLUMN_PARAMS, METHOD_CATALOG, Param  # noqa: E402
+from rand_engine.validators.catalog import COLUMN_PARAMS, EXAMPLE_PARENTS, METHOD_CATALOG, Param  # noqa: E402
 from rand_engine.validators.spec_validator import check  # noqa: E402
 
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
@@ -56,7 +56,7 @@ def _fields(params) -> dict:
 
 def _accepts(method, key: str, value) -> bool:
   """Whether the library takes `key: value` written on the method's example: no record names that key."""
-  return all(r["path"] != f"c.{key}" for r in check({"c": {**method.example, key: value}}, "numpy"))
+  return all(r["path"] != f"c.{key}" for r in check({"c": {**method.example, key: value}}, "numpy", EXAMPLE_PARENTS))
 
 
 def schema() -> str:
@@ -129,7 +129,7 @@ def _row(name, method, **kwargs) -> list[str]:
 
 def _spark(method) -> str:
   """What Spark validation does with the method's example."""
-  return "refused" if check({"c": dict(method.example)}, "spark") else "yes"
+  return "refused" if check({"c": dict(method.example)}, "spark", EXAMPLE_PARENTS) else "yes"
 
 
 def _table(header: list[str], rows: list[list[str]]) -> str:

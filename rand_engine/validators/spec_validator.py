@@ -71,7 +71,7 @@ def _unknown(node, method, path, add, top):
 
 
 def _flat(node):
-    """Return the column spelled flat, renamed in one pass: its method, `kwargs` lifted, parameters, `transformers`, and each nested parent and part."""
+    """Return the column spelled flat, renamed in one pass: its method, `kwargs` lifted, parameters, `transformers`, and each nested part."""
     if not isinstance(node, Mapping):
         return node
     name = RENAMED_METHODS.get(str(node.get("method")), node.get("method"))
@@ -339,16 +339,6 @@ def _pk_rules(node, method, path, add):
         key("format", "needs exactly one integer replacement field, e.g. 'C-{:08d}'")
 
 
-def _fk_rules(node, method, path, add):
-    parent, size = node.get("parent"), node.get("parent_size")
-    if isinstance(parent, dict) and parent.get("method") != "pk":
-        _bad(add, path, "parent", "must be a pk column", "key_rule")
-    elif isinstance(parent, dict):
-        walk(parent, f"{path}.parent", add, top=False)
-        if _isint(size) and _isint(parent.get("domain")) and size > parent["domain"]:
-            _bad(add, path, "parent_size", f"must not exceed the parent's domain {parent['domain']}")
-
-
 def _pool(node, method, path, add):
     """Spark's pool rule, replacing `pool_one_type`: the pool, or the keys of positive weight, must be writable into one column."""
     (name,) = (p.name for p in method.params)
@@ -394,7 +384,7 @@ def _spark_pool_problem(pool):
 
 CHECKS = {f.__name__[1:]: f for f in (
     _int_type_range, _float_lattice, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
-    _compose_rules, _pk_rules, _fk_rules, _pool,
+    _compose_rules, _pk_rules, _pool,
 )}
 
 
@@ -481,6 +471,16 @@ def _frame(column, node, add, streams, names, engine):
             add(where, "duplicate_output", "the output name is already produced by an earlier column", "give each output a name no other column has")
 
 
+def _reference(node, method, column, add, parents):
+    """Judge the dataset rule of an fk: outside a dataset (`parents` None) the column is refused; inside, `references` must name a pk of `parents`."""
+    if not any(p.name == "references" for p in method.params):
+        return
+    if parents is None:
+        add(str(column), "key_rule", "an fk needs its parent table", "build the spec through from_dataset(dataset, table)")
+    elif isinstance(node.get("references"), str) and node["references"] not in parents:
+        _bad(add, str(column), "references", f"{node['references']!r} names no pk column of a table of the dataset", "key_rule")
+
+
 def _spark(node, method, column, add):
     """Return the Spark reading of a column as (node, method), or None after one record when the method cannot run there."""
     where = str(column)
@@ -509,8 +509,11 @@ def _spark_limits(node, method, path, add):
             _bad(add, path, name, f"must be at most {limit} on Spark")
 
 
-def check(spec, engine):
-    """Return the records of every defect in a flat spec for `engine` ("numpy" or "spark"); [] when it is valid. Never mutates `spec`."""
+def check(spec, engine, parents=None):
+    """Return the records of every defect in a flat spec for `engine` ("numpy" or "spark"); [] when it is valid. Never mutates `spec`.
+
+    `parents` maps each `table.column` pk of the spec's dataset to (pk column, rows); None outside a dataset, where an fk is refused.
+    """
     if engine not in BOTH:
         raise ValueError(f"engine must be one of {', '.join(BOTH)}, got {engine!r}")
     out = []
@@ -528,6 +531,7 @@ def check(spec, engine):
         if not isinstance(node, dict):
             add(str(column), "wrong_type", "expected a dict", "write the column as {method: ...}")
         elif method := _method(node, column, add):
+            _reference(node, method, column, add, parents)
             if view := _spark(node, method, column, add) if engine == "spark" else (node, method):
                 walk(view[0], str(column), add, method=view[1])
                 if engine == "spark":

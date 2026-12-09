@@ -179,10 +179,11 @@ METHOD_CATALOG: dict[str, Method] = dict([
        NUMPY, kind="correlated", checks=("compose_rules",), summary="strings built from parts"),
     _m("pk", _gk, [_p(_kp, "style", str, enum=("sequence", "permuted")), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
                    _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", checks=("pk_rules",), summary="unique keys"),
-    _m("fk", _gfk, [_p(_gfk, "parent", dict, nested=True), _p(_gfk, "parent_size", int, min=1), _p(_gfk, "skew", NUMBER, min=0),
-                    _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
-       lambda column: _key_out(column["parent"]), {"parent": {"method": "pk"}, "parent_size": 10}, BOTH, kind="key", checks=("fk_rules",), summary="references to parent keys"),
+    _m("fk", _gfk, [Param("references", str, True, None, "parent"), _p(_gfk, "skew", NUMBER, min=0), _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
+       lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", summary="references to parent keys"),
 ])
+# the one parent the `fk` example references, as the dataset compiler hands it to `check`: reference -> (pk column, rows)
+EXAMPLE_PARENTS = {"customers.id": ({"method": "pk"}, 10)}
 
 RENAMED_METHODS = {
     "integers": "integer", "int_zfilled": "digit_string", "floats": "float", "floats_normal": "normal", "booleans": "boolean",
@@ -203,8 +204,15 @@ def _nested(value):
 
 
 def call_args(column: dict) -> dict:
-    """The gen_* keyword arguments of a flat column: names mapped through `arg`, `nested` parameters as {'method', 'kwargs'}."""
-    return {p.arg: _nested(column[p.name]) if p.nested else column[p.name] for p in METHOD_CATALOG[column["method"]].params if p.name in column}
+    """The gen_* keyword arguments of a flat column: names mapped through `arg`, `nested` parameters as {'method', 'kwargs'}.
+
+    A resolved `references` ({'parent': pk column, 'rows': int}) becomes `parent` and `parent_size`.
+    """
+    args = {p.arg: _nested(column[p.name]) if p.nested else column[p.name]
+            for p in METHOD_CATALOG[column["method"]].params if p.name in column and p.name != "references"}
+    if "references" in column:
+        args.update(parent=_nested(column["references"]["parent"]), parent_size=column["references"]["rows"])
+    return args
 
 
 def is_declared_scalar(value: Any) -> bool:
