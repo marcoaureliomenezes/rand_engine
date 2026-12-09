@@ -7,6 +7,7 @@ from rand_engine.core._keys import Keys
 from rand_engine.core._spark_core import SparkCore
 from rand_engine.main.data_generator import resolve_size
 from rand_engine.validators.catalog import METHOD_CATALOG, call_args
+from rand_engine.validators.dataset import compile_table, table_seed
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import check
 
@@ -45,6 +46,47 @@ class SparkGenerator:
   def __init__(self, spark, F, metadata, seed=None):
     if records := check(metadata, "spark"):
       raise SpecValidationError(records)
+    self._setup(spark, F, metadata, seed)
+
+  @classmethod
+  def from_dataset(cls, spark, F, dataset, table, seed=None):
+    """
+    Build the generator of one table of a dataset document.
+
+    Parameters
+    ----------
+    spark : pyspark.sql.SparkSession
+        Session that builds the DataFrame.
+    F : module
+        The ``pyspark.sql.functions`` module.
+    dataset : dict
+        ``{"tables": {name: {"rows": int, "columns": RandSpec}}}``; an fk column names its parent as ``"table.column"``.
+    table : str
+        The table to generate; its ``rows`` fix the row count.
+    seed : int, optional
+        Dataset seed; each table derives its own.
+
+    Returns
+    -------
+    SparkGenerator
+        A generator whose ``get_df`` yields exactly the table's rows; ``size`` raises on it.
+
+    Raises
+    ------
+    SpecValidationError
+        If the document is invalid.
+    RandEngineError
+        If ``table`` is not in the document.
+    """
+    spec, rows = compile_table(dataset, table, "spark")
+    generator = cls.__new__(cls)
+    generator._setup(spark, F, spec, table_seed(seed, table))
+    generator._size = rows
+    generator._fixed = True
+    return generator
+
+  def _setup(self, spark, F, metadata, seed):
+    """Store the validated spec and derive the key seed; shared by the constructor and ``from_dataset``."""
     metadata = {str(k): v for k, v in metadata.items()}
     key_metadata = {c: v for c, v in metadata.items() if v["method"] in ("pk", "fk")}
 
@@ -56,6 +98,7 @@ class SparkGenerator:
       seed_sequence = np.random.SeedSequence(seed)
       self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
+    self._fixed = False
 
   def map_methods(self):
     """
@@ -105,6 +148,11 @@ class SparkGenerator:
     SparkGenerator
         This generator, for chaining.
 
+    Raises
+    ------
+    RandEngineError
+        On a ``from_dataset`` generator.
+
     Examples
     --------
     >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
@@ -113,6 +161,8 @@ class SparkGenerator:
     >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}  # doctest: +SKIP
     >>> gen = SparkGenerator(spark, F, spec).size(100)  # doctest: +SKIP
     """
+    if self._fixed:
+      raise RandEngineError("size() is refused on a from_dataset generator: the dataset's rows decide the row count")
     self._size = size
     return self
 
@@ -183,7 +233,7 @@ class SparkGenerator:
       if born_before is None:
         continue
       eligible = Keys._eligible_parent_counts(
-        np.asarray([0], dtype=np.int64), config["parent_size"], born_before
+        np.asarray([0], dtype=np.int64), call_args(config)["parent_size"], born_before
       )
       if not eligible[0]:
         raise RandEngineError(f"fk column '{column}' has a child with no eligible parent")
