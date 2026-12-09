@@ -36,6 +36,7 @@ RENAMED_ARGS = {
     ("compose", "slot"): "replacement", ("compose", "parts"): "templates", ("choice", "values"): "distincts",
     ("weighted_choice", "weights"): "distincts", ("choice_map", "map"): "distincts",
     ("weighted_choice_map", "map"): "distincts", ("choice_levels", "map"): "distincts",
+    ("fk", "references"): "parent",
 }
 
 SPARK_METHODS = {
