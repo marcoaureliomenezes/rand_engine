@@ -49,11 +49,6 @@ def identities(records):
     return {(type(r["column"]), r["column"], r["path"], r["code"]) for r in records}
 
 
-def run(case, engine):
-    """The engine's records for a corpus row, in its dataset context when the row has one."""
-    return check(case["spec"], engine, case["parents"]) if case["parents"] else check(case["spec"], engine)
-
-
 def spark_verdict(case):
     return (case["code"], case["column"], case["path"]) if case["spark"] == "same" else case["spark"]
 
@@ -88,7 +83,7 @@ RECORD_COUNTS = {
     "pk_sequence_takes_no_domain": 2, "cols_of_one_int_twice": 2, "two_keys_one_text_both_wrong": 2, "compose_long_slot_beside_a_bad_part": 2,
     "compose_bad_part_beside_a_long_slot": 2, "choice_map_takes_no_anomaly_rate": 2, "weighted_choice_map_takes_no_anomaly_rate": 2,
     "choice_levels_takes_no_anomaly_rate": 2, "compose_takes_no_anomaly_rate": 2, "pk_takes_no_anomaly_rate": 2,
-    "fk_takes_no_anomaly_rate": 2, "rl_legacy_kwargs_on_a_0_8_fk": 2, "fk_hand_form_parent_renamed": 4,
+    "fk_takes_no_anomaly_rate": 2, "rl_legacy_kwargs_on_a_0_8_fk": 2, "rl_legacy_kwargs_on_a_0_8_fk_needs_a_dataset": 2, "fk_hand_form_parent_renamed": 4,
     "fk_hand_form_references_missing": 4, "fk_hand_form_parent_size_unknown": 4, "fk_hand_form_needs_a_dataset": 4, "float_min_above_max": 1, "integer_min_text": 2, "float_min_text": 3, "float_max_text": 3,
     "float_decimals_text": 3, "normal_mean_text": 3, "normal_std_text": 3, "normal_decimals_text": 3, "exponential_scale_text": 2,
     "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
@@ -99,7 +94,7 @@ RECORD_COUNTS = {
 
 @pytest.mark.parametrize("case", WRONG, ids=[c["id"] for c in WRONG])
 def test_wrong_spec_gives_its_record_on_numpy(case):
-    records = run(case, "numpy")
+    records = check(case["spec"], "numpy", case["parents"])
     assert (case["code"], case["column"], case["path"]) in triples(records)
     assert len(records) == RECORD_COUNTS.get(case["id"], 1)
     assert len(identities(records)) == len(records)
@@ -115,7 +110,7 @@ def test_wrong_spec_gives_its_record_on_numpy(case):
 def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
     verdict = spark_verdict(case)
-    records = run(case, "spark")
+    records = check(case["spec"], "spark", case["parents"])
     assert len(identities(records)) == len(records)
     if verdict is None:
         assert records == []
@@ -141,13 +136,13 @@ def test_two_columns_with_the_same_key_text_each_keep_their_record_on_spark():
 
 @pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
 def test_valid_spec_is_accepted_on_numpy(case):
-    assert run(case, "numpy") == []
+    assert check(case["spec"], "numpy", case["parents"]) == []
 
 
 @pytest.mark.parametrize("case", RIGHT, ids=[c["id"] for c in RIGHT])
 def test_valid_spec_on_spark_agrees_except_the_named_overlay(case):
     pyspark_or_skip()
-    records = run(case, "spark")
+    records = check(case["spec"], "spark", case["parents"])
     if case["spark"] is None:
         assert records == []
     else:
@@ -155,7 +150,7 @@ def test_valid_spec_on_spark_agrees_except_the_named_overlay(case):
 
 
 def test_every_code_the_corpus_raises_belongs_to_codes():
-    raised = {r["code"] for c in WRONG for r in run(c, "numpy")}
+    raised = {r["code"] for c in WRONG for r in check(c["spec"], "numpy", c["parents"])}
     assert raised <= CODE_SET
     assert raised == CODE_SET - NOT_FROM_ENGINE
 
@@ -249,7 +244,7 @@ def test_kwargs_is_answered_by_legacy_kwargs():
 
 @pytest.mark.parametrize("case_id, flat, codes", [
     ("rl_legacy_kwargs_on_a_0_8_fk",
-     {"method": "fk", "parent": {"method": "pk", "start": 1, "format": "P{}"}, "parent_size": 100, "skew": 0.5},
+     {"method": "fk", "references": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5},
      {"legacy_kwargs", "renamed", "key_rule"}),
     ("rl_legacy_kwargs_on_a_0_8_compose",
      {"method": "compose", "pattern": "x-x", "slot": "x", "apply": [], "parts": [

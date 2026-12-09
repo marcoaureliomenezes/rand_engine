@@ -1,6 +1,7 @@
 """SpecValidationError: the public class, its records, and one ASCII line per record."""
 
 import difflib
+import re
 
 import pyarrow as pa
 import pytest
@@ -117,11 +118,15 @@ def corpus_records():
     return [(c["id"], r) for c in WRONG for engine in ("numpy", "spark") for r in check(c["spec"], engine)]
 
 
+def whole_path_count(path, line):
+    return len(re.findall(rf"(?<![\w.]){re.escape(path)}(?![\w.])", line))
+
+
 def test_every_corpus_line_holds_its_path_exactly_once():
     records = [r for _, r in corpus_records()]
     lines = str(SpecValidationError(records)).splitlines()
     assert len(lines) == len(records)
-    assert [(r["path"], line.count(r["path"])) for r, line in zip(records, lines) if r["path"] and line.count(r["path"]) != 1] == []
+    assert [(r["path"], whole_path_count(r["path"], line)) for r, line in zip(records, lines) if r["path"] and whole_path_count(r["path"], line) != 1] == []
 
 
 def test_every_corpus_fix_is_neither_the_reason_nor_contains_it():
