@@ -48,7 +48,7 @@ No fix is judged REBUILD; no bug is proposed.
 - 0 orphan fks on every documented path: the problem's probe, declared as a dataset, reads back 0 orphans (AC70.5).
 - `rand_engine.__all__` keeps its five names (AC72.1); the code set has 18 members (AC75.14).
 - `git grep -nE 'parent_size|"parent":' -- README.md docs skills rand_engine/cases rand_engine/llms.txt evals` prints nothing outside the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
-- `python -m pytest -q -p no:cacheprovider tests/` passes; no test or assert is removed or skipped but the 13 corpus rows of the removal map (FR70).
+- `python -m pytest -q -p no:cacheprovider tests/` passes; no test or assert is removed or skipped but the 13 corpus rows and the four fk test cases of the removal map (FR70).
 - Net hand-written source lines are reported at closure per directory (`git diff --numstat`); the as-is estimates about +180, the compiler, two `from_dataset` and `generate`, offset by `SUMMARIES` (−22), `_fk_rules` (−12) and the nested `parent` surface.
 
 ### Wave ranking
@@ -80,7 +80,7 @@ Decisions:
 - **D8** (P7 as corrected by main-thread ruling A5): one schema file; `TableSpec` and `DatasetSpec` live in `rand_engine.randspec_types`, outside `__all__`.
 - **D9** (P8, agent default, unruled, under the entry's words "ADR 0005, amending ADR 0002's fk grammar, is proposed with its rc"): ADR 0005 as FR77 states; constitution invariant 4 is revised by this SPEC, approved before the code, as the invariant's last sentence requires (FR71); main-thread ruling A15: its wording lands in `specs/constitution.md` at the reconcile (AC77.1), as rc-10's AC68.2 did (`ce5a7d1`).
 - **D10** (P9, agent default, unruled; codes: operator ruling, 2026-12-08, §6 item 3): the record pass of FR75.
-- **D11** (operator ruling, 2026-12-08, §6 item 1): the removal map of FR70; the operator's approval of this SPEC is the order to remove its rows.
+- **D11** (operator rulings, 2026-12-08, §6 items 1 and 5): the removal map of FR70; the operator's approval of this SPEC is the order to remove its corpus rows, §6 item 5 the order to remove its test cases.
 - **D12** (main-thread ruling A10): the job that refuses the hand form migrates every runnable site before it merges, the eval task and the benchmark worker included.
 - **D13** (main-thread ruling A14): a dataset record's `path` mirrors the document from its root (`tables.<t>.rows`, `tables.<t>.columns.<c>.references`); `column` is the column's name in a column record and `None` in a document or table record, so rc-10's AC61.2 ("`column` is `None` only for `not_a_dict` and `empty_spec`") holds for a column map and widens for a dataset.
 - **D14** (main-thread ruling A14): two table names with one stream key are refused on both engines, since the table seed feeds Spark's key seed (`rand_engine/main/spark_generator.py:55-57`); two column names stay NumPy-only (rc-10 AC64.4 on Spark).
@@ -109,7 +109,7 @@ Operator's words: the 2026-10-31 outcome, backlog entry `dataset-spec-fk-referen
 - AC70.6 (unit, `tests/test_8_consistency.py`; A1): the `Keys.gen_fk` heads and seed-mixing pins (`:327-342`) pass with assert lines and literals unchanged; every other fk assert of the file moves through a two-table dataset with its assert line unchanged, the literal of AC71.3 apart.
 - AC70.7 (no test; a grep and a diff): `_fk_rules` and the name-keyed nested `parent` branches of `call_args` and `_flat` are gone from `rand_engine/validators/`; `git diff 193b515 -- rand_engine/core/_keys.py` is empty.
 
-#### The removal map (operator, 2026-12-08, §6 item 1)
+#### The removal map (operator, 2026-12-08, §6 items 1 and 5)
 
 The 13 corpus rows that state a rule of the hand form's `parent` and `parent_size` leave with that form. **The operator's approval of this SPEC is the order to remove them.** The other 32 fk rows are re-expressed with `references` and a dataset context, asserts unchanged (`rl_legacy_kwargs_on_a_0_8_fk` stays in its 0.8 spelling, AC70.4).
 
@@ -128,6 +128,14 @@ The 13 corpus rows that state a rule of the hand form's `parent` and `parent_siz
 | `fk_parent_size_beyond_the_parent_domain` (wrong :336) | `parent_size` above a permuted parent's `domain` → `out_of_domain` | a table's `rows` above its permuted `pk`'s `domain` → `key_rule` (AC69.5) |
 | `fk_parent_size_bool` (wrong :342) | `parent_size` `True` → `wrong_type` | `rows` `True` → `wrong_type` (AC69.2) |
 | `fk_parent_as_big_as_its_domain` (right :157) | `parent_size` equal to the domain is accepted | `rows` equal to the domain is accepted (AC69.5) |
+
+Four test cases leave by §6 item 5: each sets an fk's size by hand, which no longer exists, since a dataset table has `rows >= 1` (AC69.2) and a `from_dataset` generator refuses `size()` (AC72.2). With them leaves `or size == 0` in `SparkGenerator._add_key_columns` (`rand_engine/main/spark_generator.py`), a branch only an fk at size 0 reached.
+
+| test case (`tests/`) | the rule it stated | where the rule lives after the change, or why it no longer exists |
+|---|---|---|
+| `test_8_consistency.py::test_event_time_fk_empty_frame_keeps_the_ordinary_fk_schema` (2 params) | a `born_before` fk at `.size(0)` gives an empty frame with an ordinary fk's schema | no longer exists: no fk meets size 0; an empty frame of a column map keeps its schema in `test_2_data_generator.py::test_zero_size_gives_empty_frame` and `test_3_spark_generator.py::test_spark_key_zero_size_keeps_the_requested_schema` |
+| `test_3_spark_generator.py::test_spark_zero_callable_size_yields_an_empty_frame_keeping_the_fk_column` | a Spark fk at `.size(lambda: 0)` gives 0 rows and keeps `parent_id` | no longer exists: no fk meets a function or zero size; the Spark empty frame: `test_spark_key_zero_size_keeps_the_requested_schema` |
+| `test_3_spark_generator.py::test_spark_zero_eligible_foreign_key_raises_the_declared_driver_error[callable]` | the zero-eligible refusal at `.size(lambda: 1)` | no longer exists: no fk meets a function size; the refusal itself: the same test's `[int]` param, through a dataset |
 
 ### FR71 — A table's seed: the dataset seed and the table's name
 
@@ -232,7 +240,7 @@ Operator's words: the 2026-10-31 outcome FR70 quotes; every docs sentence about 
 - The `lake` starter's hand fk and two generators → a dataset and two `from_dataset` calls (REBUILD).
 - `docs/4_CONSTRAINTS.md` teaching the hand form → the page rebuilt around a dataset (REBUILD).
 - The `pk-fk-constraints` eval task asking for the hand form → task, checker and reference solve on the dataset form (REBUILD).
-- The 13 corpus rows of the removal map → the rules' homes the map names (REBUILD of the corpus).
+- The 13 corpus rows and the four fk test cases of the removal map → the rules' homes the map names, or none where the rule no longer exists (REBUILD of the corpus; DELETE of the cases and the Spark branch only they reached).
 
 ## 5. Constraints and risks
 
@@ -248,7 +256,7 @@ Operator's words: the 2026-10-31 outcome FR70 quotes; every docs sentence about 
 | A stream of a dataset table emits microbatches of `rows` rows, its `pk` running past `rows` | no orphan arises: a child references only the parent's first `rows` keys |
 | `setuptools-ghsa-xmj3-open-on-master` (CRITICAL) stays open on the default branch | closes at the 1.0.0 promote; owner: the main thread |
 
-## 6. Operator rulings at approval
+## 6. Operator rulings
 
 2026-12-08, one call, four answers (verbatim):
 
@@ -256,3 +264,7 @@ Operator's words: the 2026-10-31 outcome FR70 quotes; every docs sentence about 
 2. D6 (FR71), a table's own seed: every fk value of a dataset changes once against the 0.8 hand form for the same seed, an ordinary column of a dataset table differs from the same column given to a constructor, and `pk` values do not move: "Aceitar a mudança única (Recommended)".
 3. D10 (AC75.14), the code set: 18 codes, `stream_collision` added, a modifier a column cannot carry is `unknown_param` on both engines, `key_rule` keeps the `pk` and `fk` value and reference rules: "Aprovar os 18 códigos (Recommended)".
 4. rc-10's AC65.3 as delivered, `RandSpec` beside `dict` in `DataGenerator`'s annotation (intake 333): "Manter RandSpec ao lado de dict (Recommended)".
+
+2026-12-08, during implementation, one answer (verbatim):
+
+5. The four test cases that build an fk with a hand-set size, and the Spark branch only they reach: "Remover com o mapa (Recommended)" — they leave, and the removal map says what each pinned; no approved contract changes. Refused: `rows: 0` in a dataset (it would change AC69.2) and `size()` on a `from_dataset` generator (it would revert AC72.2).
