@@ -661,12 +661,8 @@
           },
           "then": {
             "properties": {
-              "parent": {
-                "$ref": "#/$defs/column"
-              },
-              "parent_size": {
-                "type": "integer",
-                "minimum": 1
+              "references": {
+                "type": "string"
               },
               "skew": {
                 "type": "number",
@@ -704,8 +700,7 @@
               }
             },
             "required": [
-              "parent",
-              "parent_size"
+              "references"
             ]
           }
         }
@@ -735,10 +730,9 @@
           "max": {},
           "mean": {},
           "min": {},
-          "parent": {},
-          "parent_size": {},
           "parts": {},
           "pattern": {},
+          "references": {},
           "scale": {},
           "skew": {},
           "slot": {},

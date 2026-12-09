@@ -80,7 +80,7 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 | `choice_levels` | `map` (dict) | — | `cols` |
 | `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — |
 | `pk` | — | `style` (text, one of sequence, permuted, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int), `key` (int), `format` (text) | — |
-| `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — |
+| `fk` | `references` (text) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — |
 <!-- catalog:methods:end -->
 
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map

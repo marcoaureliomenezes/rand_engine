@@ -92,7 +92,7 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 | `choice_levels` | `map` (dict) | — | `cols` | correlated columns, one per level | refused |
 | `compose` | `parts` (list) | `pattern` (text, default `x.x.x-x`), `slot` (text, default `x`) | — | strings built from parts | refused |
 | `pk` | — | `style` (text, default `sequence`), `start` (int, default `0`), `step` (int, default `1`), `domain` (int), `key` (int), `format` (text) | — | unique keys | yes |
-| `fk` | `parent` (dict), `parent_size` (int, at least 1) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — | references to parent keys | yes |
+| `fk` | `references` (text) | `skew` (number, at least 0, default `0.0`), `born_before` (dict) | — | references to parent keys | yes |
 <!-- catalog:skill-methods:end -->
 
 **Column fields** are required keys beside the method's parameters. Only the three map methods require `cols`;

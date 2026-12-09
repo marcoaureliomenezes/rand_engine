@@ -247,8 +247,7 @@ class FkSpec(TypedDict):
   """The `fk` column."""
 
   method: Required[Literal['fk']]
-  parent: Required[dict]
-  parent_size: Required[int]
+  references: Required[str]
   skew: NotRequired[int | float]
   born_before: NotRequired[dict]
   cols: NotRequired[list]
