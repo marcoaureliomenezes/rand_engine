@@ -124,6 +124,19 @@ class DataGenerator:
         If the document is invalid.
     RandEngineError
         If ``table`` is not in the document.
+
+    Examples
+    --------
+    >>> from rand_engine import DataGenerator
+    >>> dataset = {"tables": {
+    ...     "users": {"rows": 3, "columns": {"id": {"method": "pk"}}},
+    ...     "orders": {"rows": 5, "columns": {"user_id": {"method": "fk", "references": "users.id"}}},
+    ... }}
+    >>> df = DataGenerator.from_dataset(dataset, "orders", seed=42).get_df()
+    >>> len(df)
+    5
+    >>> bool(df["user_id"].isin([0, 1, 2]).all())
+    True
     """
     spec, rows = compile_table(dataset, table, "numpy")
     generator = cls.__new__(cls)
