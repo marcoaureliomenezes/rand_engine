@@ -6,7 +6,7 @@ from importlib import resources
 from pathlib import Path
 
 from rand_engine import DataGenerator
-from rand_engine.validators.dataset import is_dataset, legal_name
+from rand_engine.validators.dataset import check_dataset, is_dataset, legal_name
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
 
@@ -50,6 +50,8 @@ def _generate(args, parser):
   if is_dataset(doc):
     if args.rows is not None:
       parser.error("--rows applies to a column map, not a dataset")
+    if errors := check_dataset(doc, "numpy"):
+      raise SpecValidationError(errors)
     gens = {table: DataGenerator.from_dataset(doc, table, args.seed) for table in doc["tables"]}
   else:
     if args.rows is None:
