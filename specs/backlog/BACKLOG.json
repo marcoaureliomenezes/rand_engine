@@ -58,17 +58,6 @@
       ]
     },
     {
-      "id": "randspec-json-schema-generate-cli",
-      "title": "Publish the RandSpec JSON Schema and a generate CLI",
-      "opened": "2026-10-24",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-2, with dataset-spec-fk-references (order confirmed in the summary 2026-10-31). Operator answer (verbatim): \"JSON Schema + `generate` (Recomendado)\". Outcome: the RandSpec JSON Schema is published, and `rand-engine generate spec.json --rows N --format parquet --out DIR --seed S` writes data from a JSON spec, stdlib only. Out of scope: transformers, which stay Python-only; any new runtime dependency. Since 2026-10-31: the JSON Schema is one output of the declarative catalog (randspec-catalog-validation, rc-1); generate writes a whole dataset spec (dataset-spec-fk-references). The JSON Schema half is delivered by 0.8.2 rc-10 (FR66): rand_engine/randspec.schema.json, generated from the catalog and shipped in the wheel; the generate CLI half stays here.",
-      "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"JSON Schema + `generate` (Recomendado)\"; operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract: summary \"Confirmo tudo (Recomendado)\"",
-      "relates": [
-        "docs-restructure"
-      ]
-    },
-    {
       "id": "release-1-0",
       "title": "rand-engine 1.0: freeze the API, RandSpec grammar, generate CLI and seed contract",
       "opened": "2026-10-24",
@@ -104,19 +93,6 @@
       "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"N\u00facleo nativo, API Python (Recomendado)\"; \"we must do a hard research to understand if exists programming such that could deliver us a faster rand-engine ... maximize speed have a good control about memory peaks\"",
       "relates": [
         "hardware-chunk-study",
-        "release-1-0"
-      ]
-    },
-    {
-      "id": "dataset-spec-fk-references",
-      "title": "Dataset spec: tables and sizes, fk as 'table.column', compiled to the stateless keys",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-2, with the generate CLI (randspec-json-schema-generate-cli). Operator answer (verbatim): \"Spec de dataset (Recomendado)\". Outcome: a dataset spec declares tables and their sizes; an fk points to 'table.column'; a compiler fills parent and parent_size and checks the reference and the size; the stateless key authority is unchanged (keys computed from definitions, seed and row index); the old fk form (the parent pk spec repeated, parent_size typed by hand) leaves in 0.9.0; the generate CLI writes the whole dataset. Today a parent_size larger than the parent table generates orphan fks without warning and a smaller one leaves parents without children. ADR 0005, amending ADR 0002's fk grammar, is proposed with its rc; the operator accepts it at that rc's closure when its check exists.",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Rela\u00e7\u00f5es na gram\u00e1tica: hoje a fk repete a spec do pk pai e o parent_size \u00e9 digitado \u00e0 m\u00e3o, sem nada que confira. Um parent_size maior que a tabela pai gera fk \u00f3rf\u00e3, sem aviso; um menor deixa pais sem filhos. Como fica no contrato?\" A \"Spec de dataset (Recomendado)\"",
-      "relates": [
-        "randspec-json-schema-generate-cli",
-        "randspec-catalog-validation",
         "release-1-0"
       ]
     },
