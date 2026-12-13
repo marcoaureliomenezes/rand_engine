@@ -1,7 +1,7 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "CLOSURE",
+  "phase": "DEFINITION",
   "defined": {
     "ts": "2026-12-08T23:17:05Z"
   },
@@ -612,6 +612,12 @@
       "kind": "summary",
       "candidate": "rc-11",
       "text": "delivered: rc-11 SPEC FR69-FR77, every AC, with the rulings made during implementation recorded in SPEC section 7, PLAN section 5 \"As delivered\" and the delivered lines of job files 1, 3, 4 and 5 (f2eecfb). Six jobs merged into wt-rc in the order 2, 1, 3, 5, 4, 6, each on an APPROVED verdict (.dadaia/states/verdicts/rand-engine/2026-12-*-dd-code-reviewer-rc11-*): Job 1 and Job 3 in one round; Job 2, Job 5, Job 4 and Job 6 in two, round 1 REJECTED each time; 10 rounds. verify at each job merge: Job 2 2774 passed in 232.27 s and Job 1 2780 passed in 218.34 s (.dadaia/reports/rand-engine/20261202-full-audit/SYNTHESIS-NOTES.md, the 2026-12-08 23:53Z and 23:57Z lines; those two logs expired), Job 3 2880 passed in 332.22 s, Job 5 2948 passed in 175.72 s, Job 4 2981 passed in 164.59 s, Job 6 2982 passed in 163.34 s, each with 7 skipped (.dadaia/tmp/main-thread/20261213/rc11-job<n>-merge.log). One bug lane landed on the work branch during the candidate and wt-rc was rebased onto it: get-started-path-print-raises-on-console-encoding (report bd5f66e, REBUILD 9c3b93a, resolve 6621e9b, test correction 596f7aa), resolved and kept in BUGS.jsonl for the next candidate's bug window review. Net lines, git diff --numstat 596f7aa..27f7ae0 -- . ':!specs' (596f7aa is the merge-base with feature/0.8.2): 39 files, 2198 added, 643 deleted, net +1555. rand_engine/ 571 added, 150 deleted over 10 files: hand-written 376 added, 133 deleted (cli.py 45/1, main/data_generator.py 58/4, main/spark_generator.py 66/4, validators/catalog.py 45/58, validators/dataset.py 89/0 new, validators/spec_validator.py 59/53, cases/lake.py.txt 14/13), generated 195 added, 17 deleted (randspec.schema.json 177/12, randspec_types.py 14/2, llms.txt 4/3); tests/ 1215 added, 322 deleted over 14 files; docs/ 262/94 over 7; scripts/catalog_artifacts.py 60/24; skills/ 31/22; benchmarks/ 15/2; evals/ 16/14 over 3; root files README.md 16/9 and CHANGELOG.md 12/6. Reconcile: ADR 0004 measured_by repaired in place (f61344a, AC77.3); constitution invariant 4 takes FR71's wording (99f0114, AC77.1); memory pass over 10 atoms, index.md and ARCHITECTURE.md, catalog regenerated (b9ef5d2, c716df1; AC77.4, AC77.5). Nothing is published by this candidate (operator, 2026-12-08: no publication before 1.0.0): pyproject.toml stays 0.8.2 and the CHANGELOG section stays ## [Unreleased]; carried: ADR 0005's acceptance (status, ruling, amends 0002), the operator's ruling the main thread writes; the open bug setuptools-ghsa-xmj3-open-on-master (CRITICAL, default branch only) stays open until the 1.0.0 promote. The findings below HIGH are records 333 to 397 of .dadaia/reports/rand-engine/0.8.2-rc4-intake.md; the next candidate, rc-12 (the gaps), takes the ones marked for it; they are not carried work of this candidate; backlog exits: delivered to 0.8.2: dataset-spec-fk-references, randspec-json-schema-generate-cli"
+    },
+    {
+      "ts": "2026-12-13T22:21:59Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
     }
   ]
 }

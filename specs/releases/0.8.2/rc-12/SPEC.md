@@ -1,0 +1,289 @@
+# SPEC — Release: 0.8.2, candidate 12 (the gaps before 1.0: weights, native dates and decimals, nullable fk, the writer contract)
+
+**Status:** Draft
+**Release ID:** 0.8.2
+**Owner:** dd-product-engineer
+**Opened:** 2026-12-13
+**Origin:** backlog:fractional-weights-alias-sampler,native-datetime-output,nullable-fk,decimal-money-columns,dates-time-directives-perf
+
+- Sources: the pre-SPEC record `.dadaia/reports/rand-engine/2026-12-13T202226Z-main-thread-grill-rc12-gaps.md` (picked set, positions G1-G5, operator rulings 28-35, main-thread rulings B1-B16; a B ruling holds wherever it and a G position or the as-is disagree); operator rulings 25-27 in `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md` ("Operator rulings at closure"); the as-is review `.dadaia/reports/rand-engine/2026-12-13-dd-sw-engineer-sr-rc12-asis.md` (read at `e563b87`; "as-is §n"); the researchers' findings `2026-12-13-dd-researcher-rc12-asis.md` and `2026-12-13-dd-researcher-rc12-web-practice.md` (URLs there); intake records of `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md` ("intake n").
+- Operator demands outside the backlog, verbatim (2026-12-13): ruling 25 (intake 340) "… Movo o lock para pandas 3? A perna do CI fixada em pandas 2.2.0 continua guardando o piso; nenhum gate é adicionado e a suíte é a mesma." → "Mover para pandas 3 (Recommended)"; ruling 26 (intake 236, 237) "… Para a 1.0, fecho isso no rc-12: modo desconhecido é recusado com erro e o overwrite apaga só os arquivos que o próprio writer produz?" → "Fechar os dois na 1.0 (Recommended)"; ruling 27 (intake 352) "… Reescrevo a regra no rc-12 para 'a mensagem não começa com o caminho' e devolvo os nomes a essas duas mensagens?" → "Reescrever a regra (Recommended)"; ruling 31, quoted under FR85; the record pass (FR87): no operator words beyond rulings 26 and 27; its records are the main thread's picks, and a record below HIGH becomes work only when the operator names it (intake header), which the approval of this SPEC does.
+- Constitution invariant 12, approval by name: ruling 30 names `gen_distincts_prop` and `gen_dates` → "Aprovar as duas (Recommended)"; ruling 35 names `gen_distincts_map_prop` → "Aprovar (Recommended)". `SparkCore.gen_distincts_prop` (`rand_engine/core/_spark_core.py:80-82`, the same list expansion) is read as covered by ruling 30's name (main-thread reading, grill record). `_alias_draw` is a 0.7.0 helper, not v0.6.4 code; ruling 34 approves its rebuild. No other `gen_*` body, no `StreamHandler` body and no `SparkCore.gen_ints` body changes (B6, B7).
+- rc-12 owns FR78–FR88. Vehicle (operator, 2026-12-08): nothing is published before 1.0.0; `pyproject.toml` stays `0.8.2`; CHANGELOG under `## [Unreleased]`; user-facing text names 1.0 as the version that carries the break.
+
+## Bug window review
+
+Prior candidate: rc-11, whose review judged two fixes KEEP (`fef34b4`, `cdd255e`). `git log -E --grep '^(fix|refactor)\(bugs\): ' 193b515..HEAD` prints four fix commits: `fef34b4` and `cdd255e`, judged by rc-11, and two since rc-11's define (`4a9d019`, 2026-12-08), `9c3b93a` and `1389167`. `9c3b93a` is an ancestor of `4a9d019` only because rc-11's `wt-rc` was rebased onto the work branch after its lane landed (2026-12-13T05:26Z); rc-11's review did not judge it.
+
+| bug | RED test | fix | pattern hit | verdict | why |
+|---|---|---|---|---|---|
+| `get-started-path-print-raises-on-console-encoding` (MEDIUM, caused by `0.8.0-rc1/J6.T2`) | `bab40ce` +11 in `tests/test_9_cli.py`; `596f7aa` pins the test stream's newline and codec (ruling A35), no existing assert touched | `9c3b93a` REBUILD, `rand_engine/cli.py` +1: `main` sets stdout's `errors="backslashreplace"` once for every verb | none (the `getattr` no-op for a stream without `reconfigure` is not a test-value case; intake 391 restates it as a plain `if`) | KEEP | the property lives on the one stream every verb prints through, not on one print; no child bug since: `generate-depth-test-red-on-python-3-14` touches the same test file with its own cause (`0.8.2-rc11/J4.T2`); the uncovered `generate` partition is intake 400 (AC87.13) |
+| `generate-depth-test-red-on-python-3-14` (HIGH, caused by `0.8.2-rc11/J4.T2`) | the fix is the test change itself (shape 3) | `1389167` REBUILD of the depth partition of `test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line`, +8/−4: `json.loads`, the stdlib boundary, raises `RecursionError` on a valid document (ruling A37) | a test the fix changed | KEEP | the false premise (a fixed depth is every CPython's limit) leaves; every assert stays (exit 1, one `error:` line, nothing written); the mock is at a boundary; intake 411 records what it no longer proves |
+
+- Open, outside this candidate: `sibling-gate-fails-on-runner-noise` (MEDIUM; operator ruling 32 removes the gate in its own hotfix lane, B10) and the code-scanning false positive on a test helper of `tests/test_1_dataset.py` (registered now, same lane); `setuptools-ghsa-xmj3-open-on-master` (CRITICAL, default branch only, closes at the 1.0.0 promote). Their fixes are judged by the next candidate's window.
+- Units this candidate REBUILDs carry bug chains the as-is §1 judges, not this window: the writers' `_remove` (`bde99e5`, child intake 266: a symptom patch, FR83 removes the cause), the weights validator (`449bbc8`), the date-bound chain on `gen_dates`.
+
+No fix is judged REBUILD; no bug is proposed.
+
+## 1. Problem
+
+- `weighted_choice` and `weighted_choice_map` refuse a fractional weight (`spec_validator.py:224-226`) and expand a list of sum(weights) items (`_np_core.py:226-228`, `_spark_core.py:80-82`, `_py_core.py:59-66`): a weight of 10**9 builds 10**9 items (ruling 30's probe). `_alias_draw` draws twice per row (`_np_core.py:66,68`), so `poisson` and `zipf` are outside ADR 0004's chunk guarantee.
+- No column is a real date, instant or exact decimal: `date_text` is text, `epoch_seconds` an int64, money a float64.
+- An fk refuses `null_rate` (`spec_validator.py:408-412`), though a child row without a parent is legal SQL (PostgreSQL docs, web practice §3).
+- `date_text` with time directives runs about 14x slower than date-only (ruling 30: 3.35 against 47.1 million rows/s at 1M rows).
+- A writer stores any mode string (`writer.py:69`) and treats it as overwrite; overwrite empties the whole folder (`_writer_batch.py:98-112`, `_writer_stream.py:109-112`); two destination shapes leak raw OS errors (intake 267, 268).
+- The local `verify:` runs pandas 2.2.3 while 11 of 12 CI legs run pandas 3 (intake 340).
+- `integer` without `int_type` is int32 on NumPy and int64 on Spark (`catalog.py:142`).
+- The record rule of rc-11 (AC75.5) took the names out of two messages (intake 352); five fix texts are false (386-388, 393, 396); rc-11's reviews left records for this candidate.
+
+## 2. Measurable goals
+
+- A weight of 10**9 draws 1000 rows with a traced peak below 1 MiB on NumPy (AC78.3); fractions validate on both engines.
+- `date`, `timestamp` and `decimal` read back with their native type from Parquet and pandas and in the one text form from CSV, JSON, SQLite and `stream_dict` (FR79, FR80).
+- 0 non-null orphan fks read back from files for a nullable fk (AC81.2).
+- `date_text` with `%Y-%m-%d %H:%M:%S` at 1M rows: about 6x today's tree (as-is §3e: 0.238 s to about 0.040 s; probe env Python 3.12.3, NumPy 2.1.1, pyarrow 23.0.1), with every seeded value unchanged (FR82).
+- The code set stays the 18 codes; `rand_engine.__all__` keeps its five names; no new runtime dependency.
+- `python -m pytest -q -p no:cacheprovider tests/` passes on pandas 3; no test or assert is removed or skipped but the rows of "Asserts this candidate changes".
+- Net hand-written lines are reported per directory at closure (`git diff --numstat`); the as-is estimates (unmeasured): `core/` about +10, `validators/` about −5, `main/` about +20, `file_handlers/` about −3, `tests/` about +250, `docs/` about +30.
+
+### Wave ranking (B13, B14)
+
+| wave | work | FRs |
+|---|---|---|
+| 0 — dev loop | the lock, alone, so every later tree is cut on it | FR84 |
+| 1 — shared foundation | writers; validator records; CLI and scripts records | FR83, FR86, FR87 |
+| 2 — features | weights and the sampler (with `gen_distincts_map_prop`); `gen_dates`; native types; nullable fk (merge order on `_np_core.py`: weights, dates, types) | FR78, FR82, FR79, FR80, FR81 |
+| 3 — promote-facing | Spark `integer`; then docs, skill, `llms.txt`; the reconcile | FR85, FR88 |
+
+At most eight tasks per job, one behaviour per job, at most four agents at once (B14).
+
+## 3. Non-goals
+
+The scope edge as the record states it: a seed for ordinary Spark columns (ADR 0003; intake 300 is text only); the chunk study, the memory budget and the stream rate (next candidate); the docs restructure and the benchmark page (the one after). Also out: the sibling gate and the code-scanning finding (their hotfix lane, B10); a sub-second `timestamp` draw (B4; additive later); `null_rate` on a Spark fk (B11); `anomaly_rate` and `anomaly_values` on the three new methods (B16); the `ignore` and `errorifexists` modes (G1; adding a mode after 1.0 is additive); a `precision` parameter on `decimal`; any `gen_*` body but the three named in the Origin.
+
+## 4. Requirements
+
+Every ruling cited is quoted in the Origin, under its FR, or in the grill record; each decision is labelled "operator ruling", "main-thread ruling B<n>" or "agent default, unruled".
+
+### FR78 — Fractional weights on one sampler
+
+Operator's words: backlog provenance (grill 2026-10-31): A "Pesos fracionários (Recomendado), Data e hora nativas (Recomendado), fk que aceita nulo (Recomendado), Decimal / dinheiro (Recomendado)"; ruling 30: "`gen_distincts_prop`: aceitar pesos fracionários sem montar a lista de soma(pesos) itens …, sorteando um número por linha; os valores com seed de `weighted_choice` mudam uma vez, antes da 1.0." → "Aprovar as duas (Recommended)"; ruling 33: "… `weighted_choice` passa a sortear pelo amostrador alias, um número por linha. … Fico com um único caminho e aceito esse custo nessa linha (ela sai da comparação com a 0.8.1 até existir a tag 1.0.0)?" → "Um caminho, aceitar o custo (Recommended)"; ruling 34: "… reconstruo `_alias_draw` com um número por linha: `poisson` e `zipf` ficam ~10% mais lentos …, os valores com seed dos dois mudam uma vez, antes da 1.0, e `poisson` ganha a garantia de lote. Aceita?" → "Um amostrador só (Recommended)"; ruling 35: "Aprova eu alterar `gen_distincts_map_prop` para os dois métodos ponderados terem a mesma regra de pesos (frações aceitas, sem lista)?" → "Aprovar (Recommended)".
+
+- D78.1 (agent default, unruled: G2 as as-is §3a states it): a weight is a finite `int` or `float`, not a `bool`, not negative; at least one is positive; their sum is finite; weights are relative and the library normalises them (Python `random.choices`, Snowfakery, dbldatagen; web practice §4). One rule for `weighted_choice` `weights` and the pairs of `weighted_choice_map` `map` (B3), on both engines.
+- D78.2 (main-thread ruling B2, operator ruling 34): `_alias_draw` is rebuilt to one uniform number per row and is the one sampler of `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf`; no engine builds a list of sum(weights) items; Spark draws one `rand()` per row against the cumulative weights (as-is §3a).
+- D78.3 (B2): `poisson` joins the chunk-invariant methods; `zipf` does not (its tail draws a data-dependent count). Agent default, unruled: `date`, `timestamp` and `decimal` join (one values draw per row, as `epoch_seconds` and `integer`); if the RED test refutes one, the implementer stops and the main thread asks. The correlated methods, `weighted_choice_map` included, stay outside until a SPEC measures them.
+- D78.4 (B1, ruling 33): the `weighted_choice` rows leave the base comparison of `benchmarks/speed.py` until the 1.0.0 tag is the base: one named set, stated in the rendered benchmark page, deleted by the first candidate after the tag. If the `weighted_choice_map` row, or any other row, measures above 1.3x its base, the implementer stops and the main thread asks the operator.
+
+- AC78.1 (unit, the corpus, `tests/test_1_spec_validator.py`): `{"a": 0.25, "b": 0.75}`, `{"a": 1, "b": 0.5}` and `{"a": 0, "b": 2.5}` get no record on NumPy or Spark, for `weighted_choice` and as `weighted_choice_map` pairs; each exactly one record at `<c>.weights` (`<c>.map` for the map): a `bool` or text weight `wrong_type`; a negative, NaN or infinite weight `out_of_domain`; all zero `out_of_domain`; `{"a": 1e308, "b": 1e308}` `out_of_domain`.
+- AC78.2 (unit, `tests/test_0_np_core.py`, `tests/test_0_py_core.py`): at 10^4 rows, seed 42, weights `{"a": 0.1, "b": 0.3, "c": 0.6}`: each value's frequency is within 4 sigma of its share, for `gen_distincts_prop` and `gen_distincts_map_prop`; a zero-weight value never appears.
+- AC78.3 (unit, same files): weights `{"a": 10**9, "b": 1}` draw 1000 rows with a `tracemalloc` peak below 1 MiB, for both NumPy weighted methods; on Spark (`tests/test_0_spark_core.py`) the same weights collect 10 rows.
+- AC78.4 (unit, `tests/test_0_np_core.py`): the seeded values of `gen_distincts_prop`, `gen_distincts_map_prop`, `gen_poisson` and `gen_zipf` equal an oracle written in the test from NumPy primitives, calling no `rand_engine` function, that states the one-uniform alias rule of the PLAN; the re-pins of "Asserts this candidate changes" come from it; the existing `poisson` and `zipf` pmf tests (`test_poisson_support_and_pmf_within_four_sigma`, `test_zipf_support_and_pmf_within_four_sigma`, `test_zipf_heavy_tail_is_exact_beyond_any_table`) pass unchanged.
+- AC78.5 (unit, `tests/test_2_data_generator.py`): the chunk test (ten `get_df` of 100 rows equal one of 1000, values, nulls and anomalies) covers the thirteen methods plus `poisson`, `date`, `timestamp`, `decimal`; `zipf` is not asserted.
+- AC78.6 (unit, `tests/test_benchmarks.py`): a head row of the named set at 2x its base passes `compare`; the same ratio on a row outside it fails; the set holds exactly the `weighted_choice` rows at 1M and 10M.
+- AC78.7 (no test; a read): `docs/1_DATA_GENERATOR.md` and `docs/errors.md` state the weight rule of D78.1 (as-is: `docs/1_DATA_GENERATOR.md:89`, `docs/errors.md:126` say int-only); `docs/compatibility.md` "Move from 0.8 to 1.0" says the seeded values of `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` change once, integer weights included.
+
+### FR79 — `date` and `timestamp`, native columns
+
+Operator's words: backlog provenance "Data e hora nativas (Recomendado)"; ruling 28: "… hoje `date_text` devolve texto e `epoch_seconds` devolve inteiro; não existe coluna de data de verdade. Crio dois métodos novos, `date` (o dia) e `timestamp` (o instante, em microssegundos, UTC), que saem como tipo nativo no pandas, no Parquet e no Spark, e mantenho `date_text` para quem quer texto formatado?" → "Dois métodos novos (Recommended)".
+
+- D79.1 (ruling 28; B4): `date` and `timestamp` take `epoch_seconds`'s parameters (`start`, `end`, `date_format`) and its `date_bounds` check. `timestamp` holds whole seconds: the `epoch_seconds` draw times 10^6, type timestamp in microseconds, UTC. `date` is that draw's UTC day. `date_text` stays.
+- D79.2 (agent default, unruled: G4): on pandas, Arrow-backed dtypes `date32[day][pyarrow]` and `timestamp[us, tz=UTC][pyarrow]` (pandas has no native date dtype; one family with `string[pyarrow]`).
+- D79.3 (B5, B6; the form: agent default, unruled): one text form for the native columns, produced by one helper and written by CSV, JSON lines, SQLite (TEXT) and `stream_dict`: Arrow's string cast, probed on this tree: `2024-01-02`, `2024-01-02 03:04:05.000000Z` (RFC 3339 §5.6 allows the space), `12.30`. `stream_dict` calls the helper in `data_generator.py` before `StreamHandler.convert_dt_to_str`, whose body stays.
+- D79.4 (B9, rulings 28 and 29): `date`, `timestamp` and `decimal` run on Spark; ordinary Spark columns stay unseeded.
+- D79.5 (B16): the three new methods take `null_rate`; `anomaly_rate` and `anomaly_values` are refused through per-method catalog data (B11's), so a spec that validates generates (invariant 3).
+
+- AC79.1 (unit, `tests/test_1_catalog.py`): the catalog holds `date` and `timestamp` with exactly `start`, `end` (text, required) and `date_format` (text, default `%Y-%m-%d`), engines NumPy and Spark; every `date_bounds` corpus row of `epoch_seconds` gives the same code and path for each.
+- AC79.2 (unit, `tests/test_2_data_generator.py`): for one spec key and seeds 1 and 42, 10^4 rows, bounds `2020-01-01`..`2025-12-31` and `1901-01-01`..`1969-12-31`: `timestamp` equals `epoch_seconds` times 10^6 as int64 microseconds and `date` equals `epoch_seconds // 86400` as days since 1970-01-01.
+- AC79.3 (unit, same file): `get_df().dtypes` are `pd.ArrowDtype(pa.date32())` and `pd.ArrowDtype(pa.timestamp("us", tz="UTC"))`; with `null_rate` 0.2 the null rows are `pd.NA` and the others keep AC79.2's values.
+- AC79.4 (integration, `tests/test_5_files_write_batch.py`, read back in `tmp_path`): Parquet read with `pyarrow.parquet.read_table` has fields `date32[day]` and `timestamp[us, tz=UTC]` equal to `get_df()`; CSV, JSON lines and SQLite hold D79.3's text (SQLite declared type TEXT); a null is an empty CSV field, JSON `null`, SQLite `NULL`.
+- AC79.5 (unit, `tests/test_6_stream_objects.py`): `stream_dict` records hold D79.3's text and `None` for a null.
+- AC79.6 (unit, `tests/test_3_spark_generator.py`): `SparkGenerator` gives `DateType` and `TimestampType`; under session time zones `UTC` and `America/Sao_Paulo`, every timestamp's epoch second lies in `[start, end)` and every date in `[start, end)` by UTC day.
+- AC79.7 (unit, the corpus): `anomaly_rate` or `anomaly_values` on `date` or `timestamp` is `unknown_param` at that key on both engines; `null_rate` is accepted on NumPy and `unknown_param` on Spark, as every Spark modifier.
+- AC79.8 (unit, `tests/test_benchmarks.py` and `tests/test_2_data_generator.py`): the benchmark inventory has `date` and `timestamp` rows at 1M and 10M; `GOLDEN_SHA256` has seed-42 goldens for both.
+
+### FR80 — `decimal`, exact
+
+Operator's words: backlog provenance "Decimal / dinheiro (Recomendado)"; ruling 29: "… hoje um valor em dinheiro só sai como `float` (float64, aproximação binária). Crio um método novo `decimal` (com `min`, `max` e o número de casas `scale`) que sai exato no pandas (Arrow decimal128), no Parquet (DECIMAL) e no Spark (DecimalType), e deixo `float` como está?" → "Método novo decimal (Recommended)".
+
+- D80.1 (ruling 29; agent default, unruled: types and default): `min`, `max` are numbers (int or float, as `float`'s); `scale` an int from 0 to 18, default 2. A value is `k * 10**-scale` with `k` an integer between the bounds rounded inward from their shortest decimal text (`float_lattice_bounds`), both ends inclusive; no float is computed on the way.
+- D80.2 (agent default, unruled: as-is §3c): precision is derived, `max(digits of the larger bound's lattice integer, scale, 1)`; the type is `decimal128(precision, scale)`; a precision above 18 is refused. No `precision` parameter.
+- D80.3 (B5, B6): SQLite stores exact TEXT; JSON and `stream_dict` hold the text form (a JSON number would drop the scale).
+
+- AC80.1 (unit, `tests/test_1_catalog.py`, the corpus): the catalog holds `decimal` with `min`, `max` (number, required), `scale` (int, default 2), engines NumPy and Spark. Each exactly one record: `scale` 19 or −1 `out_of_domain` at `<c>.scale`; `scale` 1.5 or `True` `wrong_type` there; `min` 0, `max` 10**17, `scale` 2 (precision 20) `out_of_domain` at `<c>.max`; `min` 0.001, `max` 0.009, `scale` 2 (no lattice point) `out_of_domain` at `<c>.max`; `min` above `max` `out_of_domain` at `<c>.max`; on Spark only, a lattice width above 2**53 `out_of_domain` at `<c>.max`.
+- AC80.2 (unit, `tests/test_0_np_core.py`): `min` 0, `max` 1000, `scale` 2 gives type `decimal128(6, 2)` and `decimal.Decimal` values with exponent −2 within the bounds; `min` −0.05, `max` 0.09 gives `decimal128(2, 2)`; `min` 0, `max` 0.03 at 10^4 rows gives exactly the values `0.00, 0.01, 0.02, 0.03`.
+- AC80.3 (unit, same file): `min` 0, `max` 10**15, `scale` 2 gives `decimal128(18, 2)` and over 10^4 rows the hundredths take more than 8 distinct values (float64 spacing at 10^15 is 0.125, so a float on the way gives at most 8).
+- AC80.4 (integration, `tests/test_5_files_write_batch.py`, `tests/test_6_stream_objects.py`): pandas dtype `pd.ArrowDtype(pa.decimal128(p, s))`; Parquet read with `pyarrow.parquet.read_table` keeps `decimal128(p, s)` and the values; CSV, JSON lines, SQLite (TEXT) and `stream_dict` hold the text with exactly `scale` digits (`"12.30"`); nulls as in AC79.4.
+- AC80.5 (unit, `tests/test_3_spark_generator.py`): `SparkGenerator` gives `DecimalType(p, s)` with values on the lattice and within the bounds.
+- AC80.6 (unit, the corpus; B16): the modifiers as AC79.7.
+- AC80.7 (unit): benchmark rows `decimal` at 1M and 10M; a seed-42 golden in `GOLDEN_SHA256`.
+
+### FR81 — An fk that accepts nulls (`DataGenerator` only)
+
+Operator's words: backlog provenance "fk que aceita nulo (Recomendado)"; outcome: "an fk column accepts null_rate, so a child row may have no parent. Lands with a 1M/10M benchmark row and seeded goldens (ADR 0003)."
+
+- D81.1 (main-thread ruling B11; G3 withdrawn for Spark): `null_rate` on an fk is accepted by `DataGenerator.from_dataset`; Spark keeps the refusal (no Spark column takes a modifier; keys come from a non-nullable `mapInPandas` schema). `anomaly_rate` and `anomaly_values` stay refused on an fk. The guarantee: every non-null fk value exists in its parent.
+- D81.2 (B11): which modifiers a method refuses is per-method catalog data (pk: the four keys; fk: the anomaly keys; correlated methods: the three modifiers; the new methods: the anomaly keys); `_excluded` names no method.
+- D81.3 (agent default, unruled): the benchmark row is the `fk` row with `null_rate` 0.1, judged as a modifier row; the seeded golden is a pinned literal re-derived from `Keys.gen_fk` and the column's null stream (ADR 0004), since `GOLDEN_SHA256` omits keys.
+
+- AC81.1 (unit, the corpus): `au_null_rate_on_fk` gets no record on NumPy; on Spark it keeps `unknown_param` at its `null_rate` path; `rl_anomaly_values_on_fk` and the anomaly-rate twin keep `unknown_param` on both; a grep: `_excluded` in `spec_validator.py` holds no method name.
+- AC81.2 (integration, `tests/test_8_consistency.py`, read back from Parquet and CSV in `tmp_path`): `customers` 1000 rows, `orders` 5000 rows with an fk referencing `customers.customer_id` and `null_rate` 0.2, seed 1 and seed `None`: every non-null order fk is in the customer pk set; with seed 1 the null count equals the oracle's null-mask count and the non-null rows hold the values the same dataset without `null_rate` gives at those rows.
+- AC81.3 (unit, `tests/test_3_spark_generator.py`): that document on `SparkGenerator.from_dataset` raises `SpecValidationError` with `unknown_param` at `tables.orders.columns.customer_id.null_rate`; the record's `fix` names `DataGenerator.from_dataset`, and the same document builds there (the fix applied).
+- AC81.4 (unit, same consistency file): the first 8 values of that fk at seed 5 equal a literal holding `None`s, derived from the oracle; every fk assert of the file without `null_rate` keeps its assert line.
+- AC81.5 (unit, `tests/test_benchmarks.py`): the modifier rows hold the `fk` with `null_rate` at 1M and 10M.
+
+### FR82 — `date_text` with time directives at the date-only speed class
+
+Operator's words: backlog `dates-time-directives-perf` (operator, 2026-11-11: "Ratify as proposed (Recommended)"); ruling 30: "`gen_dates`: formato com hora é hoje ~14x mais lento que só data (medido em 1 M de linhas: 3,35 contra 47,1 milhões de linhas/s), por causa de um laço por linha." → "Aprovar as duas (Recommended)".
+
+- D82.1 (as-is §3e): the cause is full-width arithmetic over every row (unit conversions, field arrays, 14 digit columns), not a Python loop; the date-only path renders each distinct day once. `gen_dates` renders each run of directives once per distinct day or second of day and gathers; the date-only shortcut folds into the same function; when the distinct count exceeds the rows, it formats directly.
+- D82.2 (agent default, unruled): the speed target is a number read from the benchmark artifact, not a gate: about 6x today's tree at 1M rows (as-is §3e: 0.238 s to about 0.040 s, 4.2 to about 24 rows/µs, probe env above).
+
+- AC82.1 (unit, `tests/test_2_data_generator.py`, `tests/test_0_np_core.py`): `test_golden_seeded_output[date_text]` and `test_gen_dates_equals_per_row_utc_strftime` pass with literals unchanged; the latter gains the formats `%Y-%m-%d %H:%M:%S`, `%H:%M`, `%d/%m/%Y %H`, `%Y%m%d%H%M%S` over `1901-01-01`..`2300-12-31` and `1969-12-31`..`1970-01-02`, and a size below the distinct count; each equals the per-row UTC `strftime`.
+- AC82.2 (unit, `tests/test_benchmarks.py`; the speed: a read of `docs/benchmarks.json` at closure): the inventory gains a `date_text` row with `date_format` `%Y-%m-%d %H:%M:%S` at 1M and 10M; it passes the existing 1.3x base gate; the closure summary quotes its measured speed beside D82.2's target.
+
+### FR83 — The writer contract: two modes, overwrite removes only the writer's files
+
+Operator's words: ruling 26 (Origin).
+
+- D83.1 (agent default, unruled: G1): the modes are exactly `overwrite` (default) and `append`, on every format and on `start`; any other value is refused by `FileWriter.mode()` with `RandEngineError`; the SQLite-only check leaves.
+- D83.2 (B12): a writer owns, per shape: a single file, its path; a `numFiles` folder, the files named `part_<8 hex>-<4 hex>-<4 hex>.<ext>` with the current extension; a stream folder, `part-<uuid4>.<ext>`; SQLite, the table named by `table`. One matcher decides it. Overwrite of a folder puts the new parts in place, then removes the regular files it owned before; every other entry stays (a foreign file, a subfolder, a link, a part of another extension). A stream `start` in overwrite removes its owned parts before the first microbatch. A symlinked destination folder is written into, never replaced. A folder overwrite is not atomic (a crash can leave old parts beside new) and the docs say so; a single-file overwrite stays atomic.
+- D83.3 (main-thread ruling, record "Answered via inspection", intake 267, 268): a destination of the wrong shape is refused with `RandEngineError` by one helper, before anything is written; an operating-system failure (permission, disk) stays `OSError` (`docs/errors.md:6-11`).
+
+- AC83.1 (unit, `tests/test_5_files_write_batch.py`, `tests/test_5_files_write_stream.py`): `mode(m)` raises `RandEngineError` for `ignore`, `errorifexists`, `apend`, `replace`, `""`, `None`, on the batch and the stream writer, and the destination does not exist after; `overwrite` and `append` are accepted for csv, json, parquet and sqlite; a grep: `_writer_batch.py` holds no mode check.
+- AC83.2 (unit, batch file): a `numFiles=2` overwrite onto a folder holding two earlier parts, `keep.txt`, `part_original.csv`, a subfolder with a file, a link and a part of another extension leaves exactly the two new parts plus every foreign entry byte for byte; the read-back has the asked rows; `append` keeps the earlier parts.
+- AC83.3 (unit, stream file): the same for `start` and its `part-<uuid4>` names.
+- AC83.4 (unit, batch file): a `numFiles` overwrite onto a symlinked folder keeps the link, writes its parts into the target and keeps the target's foreign file.
+- AC83.5 (unit, both files): `numFiles` onto a regular file (both modes), a single-file save onto a folder and `start` onto a regular file each raise `RandEngineError` and leave the destination unchanged byte for byte.
+- AC83.6 (unit, batch file): a SQLite overwrite replaces only its table; another table of the same database keeps its rows.
+- AC83.7 (no test; a grep, intake 266): `shutil.rmtree` and `os.rmdir` under `rand_engine/file_handlers/` act only on the writer's own staging folder; `_remove` and `_commit_directory` are gone.
+- AC83.8 (no test; a read): `docs/3_WRITING_FILES.md`, `writer.py` (`mode()` docstring), `_writer_stream.py:72` and the `save()` and `start()` Raises sections state D83.1-D83.3, the non-atomic folder overwrite included (as-is §3f: `docs/3_WRITING_FILES.md:68,70-71,128,130-131`, `writer.py:48-49` become false); `docs/compatibility.md` "Move from 0.8 to 1.0" gains the closed modes, what overwrite now leaves and the three refusals.
+
+### FR84 — The lock on pandas 3
+
+Operator's words: ruling 25 (Origin); "The verify duration on pandas 3 is measured and recorded when the lock moves."
+
+- D84.1 (B13): the lock job runs first and alone (wave 0); its hand-back records the `verify:` duration on pandas 3.
+- D84.2 (as-is §3g): constitution invariant 11 asks nothing: the range `pandas >=2.2,<4` (`pyproject.toml:42-44`, Tech Stack `ARCHITECTURE.md:22`) does not change and the Tech Stack names no lock version; CI legs install by fresh resolve, and the Ubuntu 3.11 leg keeps the 2.2.0 floor.
+
+- AC84.1 (no test; a diff): `poetry.lock`'s `pandas` block names a 3.x version, only it and the blocks it drags change; `git diff` of `pyproject.toml` and `.github/workflows/` against the base is empty.
+- AC84.2 (no test; the hand-back and the closure summary): the `verify:` line exits 0 with pandas 3.x in the shared venv; its measured duration is recorded beside the last pandas 2.2.3 `verify:` duration, each with its log path.
+
+### FR85 — `integer` is int32 by default on both engines
+
+Operator's words: ruling 31: "… sem `int_type`, o DataGenerator devolve int32 e o SparkGenerator devolve int64 (bigint), então o mesmo spec gera schemas diferentes nos dois. Unifico o padrão em int32 nos dois? No DataGenerator nada muda; no Spark a coluna padrão passa de bigint para int, e quem precisa de 64 bits escreve `int_type: int64`." → "int32 nos dois (Recommended)" (measured: int64 takes 76 MiB against 38 MiB at 10M rows).
+
+- D85.1 (B7): the default comes from one authority, the `NPCore.gen_ints` signature, filled by `SparkGenerator.get_df`; `SparkCore.gen_ints` is untouched; the catalog's Spark `defaults` overlay and its merge (`catalog.py:142`, `spec_validator.py:495`) leave.
+- D85.2 (agent default, unruled: G5): a bound outside int32 without `int_type` is refused with a fix that names `int_type`.
+
+- AC85.1 (unit, `tests/test_3_spark_generator.py`): no `int_type` gives `IntegerType`; `int_type: "int64"` gives `LongType`; NumPy stays int32 (`tests/test_1_catalog.py:133,226` unchanged).
+- AC85.2 (unit, the corpus): `au_int32_overflow` gets `out_of_domain` at `a.max` on Spark too; on both engines its `fix` names `int_type`, and with `int_type: "int64"` applied the spec gets no record.
+- AC85.3 (no test; a grep and a diff): no `defaults` key in the catalog and no defaults merge in `spec_validator.py`; `git diff` of `SparkCore.gen_ints` is empty.
+- AC85.4 (no test; a read): `docs/2_SPARK_GENERATOR.md:92`, `skills/rand-engine/SKILL.md:101` and `docs/compatibility.md` ("Move from 0.8 to 1.0") state the int32 default.
+
+### FR86 — The record rule and true fix texts
+
+Operator's words: ruling 27 (Origin).
+
+- D86.1 (ruling 27): no record's `message` starts with its `path` (a record with an empty path is exempt); one test judges every emitter: `check`, `check_dataset`, `RandSpecs.from_schema`.
+- D86.2 (agent default, unruled): a fix is true when the spec with the fix applied gets no record; each fix test holds the corrected spec and asserts the fix field names the key it changes.
+
+- AC86.1 (unit, `tests/test_1_spec_errors.py`): over the wrong corpus on both engines, the dataset corpus and the `from_schema` refusals (intake 386: an override naming no field), no record's message starts with its path.
+- AC86.2 (intake 352; unit, same file): the `duplicate_output` record's message holds the duplicated output name and the earlier column's key, and the renamed spec-level key's record holds the old key (values taken from the spec).
+- AC86.3 (intake 387; unit, `tests/test_1_dataset.py`): `{"tables": {...}, "k": 1}` gets one `unknown_param` at `k`, `column` `None`, whose message's first character is not whitespace.
+- AC86.4 (intake 388; unit, `tests/test_2_data_generator.py`): `cannot_generate` for anomaly values that cannot keep the column's dtype has a `fix` naming `anomaly_values`, and the column with values of its dtype constructs; its message does not hold the raised exception's class name; `docs/errors.md`'s first list states it.
+- AC86.5 (intake 393; unit, the corpus): the `legacy_kwargs` fix of the 0.8 fk (`rl_legacy_kwargs_on_a_0_8_fk`) names `references`, and the dataset it describes gets no record from `check_dataset`.
+- AC86.6 (intake 396; unit, the corpus): on Spark, `null_rate`, `anomaly_rate`, `anomaly_values` or `apply` on a `pk` has a fix that does not name `DataGenerator`, and the spec without the key gets no record; an anomaly key on an fk the same; `apply` on an fk names `DataGenerator` and the spec builds there; `null_rate` on an fk: AC81.3. `docs/errors.md:117` follows the code.
+
+### FR87 — The record pass
+
+Operator's words: none beyond rulings 26 and 27 (Origin). Each line: intake record, then its AC. 266-268 are AC83.5 and AC83.7; 386-388, 393, 396 are FR86; 312 is closed with no work (B15: rc-11's `327ff3a`, `999298b` removed the cause; a message pin is not written).
+
+- AC87.1 (300; no test, a read): `docs/2_SPARK_GENERATOR.md` and `docs/compatibility.md` say a Spark seed reproduces `pk` and `fk` only, `date`, `timestamp` and `decimal` included among the unseeded columns.
+- AC87.2 (363; unit, `tests/test_8_consistency.py:206`): the stream half of `test_event_time_fk_is_seeded_and_continuous_through_parts_and_streams` streams from a copy of the dataset whose `orders` table has `rows` 2, so its records cross microbatches; with `stream_dict`'s `offset += size` set to `offset += 0` it fails (the reviewer's revert check).
+- AC87.3 (365; no test, a grep): one attribute name marks a `from_dataset` generator in `data_generator.py` and `spark_generator.py`.
+- AC87.4 (366; no test, a grep; agent default, unruled: as-is keeps it, rc-11 PLAN §2.1 allows the splat): `references` is matched by name only at the two sites intake 366 names; no new site.
+- AC87.5 (371; drift test, a grep): the table-name pattern is one constant of `rand_engine/validators/dataset.py`, imported by `scripts/catalog_artifacts.py`; the generated schema is byte-identical.
+- AC87.6 (372; integration, `tests/test_9_cli.py`): a refused file stem (`CON.json`, `orders.v2.json`) prints the record the dataset check gives a table of that name, and the device and alphabet cases have different `fix` fields.
+- AC87.7 (375; integration, same file): `[1, 2]`, `null`, `{}` and `{"tables": []}` without `--rows` exit 1 with one line per record of `check`; a valid column map without `--rows` still exits 2.
+- AC87.8 (376; integration, same file): every refused-run test asserts the out directory does not exist; `git grep -n "iterdir()) == \[\]" tests/test_9_cli.py` prints nothing.
+- AC87.9 (379; unit, `tests/test_docs.py`): a derivation partition with `columns` made optional in `TABLE` flips the schema's `required` and `TableSpec`'s `Required` together; `types()` overlays only the value type.
+- AC87.10 (382; integration, `tests/test_9_cli.py`): a file of invalid UTF-8 bytes joins the unreadable-file loop: exit 1, one `error:` line.
+- AC87.11 (391; no test, a grep): `cli.py` sets the stdout handler under `if hasattr(sys.stdout, "reconfigure"):`; the escape tests pass unchanged.
+- AC87.12 (398; agent default, unruled; contradicts the record's "imports the library inside `generate`"): no change. `rand_engine/__init__.py:3-7` imports both generators, so `import rand_engine` alone loads NumPy (probed on this tree: 0.395 s) and a lazy import in `cli.py` saves nothing; the closure summary records the `rand-engine list` start time (0.46-0.52 s, researcher's as-is §7).
+- AC87.13 (400; integration, `tests/test_9_cli.py:120`): the cp1252 console test gains `generate` with a CJK `--out`: exit 0, every table file written, the paths printed escaped.
+- AC87.14 (401, B8): the ADR of AC88.1 says the crc32 collision refusal's code is `stream_collision`.
+- AC87.15 (402; a read): ADR 0005's `measured_by` is repaired in place (`chore(adrs): repair`): 6 corpus rows on both engines plus the fix test, 13 tests.
+- AC87.16 (403; unit, `jsonschema`): the schema refuses an fk in a plain column map and a table with `rows: 2.0`, as `check` and `check_dataset` do.
+- AC87.17 (404; integration, `tests/test_9_cli.py`): `generate --rows -1` exits 1 with one `error:` line and the `--out` directory does not exist.
+
+### FR88 — Closure
+
+- AC88.1 (a read of `specs/ADRs/decisions.jsonl`): a proposed ADR, written by `dd-sw-engineer-sr` at the PLAN stage (`docs(adr): propose`), amends 0004: the one-uniform sampler of four methods, the weight domain (D78.1), the chunk-invariant list as it then stands, the values that moved once and the sentence of B8; its `measured_by` names the tests of AC78.1-AC78.5, the chunk test by its new name; `amends` is set by the main thread at acceptance (intake 345); the operator accepts it at closure.
+- AC88.2 (same): a second proposed ADR amends 0005: `null_rate` on an fk through `DataGenerator.from_dataset`, the guarantee "every non-null fk value exists in its parent", Spark's refusal; `measured_by` names AC81.1-AC81.4; accepted by the operator at closure.
+- AC88.3 (a diff read): `specs/constitution.md`'s Direction line reads the revision below, landed at the reconcile as rc-11's invariant 4 did (`99f0114`).
+- AC88.4 (a diff read): the `gen_*` bodies changed are exactly `NPCore.gen_distincts_prop`, `SparkCore.gen_distincts_prop`, `NPCore.gen_dates` and `PyCore.gen_distincts_map_prop`, each in the operator's style (2-space indentation, one-line guards); `StreamHandler` and every other `gen_*` body are unchanged.
+- AC88.5 (unit, the drift tests in `tests/test_docs.py`; a read): `docs/1_DATA_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt`, the schema and the types are regenerated by `scripts/catalog_artifacts.py`; `CHANGELOG.md` `[Unreleased]` has one bullet in the user's words per FR78-FR86, no id; every docs sentence about 0.8 or 1.0 is written after a probe on that tree (rc-10 ruling M32).
+- AC88.6 (closure memory pass, `pe`): `release.py memory` records the pass over `generation-methods`, `data-generator`, `spark-generator`, `writers-and-streaming`, `pk-fk-constraints`, `rand-spec-grammar`, `benchmarks`, `get-started-cli`, `documentation`; the five Origin entries exit as delivered to 0.8.2.
+
+Constitution, revised by this SPEC before the code (B9): the Direction line "The NumPy single-node engine comes first; `SparkGenerator` gets nothing new." becomes "The NumPy single-node engine comes first; `SparkGenerator` gets nothing new beyond the `date`, `timestamp` and `decimal` columns." Read against the rulings, no invariant's wording becomes false: invariant 4 still lists what a value depends on (a new sampler moves values, not their inputs; an fk's null mask comes from its own column stream), and its chunk clause names ADR 0004, which AC88.1 amends; invariant 5 holds (the writer still writes exactly the asked rows, format, compression and file count; files it did not write are not its output); invariant 11: D84.2; invariant 12: the Origin.
+
+## Asserts this candidate changes
+
+Each existing test or pinned literal below is re-pinned, moved or removed. **The operator's approval of this SPEC is the order for exactly these rows**; no other assert moves.
+
+| test or literal | change | ordered by | the rule after |
+|---|---|---|---|
+| `tests/test_0_np_core.py:351-370`, three `gen_distincts_prop` value pins (names say "080") | re-pinned from AC78.4's oracle; names drop "080" | rulings 30, 33 | AC78.4, the 0004 amendment |
+| `tests/test_0_np_core.py:819-822` `test_gen_distincts_prop_injected_rng_golden` | hash re-pinned | ruling 33 | AC78.4 |
+| `tests/test_0_np_core.py:566-567` `poisson`, `zipf` injected-rng hashes | re-pinned | ruling 34 | AC78.4 |
+| `tests/test_2_data_generator.py:573,574,577,584` `GOLDEN_SHA256` `poisson`, `zipf`, `weighted_choice`, `weighted_choice_map` | re-pinned | rulings 33, 34, 35 | AC78.4 |
+| `tests/test_0_py_core.py:377,415` `map_prop` value pins | re-pinned | ruling 35 | AC78.4 |
+| `tests/fixtures/f1_corpus_wrong.py:98` `au_float_weights` (`wrong_type` at `c.weights`) | moves to the right corpus | backlog "Pesos fracionários (Recomendado)", ruling 33 | AC78.1 |
+| `tests/fixtures/f2_seed_oracle.py` `THIRTEEN` and `tests/test_2_data_generator.py:823-824` (named "thirteen") | gains `poisson`, `date`, `timestamp`, `decimal`; the name drops its count | ruling 34; D78.3 | AC78.5, the 0004 amendment |
+| `tests/fixtures/f1_corpus_wrong.py:92` `au_null_rate_on_fk` | accepted on NumPy; Spark record kept | backlog "fk que aceita nulo (Recomendado)", B11 | AC81.1, the 0005 amendment |
+| `tests/fixtures/f1_corpus_wrong.py:94` `au_int32_overflow` (`spark=None`) | Spark gets `out_of_domain` at `a.max`; fix names `int_type` | ruling 31 | AC85.2 |
+| `tests/test_1_catalog.py:50` `SPARK_OVERLAY["integer"]["defaults"]` | removed | ruling 31 | AC85.3 |
+| `tests/test_3_spark_generator.py:479,487` the 2**53 width specs | gain `"int_type": "int64"` | ruling 31 | AC85.1 |
+| the Spark method-set literal of `tests/test_1_catalog.py::test_engines_name_spark_exactly_for_the_spark_methods` | gains `date`, `timestamp`, `decimal` | rulings 28, 29; B9 | the revised Direction line |
+| `tests/test_5_files_write_batch.py:764-771` params `ignore`, `errorifexists` | leave this test for AC83.1; `overwrite` stays and asserts the earlier parts gone | ruling 26 | AC83.1, AC83.2 |
+| `tests/test_5_files_write_stream.py:234` `test_overwrite_start_clears_a_folder_holding_a_subfolder` | the subfolder stays, the owned parts go; renamed | ruling 26 | AC83.3 |
+| `tests/test_5_files_write_batch.py:1195` `test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link…` | the link stays, the parts land in its target, `old.txt` stays; renamed | ruling 26 | AC83.4 |
+| `tests/test_5_files_write_batch.py:1155` SQLite `.mode("replace")` attempt | the `mode()` call moves inside `pytest.raises` | ruling 26 (G1) | AC83.1 |
+| `tests/test_1_spec_errors.py:125-129` `test_every_corpus_line_holds_its_path_exactly_once` | replaced by AC86.1's test | ruling 27 | AC86.1 |
+| `tests/test_8_consistency.py:206` `test_event_time_fk_is_seeded_and_continuous_through_parts_and_streams`, its stream half (`:220`) | streams from the 2-row copy | intake 363 (this approval) | AC87.2 |
+| `tests/test_9_cli.py:422-550`, the 8 sites `not exists() or iterdir() == []` (intake 376 counted 9 from `:400`) | `not exists()` | intake 376 (this approval) | AC87.8 |
+
+Every other fk assert keeps its line; a nullable fk adds partitions, never a `dropna()` on an existing assert (as-is §3d proposed it; it would loosen them).
+
+## Replaces
+
+- The list of sum(weights) items in `NPCore.gen_distincts_prop`, `SparkCore.gen_distincts_prop`, `PyCore.gen_distincts_map_prop`, and the int-only weight rule → one-uniform sampling of relative weights (REBUILD). Consumers: every seeded value of the two methods.
+- `_alias_draw`'s two draws per row → one uniform number per row (REBUILD); `poisson` and `zipf` seeded values move.
+- `gen_dates`'s day-index shortcut and full-width time path → one run-table lookup (REBUILD).
+- Any mode string accepted and read as overwrite, and the SQLite-only mode check → two modes refused in `mode()` (DELETE, REBUILD). Consumers: `docs/3_WRITING_FILES.md`, the skill.
+- Overwrite emptying the folder, the atomic folder swap `_commit_directory`, `_remove`/`rmtree`, the `_part_path` loop, a `numFiles` overwrite replacing a regular file or a symlinked folder → owned-file matching (DELETE, REBUILD).
+- Raw `IsADirectoryError` and `FileExistsError` on a wrong-shaped destination → `RandEngineError` (REBUILD).
+- `_excluded`'s by-name `pk` → per-method catalog data (REBUILD); an fk's `null_rate` refusal on NumPy leaves.
+- The Spark `integer` default int64 (catalog `defaults` overlay and merge) → int32 from `NPCore.gen_ints` (DELETE).
+- AC75.5's "the line holds its path exactly once" and `from_schema`'s `"{name}: "` prefixes → "the message does not start with its path" (REBUILD).
+- A `cannot_generate` message carrying the class name with no fix, and the false Spark and `legacy_kwargs` fixes → true fixes (REBUILD).
+- The int-only weight sentences of the docs → D78.1.
+
+## 5. Constraints and risks
+
+| risk | control |
+|---|---|
+| pyarrow formats a tz-aware timestamp through an IANA database Windows lacks (`file_handler.py:89-92`) | AC79.4 runs on the Windows CI legs; a red there is the red-CI loop's |
+| A folder overwrite is no longer atomic | B12 accepts it; AC83.8 documents it; a single file stays atomic |
+| Two trees on different locks flip the shared venv's pandas | B13: the lock lands alone first; later trees are cut on it |
+| `weighted_choice` is 2.3-2.7x its base at 1M | B1's named set, ruling 33; any other row above 1.3x stops the job |
+| ADR 0003 (accepted) says `SparkGenerator` gets nothing new | the Direction line is that rule's home (ADR 0003's own consequence "One home per rule"); this SPEC revises it (B9) |
+| `pandas` 2.2.3 `read_parquet` reads decimal as `object` | the floor leg reads back through `pyarrow.parquet.read_table` |
+| A Spark lattice wider than 2**53 loses exactness in `rand()` | refused on Spark (AC80.1) |
+| `setuptools-ghsa-xmj3-open-on-master` (CRITICAL) stays open on the default branch | closes at the 1.0.0 promote |
+
+## 6. Asked of the operator at approval
+
+1. The SPEC and the PLAN.
+2. The "Asserts this candidate changes" table.
+3. The revised Direction line.
