@@ -89,7 +89,7 @@ dataset = {"tables": {
     }},
 }}
 products = DataGenerator.from_dataset(dataset, "products", seed=1).get_df()
-sales = DataGenerator.from_dataset(dataset, "sales", seed=5).get_df()
+sales = DataGenerator.from_dataset(dataset, "sales", seed=1).get_df()
 
 assert sales["product_id"].isin(products["product_id"]).all()
 top_share = sales["product_id"].value_counts().iloc[0] / len(sales)
@@ -104,8 +104,9 @@ assert top_share > 1 / 200 * 10  # a few parents take most of the rows
 `child_start`, and `child_rate`. Each is a finite built-in `int` or `float` (never `bool`), and
 the rates are positive. For child row `i`, every parent born at or before that child's event time
 is eligible, inclusively. Eligibility only grows with the row index, so a table whose first child row has
-no eligible parent is refused, with `SpecValidationError` (a `RandEngineError`) naming the FK column.
-`DataGenerator` refuses when `from_dataset` builds the table; `SparkGenerator` refuses at generation.
+no eligible parent is refused, and the exception depends on the engine. `DataGenerator.from_dataset`
+raises `SpecValidationError` (a `RandEngineError`) when it builds the table. `SparkGenerator.from_dataset`
+builds the table, and its `get_df` raises `RandEngineError` (not `SpecValidationError`). Both name the FK column.
 The key calculation is stateless and supports exact large integer inputs.
 
 ```python
@@ -123,7 +124,7 @@ event_time_dataset = {"tables": {
         "method": "fk", "references": "customers.customer_id", "born_before": event_time_born_before}}},
 }}
 event_time_parents = DataGenerator.from_dataset(event_time_dataset, "customers", seed=1).get_df()
-event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=2).get_df()
+event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=1).get_df()
 try:
     DataGenerator.from_dataset({"tables": {
         "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},

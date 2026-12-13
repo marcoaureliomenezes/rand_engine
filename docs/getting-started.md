@@ -45,6 +45,37 @@ rand-engine get-started lake
 | Spark or Databricks (`databricks`) | `rand-engine get-started databricks` | `databricks-example.py` | `python databricks-example.py` | A Databricks runtime, or PySpark and Java | A native Spark DataFrame is shown with its schema | [Tutorial](tutorials/databricks.md) |
 | Faker pools (`faker`) | `rand-engine get-started faker` | `faker-example.py` | `python faker-example.py` | `rand-engine[faker]` | A 10,000-row DataFrame sampled from reproducible name, email and city pools | [Tutorial](tutorials/faker.md) |
 
+## Generate files from a JSON document
+
+`python -m rand_engine generate` writes the files of a JSON document without code. Save this dataset as `dataset.json`:
+
+```json
+{"tables": {
+  "customers": {"rows": 3, "columns": {
+    "customer_id": {"method": "pk", "start": 1},
+    "city": {"method": "choice", "values": ["Rio", "Recife"]}}},
+  "orders": {"rows": 5, "columns": {
+    "order_id": {"method": "pk", "start": 1},
+    "customer_id": {"method": "fk", "references": "customers.customer_id"}}}}}
+```
+
+Then run:
+
+```bash
+python -m rand_engine generate dataset.json --out out --seed 7
+```
+
+```text
+out/customers.parquet
+out/orders.parquet
+```
+
+- The document is a dataset (`{"tables": ...}`), which writes one file per table named `<table>.<format>`, or a column map, which writes one file named after the document's file name and needs `--rows N`. A dataset declares its rows, so `--rows` is refused for it; the two refusal messages are quoted in [Move from 0.8 to 1.0](compatibility.md#move-from-08-to-10).
+- `--out DIR` is required and is created if missing. `--format` is `parquet` (the default), `csv` or `json`. The same `--seed` writes the same files.
+- A same-named file is replaced and nothing is deleted. With `--format json` and `--out` set to the document's own folder, a column map named `spec.json` is replaced by its output, so write to another folder.
+- The document is read as JSON bytes in UTF-8, and the written files are UTF-8.
+- The exit status is 0 on success. It is 1 for a refused document, which prints its validation records on stderr, and for an unreadable or non-JSON file, which prints one `error:` line. It is 2 for a usage error.
+
 ## Agent context
 
 The sixth starter is an optional project context for an agent that uses rand-engine. It is not a runnable tutorial:

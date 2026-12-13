@@ -110,6 +110,10 @@ rand-engine get-started agent --out PROJECT
 
 It begins in 0.8.0 and does not overwrite an existing `PROJECT/AGENTS.md`; review and merge it with the project's own instructions.
 
+## Generate files from a JSON document
+
+`python -m rand_engine generate dataset.json --out DIR` writes one file per table of a JSON dataset, or one file of a column map with `--rows N`; `--format parquet|csv|json` and `--seed` are optional. The [getting-started page](https://marcoaureliomenezes.github.io/rand_engine/getting-started/#generate-files-from-a-json-document) has an example, the rules for existing files and the exit codes.
+
 ## Documentation and support
 
 Full guides and the method reference live on the [docs site](https://marcoaureliomenezes.github.io/rand_engine/). Start with [compatibility, migration and recovery](https://marcoaureliomenezes.github.io/rand_engine/compatibility/) when choosing Python or Spark, and use the [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md) or the Agent context starter for an AI agent.

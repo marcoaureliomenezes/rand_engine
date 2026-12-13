@@ -117,7 +117,7 @@ dataset = {"tables": {
 }}
 
 customers = DataGenerator.from_dataset(dataset, "customers", seed=1).get_df()
-orders = DataGenerator.from_dataset(dataset, "orders", seed=2).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=1).get_df()
 
 assert customers["customer_id"].is_unique
 assert orders["customer_id"].isin(customers["customer_id"]).all()
@@ -147,7 +147,7 @@ event_time_dataset = {"tables": {
         "method": "fk", "references": "customers.customer_id", "born_before": event_time_born_before}}},
 }}
 event_time_parents = DataGenerator.from_dataset(event_time_dataset, "customers", seed=1).get_df()
-event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=2).get_df()
+event_time_orders = DataGenerator.from_dataset(event_time_dataset, "orders", seed=1).get_df()
 try:
     DataGenerator.from_dataset({"tables": {
         "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
@@ -212,13 +212,14 @@ df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 ```bash
 rand-engine list                  # slugs and what each teaches
 rand-engine get-started lake      # writes a runnable example script; --out DIR picks the folder
+python -m rand_engine generate dataset.json --out DIR --seed 1  # a file per table; --format, --rows for a column map
 ```
 
 Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. It refuses to overwrite an existing file.
 
 ## Errors
 
-`DataGenerator` and `SparkGenerator` validate the spec on construction. `SpecValidationError` (a `RandEngineError`) collects every problem at once (with a corrected example for a missing parameter), and its footer points to the docs site. Read the whole message and fix all items before retrying.
+`DataGenerator` and `SparkGenerator` validate the spec on construction. `SpecValidationError` (a `RandEngineError`) collects every problem at once, one line per record: `<code> at <path>: <message> Fix: <fix>`, where the `Fix:` part is left out when a record has no fix. Read the whole message and fix all items before retrying.
 
 ```python
 from rand_engine.validators.exceptions import SpecValidationError
