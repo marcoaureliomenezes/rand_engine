@@ -1161,13 +1161,7 @@ def _schema() -> dict:
 
 
 def _column_schema(schema: dict) -> dict:
-  column = schema["additionalProperties"]
-  if "$ref" in column:
-    node = schema
-    for part in column["$ref"].removeprefix("#/").split("/"):
-      node = node[part]
-    return node
-  return column
+  return schema["$defs"]["column"]
 
 
 def test_schema_states_the_draft_2020_12_grammar_of_a_spec():
@@ -1291,6 +1285,85 @@ def test_schema_accepts_an_empty_apply_list_and_refuses_a_named_function_like_th
   assert validator.is_valid(empty) and not validator.is_valid(named)
   assert check(empty, "numpy") == []
   assert "apply_invalid" in [record["code"] for record in check(named, "numpy")]
+
+
+_PK = {"method": "pk"}
+
+
+def _table(**extra) -> dict:
+  return {"rows": 3, "columns": {"id": _PK}, **extra}
+
+
+
+
+# (document, accepted by the library and the schema alike); the documents whose defect lives in data a schema cannot read
+# (a reference to no table or to a non-pk, a permuted domain below rows, a device name, two names with one case or stream key,
+# a bound between two params) and `rows: 3.0`, which JSON Schema reads as the integer 3, are left out.
+DATASET_DOCS = {
+  "two_tables": ({"tables": {"customers": {"rows": 5, "columns": {"id": _PK}},
+                             "orders": {"rows": 8, "columns": {"id": _PK, "c": {"method": "fk", "references": "customers.id"}}}}}, True),
+  "table_named_method": ({"tables": {"method": _table()}}, True),
+  **{f"name_{n}": ({"tables": {n: _table()}}, True) for n in ("orders", "Order_2", "order-items", "console", "COM10")},
+  **{f"name_{i}": ({"tables": {n: _table()}}, False) for i, n in enumerate(("", "a.b", "..", "a/b", "a\\b", "a:b", "a b", "pedidos_ç"))},
+  "not_a_dict": ([1], False),
+  "no_tables": ({}, False),
+  "tables_not_dict": ({"tables": [1]}, False),
+  "tables_empty": ({"tables": {}}, False),
+  "top_key": ({"tables": {"t": _table()}, "k": 1}, False),
+  "table_not_dict": ({"tables": {"t": 3}}, False),
+  "table_key": ({"tables": {"t": _table(x=1)}}, False),
+  "no_rows": ({"tables": {"t": {"columns": {"id": _PK}}}}, False),
+  "no_columns": ({"tables": {"t": {"rows": 3}}}, False),
+  "rows_text": ({"tables": {"t": _table(rows="3")}}, False),
+  "rows_bool": ({"tables": {"t": _table(rows=True)}}, False),
+  "rows_zero": ({"tables": {"t": _table(rows=0)}}, False),
+  "rows_negative": ({"tables": {"t": _table(rows=-4)}}, False),
+  "columns_empty": ({"tables": {"t": _table(columns={})}}, False),
+  "column_no_method": ({"tables": {"t": _table(columns={"c": {"min": 1}})}}, False),
+  "references_not_text": ({"tables": {"t": _table(columns={"f": {"method": "fk", "references": 5}})}}, False),
+  "fk_parent_key": ({"tables": {"t": _table(columns={"f": {"method": "fk", "references": "t.id", "parent": _PK}})}}, False),
+}
+
+# (document, is a dataset): the `if` of the schema and `is_dataset` decide alike on each.
+DATASET_TEST_DOCS = [
+  *[(doc, True) for name, (doc, _) in DATASET_DOCS.items() if name in ("two_tables", "table_named_method", "tables_empty", "top_key")],
+  ({"tables": {"method": 5}}, True),
+  ({"tables": {"method": "pk"}}, False),
+  ({"tables": {"method": "pk", "start": 1}}, False),
+  ({"tables": 3}, False),
+  ({"tables": [1]}, False),
+  ({"id": _PK}, False),
+  ({}, False),
+  ([{"tables": {}}], False),
+  (None, False),
+]
+
+
+@pytest.mark.parametrize("doc,accepted", DATASET_DOCS.values(), ids=list(DATASET_DOCS))
+def test_schema_judges_a_dataset_document_as_check_dataset_does(doc, accepted):
+  """The schema and `check_dataset` give each document the verdict the table states."""
+  from rand_engine.validators.dataset import check_dataset
+
+  assert jsonschema.Draft202012Validator(_schema()).is_valid(doc) is accepted
+  assert (check_dataset(doc, "numpy") == []) is accepted
+
+
+@pytest.mark.parametrize("doc,expected", DATASET_TEST_DOCS, ids=range(len(DATASET_TEST_DOCS)))
+def test_schema_if_and_is_dataset_agree_on_every_document(doc, expected):
+  """The root `if` of the schema is true exactly where `is_dataset` is."""
+  from rand_engine.validators.dataset import is_dataset
+
+  assert jsonschema.Draft202012Validator(_schema()["if"]).is_valid(doc) is expected
+  assert is_dataset(doc) is expected
+
+
+def test_schema_fk_has_references_skew_and_born_before_and_no_parent():
+  """The fk branch names `references` (text), `skew` and `born_before`, and neither `parent` nor `parent_size`."""
+  branch = next(b for b in _column_schema(_schema())["allOf"] if b["if"]["properties"]["method"]["const"] == "fk")
+  props = branch["then"]["properties"]
+  assert props["references"] == {"type": "string"}
+  assert {"skew", "born_before"} <= set(props)
+  assert not {"parent", "parent_size"} & set(props)
 
 
 def _generator_copy(tmp_path) -> Path:

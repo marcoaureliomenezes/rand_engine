@@ -362,6 +362,15 @@ def test_public_export_surface_is_exactly_five_names():
     assert sorted(rand_engine.__all__) == ["DataGenerator", "RandSpec", "RandSpecs", "SparkGenerator", "SpecValidationError"]
 
 
+def test_dataset_types_are_importable_from_the_types_module_and_stay_off_the_package_surface():
+    import rand_engine
+    from rand_engine.randspec_types import DatasetSpec, TableSpec
+
+    assert set(TableSpec.__annotations__) == {"rows", "columns"}
+    assert DatasetSpec is not None
+    assert not {"DatasetSpec", "TableSpec"} & set(rand_engine.__all__)
+
+
 def test_randspec_is_importable_from_the_package():
     from rand_engine import RandSpec
 
