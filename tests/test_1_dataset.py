@@ -35,14 +35,6 @@ def test_a_two_table_document_is_accepted_and_left_unchanged(engine):
     assert doc == before
 
 
-def drop(doc, *path):
-    node = doc
-    for key in path[:-1]:
-        node = node[key]
-    del node[path[-1]]
-    return doc
-
-
 def set_at(doc, value, *path):
     node = doc
     for key in path[:-1]:
@@ -59,8 +51,8 @@ SHAPE_CASES = [
     ("top_key", {**one_table(), "k": 1}, "unknown_param", "k"),
     ("table_not_dict", {"tables": {"t": 3}}, "wrong_type", "tables.t"),
     ("table_key", one_table(x=1), "unknown_param", "tables.t.x"),
-    ("no_rows", drop(one_table(), "tables", "t", "rows"), "missing_param", "tables.t.rows"),
-    ("no_columns", drop(one_table(), "tables", "t", "columns"), "missing_param", "tables.t.columns"),
+    ("no_rows", {"tables": {"t": {"columns": {"id": PK}}}}, "missing_param", "tables.t.rows"),
+    ("no_columns", {"tables": {"t": {"rows": 3}}}, "missing_param", "tables.t.columns"),
     ("rows_text", one_table(rows="3"), "wrong_type", "tables.t.rows"),
     ("rows_bool", one_table(rows=True), "wrong_type", "tables.t.rows"),
     ("rows_float", one_table(rows=3.0), "wrong_type", "tables.t.rows"),
