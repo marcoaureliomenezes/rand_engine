@@ -127,7 +127,7 @@ else:
 - A number 0.8 did not look at. On `normal`, a `mean` or `std` that is `nan` or `inf`, or a
   `mean` too large for a float such as `10**400`, with code `out_of_domain`.
 - A modifier where the column cannot carry it. `null_rate` inside a `compose` part gets code
-  `unknown_param`; `anomaly_values` on a `pk` column gets code `key_rule`.
+  `unknown_param`; `anomaly_values` on a `pk` column gets code `unknown_param`.
 - A column name that is neither text nor an integer, such as the tuple `("a",)`, with code
   `wrong_type`.
 - On Spark, a key Spark never read and two names with the same text. The `cols` key gets code
@@ -138,8 +138,11 @@ The seed contract changes once in 1.0. Each column draws from its own random str
 its spec key, so a column's values do not change when another column is added, inserted or
 reordered. Renaming a column changes its seeded values, because its key changes. Every seeded
 `DataGenerator` value changes once, including nulls, anomalies, writer output and `stream_dict`
-output, except `pk` and `fk` values and `constant`, which are byte-identical to 0.8 for the same
-seed. A seed gives different values in 1.0 than in 0.8, so regenerate any seeded snapshot once.
+output, except `pk` values and a `constant`'s value, which are the same as in 0.8 for the same
+seed. `fk` values change once, and a `constant`'s nulls can fall on other rows: with seed 42, five
+rows and an `integers` column before it, a `constant` of 7 with `null_rate` 0.5 gives
+`[7, None, 7, 7, 7]` in 0.8 and `[7, None, 7, None, 7]` in 1.0. A seed gives different values in
+1.0 than in 0.8, so regenerate any seeded snapshot once.
 `SparkGenerator` and unseeded output behave as in 0.8, and ordinary Spark columns stay unseeded.
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
@@ -149,6 +152,99 @@ of 100 rows on one generator equal one call of 1000 rows on a fresh generator wi
 and files written with `maxRowsPerBatch` read back equal to `get_df`. The guarantee does not cover
 `poisson`, `zipf`, `choice_map`, `weighted_choice_map`, `choice_levels` or `compose`.
 
+### fk: the dataset form
+
+1.0 has no hand form of `fk`. A dataset declares each table's `rows`, an `fk` names its parent
+column as `references: "table.column"`, and each table is built with
+`DataGenerator.from_dataset(dataset, table, seed)` (or `SparkGenerator.from_dataset(spark, F, dataset, table, seed)`).
+The same parent and child in 0.8 and in 1.0:
+
+```text
+# 0.8 (not runnable in 1.0; run on archive/feature/0.8.1): the child repeats
+# the parent's pk spec and types its size
+from rand_engine import DataGenerator
+
+parent = {"method": "pk", "kwargs": {"start": 1}}
+customers = DataGenerator({"customer_id": parent}, seed=7).size(4).get_df()
+orders = DataGenerator({
+    "order_id": {"method": "pk", "kwargs": {"start": 1}},
+    "customer_id": {"method": "fk", "kwargs": {"parent": parent, "parent_size": 4}},
+}, seed=7).size(6).get_df()
+```
+
+```python
+# 1.0: one dataset document, one table per call
+from rand_engine import DataGenerator
+
+dataset = {"tables": {
+    "customers": {"rows": 4, "columns": {"customer_id": {"method": "pk", "start": 1}}},
+    "orders": {"rows": 6, "columns": {
+        "order_id": {"method": "pk", "start": 1},
+        "customer_id": {"method": "fk", "references": "customers.customer_id"},
+    }},
+}}
+customers = DataGenerator.from_dataset(dataset, "customers", seed=7).get_df()
+orders = DataGenerator.from_dataset(dataset, "orders", seed=7).get_df()
+```
+
+With seed 7 the `pk` values are the same in both: the customer ids are `1` to `4` and the order
+ids `1` to `6`. Every `fk` value changes once: `orders["customer_id"]` is `[2, 4, 2, 2, 3, 3]` in
+0.8 and `[4, 3, 4, 4, 1, 2]` in 1.0.
+
+A 0.8 `fk` with `kwargs` is refused with `legacy_kwargs`, and a constructor refuses an `fk` with
+`key_rule`, whose fix names `from_dataset`. The `fk` takes `references` and no `parent_size`:
+write the child as in the 1.0 block.
+
+### `rand-engine generate` and `--rows`
+
+`rand-engine generate` is new in 1.0. A dataset table declares its own `rows`, so `--rows` is
+for a column map only, and the command refuses it for a dataset (both exit with status 2):
+
+```text
+rand-engine generate dataset.json --rows 3 --out DIR
+rand-engine: error: --rows applies to a column map, not a dataset
+rand-engine generate columns.json --out DIR
+rand-engine: error: a column map needs --rows
+```
+
+### Error codes
+
+1.0 has 18 error codes, each listed with its triggers in `docs/errors.md`. Three changed:
+
+- `stream_collision` is new. Two column names that give one stream key, such as `plumless` and
+  `buckeroo` in one spec, get `stream_collision` at the second name.
+- A modifier a column cannot carry is `unknown_param` on both engines. `null_rate` on an `fk`
+  column gets `unknown_param` from `DataGenerator.from_dataset` and from `SparkGenerator.from_dataset`.
+- `key_rule` covers the `pk` and `fk` value rules and the reference rules. `references: "customers.name"`,
+  where `name` is not a `pk` column, gets `key_rule`.
+
+### Error records
+
+`SpecValidationError.errors` and its record fields are new in 1.0; 0.8.1 raised one text message.
+Match on `code` and `path`. A record's `message` holds no path, and its `fix` is an action that
+does not repeat `message`:
+
+```python
+from rand_engine import DataGenerator, SpecValidationError
+
+try:
+    DataGenerator({"c": {"method": "integer", "min": 1, "max": 0}}, seed=1)
+except SpecValidationError as error:
+    print(error.errors[0])
+```
+
+```text
+{'column': 'c', 'path': 'c.max', 'code': 'out_of_domain', 'message': 'must satisfy min <= max', 'fix': 'change max', 'did_you_mean': None}
+```
+
+### A table's seed
+
+A table of a dataset is seeded from the dataset seed and the table's name, so two tables share no
+stream. Its `pk` values match a constructor's, but an ordinary (non-key) column does not. With seed 1
+and five rows, `amount` (`integer`, 0 to 9000) from `DataGenerator.from_dataset` of a table named
+`orders` gives `[5593, 6060, 7923, 7914, 3150]`, and `DataGenerator({"amount": ...}, seed=1)` gives
+`[7567, 5236, 8869, 3483, 112]`.
+
 ## Recover from common symptoms
 
 | Symptom | Cause | Recovery |
@@ -156,5 +252,5 @@ and files written with `maxRowsPerBatch` read back equal to `get_df`. The guaran
 | `faker` cannot be imported | Faker is optional. | Install `pip install "rand-engine[faker]"`, then rebuild the pool with `RandSpecs.faker_pool`. |
 | Spark cannot start or Java is missing | Spark and its JDK are supplied by the caller. | Install/configure PySpark and a compatible Java runtime; use Java 17 for the tested setup, or use `DataGenerator` for a pandas path. |
 | A Spark spec raises `SpecValidationError` | The method or boundary is unsupported by Spark. | Use the [Spark table](2_SPARK_GENERATOR.md#methods); generate the unsupported portion with `DataGenerator` and create a Spark DataFrame when that suits the workload. |
-| A RandSpec is invalid | Construction validates the whole spec. | Read every reported item and its corrected example, fix the spec, then construct a new generator. |
+| A RandSpec is invalid | Construction validates the whole spec. | Read every reported record and its `fix`, fix the spec, then construct a new generator. |
 | A starter target already exists | Starters create files exclusively to protect project work. | Keep the existing file, choose a different `--out` directory, or review and merge the starter manually. |
