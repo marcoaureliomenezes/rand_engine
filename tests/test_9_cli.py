@@ -339,3 +339,104 @@ def test_pyproject_declares_open_python_and_the_four_dependencies():
     "pyarrow": ">=19.0.0",
     "faker": {"version": ">=28.4.1", "optional": True},
   }
+
+
+PK = {"method": "pk"}
+DATASET = {"tables": {
+  "customers": {"rows": 5, "columns": {"id": PK, "name": {"method": "choice", "values": ["a", "b"]}}},
+  "orders": {"rows": 8, "columns": {"id": PK, "c": {"method": "fk", "references": "customers.id"}}},
+}}
+EXTS = {"parquet": "parquet", "csv": "csv", "json": "json"}
+
+
+def write_doc(tmp_path, doc, name="spec.json"):
+  path = tmp_path / name
+  path.write_text(json.dumps(doc))
+  return path
+
+
+def read_back(path, fmt):
+  import pandas as pd
+  if fmt == "parquet":
+    return pd.read_parquet(path)
+  return pd.read_csv(path) if fmt == "csv" else pd.read_json(path, lines=True)
+
+
+def generate(tmp_path, doc, *extra, out="out"):
+  spec = write_doc(tmp_path, doc)
+  return run(["generate", str(spec), "--out", str(tmp_path / out), *extra])
+
+
+@pytest.mark.parametrize("fmt", ["parquet", "csv", "json"])
+def test_generate_dataset_writes_one_file_per_table_and_lists_each_path(fmt, tmp_path, capsys):
+  assert generate(tmp_path, DATASET, "--format", fmt, "--seed", "3") == 0
+  out = tmp_path / "out"
+  assert sorted(p.name for p in out.iterdir()) == [f"customers.{fmt}", f"orders.{fmt}"]
+  assert capsys.readouterr().out.splitlines() == [str(out / f"customers.{fmt}"), str(out / f"orders.{fmt}")]
+  assert len(read_back(out / f"customers.{fmt}", fmt)) == 5
+  assert len(read_back(out / f"orders.{fmt}", fmt)) == 8
+
+
+def test_generate_defaults_to_parquet(tmp_path):
+  assert generate(tmp_path, DATASET, "--seed", "3") == 0
+  assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["customers.parquet", "orders.parquet"]
+
+
+@pytest.mark.parametrize("fmt", ["parquet", "csv", "json"])
+def test_generate_files_equal_from_dataset_frames_for_the_same_seed(fmt, tmp_path):
+  from rand_engine import DataGenerator
+  assert generate(tmp_path, DATASET, "--format", fmt, "--seed", "7") == 0
+  for table in DATASET["tables"]:
+    expected = DataGenerator.from_dataset(DATASET, table, seed=7).get_df()
+    got = read_back(tmp_path / "out" / f"{table}.{fmt}", fmt)
+    assert got.columns.tolist() == expected.columns.tolist()
+    assert got.astype(str).values.tolist() == expected.astype(str).values.tolist()
+
+
+def test_generate_same_seed_gives_byte_identical_csv_and_json_and_equal_parquet(tmp_path):
+  import pandas as pd
+  for fmt in ("csv", "json", "parquet"):
+    assert generate(tmp_path, DATASET, "--format", fmt, "--seed", "5", out=f"a-{fmt}") == 0
+    assert generate(tmp_path, DATASET, "--format", fmt, "--seed", "5", out=f"b-{fmt}") == 0
+  for table in DATASET["tables"]:
+    for fmt in ("csv", "json"):
+      assert (tmp_path / f"a-{fmt}" / f"{table}.{fmt}").read_bytes() == (tmp_path / f"b-{fmt}" / f"{table}.{fmt}").read_bytes()
+    pd.testing.assert_frame_equal(pd.read_parquet(tmp_path / "a-parquet" / f"{table}.parquet"),
+                                  pd.read_parquet(tmp_path / "b-parquet" / f"{table}.parquet"))
+
+
+def test_generate_dataset_with_rows_exits_2_and_writes_nothing(tmp_path):
+  assert generate(tmp_path, DATASET, out="plain") == 0
+  assert generate(tmp_path, DATASET, "--rows", "4") == 2
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+def test_generate_replaces_same_named_files_and_deletes_nothing(tmp_path):
+  out = tmp_path / "out"
+  out.mkdir()
+  stranger = out / "notes.txt"
+  stranger.write_bytes(b"keep me\n")
+  other_format = out / "orders.json"
+  other_format.write_bytes(b'{"old": 1}\n')
+  stale = out / "customers.csv"
+  stale.write_bytes(b"junk")
+  assert generate(tmp_path, DATASET, "--format", "csv", "--seed", "2") == 0
+  first = {p.name: p.read_bytes() for p in out.iterdir()}
+  assert first["notes.txt"] == b"keep me\n"
+  assert first["orders.json"] == b'{"old": 1}\n'
+  assert first["customers.csv"] != b"junk"
+  assert generate(tmp_path, DATASET, "--format", "csv", "--seed", "2") == 0
+  assert {p.name: p.read_bytes() for p in out.iterdir()} == first
+
+
+def test_generate_writes_a_table_named_method_as_a_dataset(tmp_path):
+  doc = {"tables": {"method": {"rows": 3, "columns": {"id": PK}}}}
+  assert generate(tmp_path, doc, "--format", "csv", "--seed", "1") == 0
+  assert [p.name for p in (tmp_path / "out").iterdir()] == ["method.csv"]
+  assert read_back(tmp_path / "out" / "method.csv", "csv")["id"].tolist() == [0, 1, 2]
+
+
+def test_generate_takes_a_column_named_tables_down_the_column_map_path(tmp_path):
+  doc = {"tables": {"method": "integer", "min": 1, "max": 1}}
+  assert generate(tmp_path, doc, "--rows", "4", "--format", "csv", "--seed", "1") == 0
+  assert read_back(tmp_path / "out" / "spec.csv", "csv")["tables"].tolist() == [1, 1, 1, 1]
