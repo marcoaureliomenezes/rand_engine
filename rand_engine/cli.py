@@ -36,6 +36,7 @@ def _parser():
 
 def main(argv=None) -> int:
   args = _parser().parse_args(argv)
+  getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="backslashreplace")
   if args.command == "list":
     for slug, case in CASES.items():
       print(f"{slug}  {case.description}")
