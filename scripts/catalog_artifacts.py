@@ -25,6 +25,7 @@ except (OSError, SyntaxError):
     sys.modules["rand_engine.randspec_types"] = stand_in
 
 from rand_engine.validators.catalog import COLUMN_PARAMS, EXAMPLE_PARENTS, METHOD_CATALOG, Param  # noqa: E402
+from rand_engine.validators.dataset import DEVICES  # noqa: E402
 from rand_engine.validators.spec_validator import check  # noqa: E402
 
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
@@ -77,9 +78,8 @@ def schema() -> str:
       "allOf": branches, "unevaluatedProperties": False,
       "if": {"not": {"required": ["method"]}}, "then": {"properties": {k: {} for k in sorted(keys)}},
   }
-  # a dataset is a document whose `tables` is an object and whose `tables.method`, if any, is not text (`is_dataset`);
-  # the name and device rules are `legal_name`'s; case folding and stream collisions need the whole document, so no schema states them
-  name, device = "^[A-Za-z0-9_-]+$", "^(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])$"
+  # a dataset is a document whose `tables` is an object with no text `method` (`is_dataset`); name and device rules are `legal_name`'s, folding and collisions are not schema-stated
+  name, device = "^[A-Za-z0-9_-]+$", "^(?:" + "|".join("".join(f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in d) for d in sorted(DEVICES)) + ")$"
   table = {"type": "object", "required": ["rows", "columns"], "additionalProperties": False,
            "properties": {"rows": {"type": "integer", "minimum": 1},
                           "columns": {"type": "object", "minProperties": 1, "additionalProperties": COLUMN}}}
