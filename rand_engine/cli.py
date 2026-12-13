@@ -46,7 +46,7 @@ def _parser():
 
 
 def _generate(args, parser):
-  doc = json.loads(Path(args.file).read_text())
+  doc = json.loads(Path(args.file).read_bytes())
   if is_dataset(doc):
     if args.rows is not None:
       parser.error("--rows applies to a column map, not a dataset")
@@ -77,7 +77,7 @@ def main(argv=None) -> int:
     except SpecValidationError as exc:
       print(exc, file=sys.stderr)
       return 1
-    except (RandEngineError, OSError, ValueError) as exc:
+    except (RandEngineError, OSError, ValueError, RecursionError) as exc:
       print(f"error: {exc}", file=sys.stderr)
       return 1
     return 0
