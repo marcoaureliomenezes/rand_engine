@@ -1,5 +1,6 @@
 import ast
 import importlib
+import io
 import json
 import os
 import runpy
@@ -114,6 +115,16 @@ def test_get_started_default_out_is_current_directory(tmp_path, monkeypatch):
   assert run(["get-started", "lake"]) == 0
   assert [p.name for p in tmp_path.iterdir()] == ["lake-example.py"]
   assert (tmp_path / "lake-example.py").read_bytes() == case_bytes("lake")
+
+
+def test_get_started_escapes_path_characters_the_console_cannot_encode(tmp_path, monkeypatch):
+  console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+  monkeypatch.setattr(sys, "stdout", console)
+  out = tmp_path / "ds_日本"
+  assert run(["get-started", "test-data", "--out", str(out)]) == 0
+  console.flush()
+  assert (out / "test-data-example.py").read_bytes() == case_bytes("test-data")
+  assert console.buffer.getvalue() == (str(out / "test-data-example.py").replace("日本", r"\u65e5\u672c") + "\n").encode()
 
 
 def test_get_started_twice_yields_identical_bytes(tmp_path):
