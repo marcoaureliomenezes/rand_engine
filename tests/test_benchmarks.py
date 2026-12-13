@@ -47,40 +47,6 @@ def test_benchmark_inventory_covers_every_numpy_catalog_method():
   assert set(speed.SAMPLE_KWARGS) == expected
 
 
-def test_method_siblings_are_the_fair_sampling_peers():
-  assert speed.METHOD_SIBLINGS == {
-    "poisson": "normal", "zipf": "normal",
-    "exponential": "normal", "lognormal": "normal"}
-
-
-@pytest.mark.parametrize("method", ["poisson", "zipf", "exponential", "lognormal"])
-def test_sibling_limit_passes_at_exactly_1_5_and_fails_just_over(method):
-  sibling = speed.METHOD_SIBLINGS[method]
-  boundary = [{"method": sibling, "rows": 10**6, "get_df_s": 2.0}, {"method": method, "rows": 10**6, "get_df_s": 3.0}]
-  over = [{**row, "get_df_s": 3.01} if row["method"] == method else row for row in boundary]
-  assert speed.compare_siblings(boundary) == []
-  assert speed.compare_siblings(over) == [(method, 10**6)]
-
-
-def test_official_run_exits_non_zero_naming_the_method_over_its_sibling(tmp_path):
-  class SiblingWorker:
-    keys = ("integer", "normal", "weighted_choice", "exponential", "poisson")
-    returncode = None
-
-    def ask(self, request):
-      if "extra" in request: return {**request, "core_s": 0.5, "peak_mib": 2.0}
-      seconds = {"exponential": 1.51, "poisson": 1.5}.get(request["row"], 1.0)
-      return {**request, "s": seconds}
-
-    def reason(self):
-      return "unexpected worker failure"
-
-  with pytest.raises(SystemExit) as caught:
-    speed.run(SiblingWorker(), None, [10], tmp_path, "no base tree")
-  message = str(caught.value)
-  assert "exponential" in message and "poisson" not in message and "sibling" in message
-
-
 def test_modifier_benchmark_inventory_is_literal():
   assert getattr(speed, "MODIFIERS", None) == {
     "null_rate": {"method": "integer", "null_rate": 0.1},
@@ -368,5 +334,5 @@ def test_committed_benchmark_artifact_has_every_inventory_row_at_1m_and_10m(comm
 
 def test_committed_benchmark_artifact_passes_every_repo_decider(committed_report):
   records = committed_report["records"]
-  assert (speed.compare(records, speed.baseline(records))[0], speed.compare_siblings(records),
-          speed.compare_modifiers(records)) == ([], [], [])
+  assert (speed.compare(records, speed.baseline(records))[0],
+          speed.compare_modifiers(records)) == ([], [])

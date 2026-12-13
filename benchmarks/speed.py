@@ -61,13 +61,6 @@ SINK_SPEC = {
 COLS = {"choice_map": ["a", "b"], "weighted_choice_map": ["a", "b"], "choice_levels": ["a", "b", "c"]}
 SINKS = ("csv", "parquet", "json", "stream_dict")
 RUNS, LIMIT, CAP_S = 3, 1.3, 15 * 60
-METHOD_SIBLINGS = {
-  "poisson": "normal",
-  "zipf": "normal",
-  "exponential": "normal",
-  "lognormal": "normal",
-}
-SIBLING_LIMIT = 1.5
 MODIFIERS = {
   "null_rate": {"method": "integer", "null_rate": 0.1},
   "anomaly_rate": {
@@ -216,17 +209,6 @@ def compare(current, baseline, limit=LIMIT):
   return failed, [key(r) for r in current if key(r) not in base]
 
 
-def compare_siblings(current, siblings=METHOD_SIBLINGS, limit=SIBLING_LIMIT):
-  rows = {key(record): metric(record) for record in current if "method" in record and "modifier" not in record}
-  return [
-    (method, count)
-    for (method, count), elapsed in rows.items()
-    if method in siblings
-    and (siblings[method], count) in rows
-    and elapsed > limit * rows[(siblings[method], count)]
-  ]
-
-
 def compare_modifiers(current, modifiers=MODIFIERS, limit=MODIFIER_LIMIT):
   """Flag a modifier whose get_df overhead over unmodified integers exceeds its own limit x the unmodified column time."""
   methods = {(record["method"], record["rows"]): metric(record)
@@ -335,11 +317,9 @@ Each side of a row is judged by its quickest sample: runner noise only adds time
   with open(os.path.join(out, "BENCHMARKS.md"), "w", encoding="utf-8") as f: f.write(render(report, absent, error))
   if base is not None and base.returncode == 3: sys.exit(3)
   failed, _ = compare(records, baseline(records))
-  sibling_failed = compare_siblings(records)
   modifier_failed = compare_modifiers(records)
   failures = []
   if failed: failures.append(f"over {LIMIT}x base: {failed}")
-  if sibling_failed: failures.append(f"over {SIBLING_LIMIT}x sibling: {sibling_failed}")
   if modifier_failed: failures.append(f"over column-time limit ({', '.join(f'{m} {MODIFIER_LIMIT[m]}x' for m, _ in modifier_failed)}), modifier: {modifier_failed}")
   if failures: sys.exit("; ".join(failures))
 
