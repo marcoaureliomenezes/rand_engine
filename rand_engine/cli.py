@@ -1,8 +1,13 @@
 import argparse
+import json
 import sys
 from typing import NamedTuple
 from importlib import resources
 from pathlib import Path
+
+from rand_engine import DataGenerator
+from rand_engine.validators.dataset import is_dataset, legal_name
+from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
 
 class Case(NamedTuple):
@@ -31,12 +36,49 @@ def _parser():
   get = commands.add_parser("get-started", help="write the example for a slug to a file")
   get.add_argument("slug", choices=list(CASES), help="slug of the starter to write: " + ", ".join(CASES))
   get.add_argument("--out", default=".", help="directory to write the starter into, created if missing (default: current directory)")
+  gen = commands.add_parser("generate", help="write the files of a JSON dataset or column-map document", description="Write one file per table of a dataset document, or one file of a column map (needs --rows), into --out. A same-named file is replaced; nothing is deleted.")
+  gen.add_argument("file", help="JSON document: a dataset {tables: ...} or a column map")
+  gen.add_argument("--out", required=True, help="directory to write into, created if missing; a same-named file is replaced, nothing is deleted")
+  gen.add_argument("--format", choices=["parquet", "csv", "json"], default="parquet", help="file format (default: parquet)")
+  gen.add_argument("--seed", type=int, help="seed for a reproducible run")
+  gen.add_argument("--rows", type=int, help="row count of a column map; refused for a dataset")
   return parser
 
 
+def _generate(args, parser):
+  doc = json.loads(Path(args.file).read_text())
+  if is_dataset(doc):
+    if args.rows is not None:
+      parser.error("--rows applies to a column map, not a dataset")
+    gens = {table: DataGenerator.from_dataset(doc, table, args.seed) for table in doc["tables"]}
+  else:
+    if args.rows is None:
+      parser.error("a column map needs --rows")
+    stem = Path(args.file).stem
+    if not legal_name(stem):
+      raise RandEngineError(f"{stem!r} is not a legal file name: use ASCII letters, digits, _ and -")
+    gens = {stem: DataGenerator(doc, args.seed).size(args.rows)}
+  Path(args.out).mkdir(parents=True, exist_ok=True)
+  for name, gen in gens.items():
+    target = Path(args.out) / f"{name}.{args.format}"
+    gen.write.format(args.format).save(str(target))
+    print(target)
+
+
 def main(argv=None) -> int:
-  args = _parser().parse_args(argv)
+  parser = _parser()
+  args = parser.parse_args(argv)
   getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="backslashreplace")
+  if args.command == "generate":
+    try:
+      _generate(args, parser)
+    except SpecValidationError as exc:
+      print(exc, file=sys.stderr)
+      return 1
+    except (RandEngineError, OSError, ValueError) as exc:
+      print(f"error: {exc}", file=sys.stderr)
+      return 1
+    return 0
   if args.command == "list":
     for slug, case in CASES.items():
       print(f"{slug}  {case.description}")
