@@ -367,7 +367,7 @@ def test_dataset_types_are_importable_from_the_types_module_and_stay_off_the_pac
     from rand_engine.randspec_types import DatasetSpec, TableSpec
 
     assert set(TableSpec.__annotations__) == {"rows", "columns"}
-    assert DatasetSpec is not None
+    assert set(DatasetSpec.__annotations__) == {"tables"}
     assert not {"DatasetSpec", "TableSpec"} & set(rand_engine.__all__)
 
 

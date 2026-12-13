@@ -1307,6 +1307,7 @@ DATASET_DOCS = {
   **{f"name_{i}": ({"tables": {n: _table()}}, False) for i, n in enumerate(("", "a.b", "..", "a/b", "a\\b", "a:b", "a b", "pedidos_ç"))},
   **{f"device_{n}": ({"tables": {n: _table()}}, False) for n in ("CON", "nul", "Prn", "aUx", "COM1", "com9", "Lpt3", "LPT9")},
   **{f"near_device_{n}": ({"tables": {n: _table()}}, True) for n in ("CON1", "con_2", "COM0", "COM01", "LPT0", "lpt10", "NULL", "AUXX", "PRN-1", "my_PRN")},
+  "name_trailing_newline": ({"tables": {"t\n": _table()}}, False),
   "not_a_dict": ([1], False),
   "no_tables": ({}, False),
   "tables_not_dict": ({"tables": [1]}, False),
@@ -1357,6 +1358,39 @@ def test_schema_if_and_is_dataset_agree_on_every_document(doc, expected):
 
   assert jsonschema.Draft202012Validator(_schema()["if"]).is_valid(doc) is expected
   assert is_dataset(doc) is expected
+
+
+_CATALOG_EDITS = {
+  "TABLE": ('TABLE = (Param("rows", int, True, min=1), Param("columns", dict, True))',
+            'TABLE = (Param("rows", int, True, min=2), Param("seed", int, False), Param("columns", dict, True))',
+            lambda node: node["then"]["properties"]["tables"]["additionalProperties"], "TableSpec",
+            {"rows": "Required[int]", "seed": "NotRequired[int]", "columns": "Required[RandSpec]"},
+            {"rows": {"type": "integer", "minimum": 2}, "seed": {"type": "integer"}, "columns": None}, ["rows", "columns"]),
+  "DATASET": ('DATASET = (Param("tables", dict, True),)',
+              'DATASET = (Param("tables", dict, True), Param("seed", int, False))',
+              lambda node: node["then"], "DatasetSpec",
+              {"tables": "Required[Mapping[str, TableSpec]]", "seed": "NotRequired[int]"},
+              {"tables": None, "seed": {"type": "integer"}}, ["tables"]),
+}
+
+
+@pytest.mark.parametrize("rule", _CATALOG_EDITS)
+def test_generator_derives_the_table_and_dataset_nodes_and_types_from_the_catalog(rule, tmp_path):
+  """Under a copy whose `TABLE` or `DATASET` is changed, the generated schema node and the generated TypedDict state the changed parameters."""
+  old, new, node_of, cls, annotations, properties, required = _CATALOG_EDITS[rule]
+  script = _generator_copy(tmp_path)
+  catalog = tmp_path / "rand_engine" / "validators" / "catalog.py"
+  text = catalog.read_text(encoding="utf-8")
+  assert old in text
+  catalog.write_text(text.replace(old, new), encoding="utf-8")
+  written = _run_generator(script)
+  assert written.returncode == 0, written.stderr
+  node = node_of(json.loads((tmp_path / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8")))
+  assert {k: v for k, v in node["properties"].items() if properties[k]} == {k: v for k, v in properties.items() if v}
+  assert (set(node["properties"]), node["required"]) == (set(properties), required)
+  tree = ast.parse((tmp_path / "rand_engine" / "randspec_types.py").read_text(encoding="utf-8"))
+  body = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls).body
+  assert {n.target.id: ast.unparse(n.annotation) for n in body if isinstance(n, ast.AnnAssign)} == annotations
 
 
 def test_schema_fk_has_references_skew_and_born_before_and_no_parent():
