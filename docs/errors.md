@@ -1,13 +1,13 @@
 ---
-description: Exception reference with the error classes, the 17 spec error codes and a catch example.
+description: Exception reference with the error classes, the 18 spec error codes and a catch example.
 ---
 # Errors
 
 Catch `RandEngineError` when one recovery path covers the library's errors. More
 specific classes identify where the operation failed.
 
-- `SpecValidationError` reports a spec that fails validation, at construction,
-  before any row is generated.
+- `SpecValidationError` reports a spec that fails validation, at construction
+  (`DataGenerator` or `from_dataset`), before any row is generated.
 - `RandEngineError` is raised at generation for size faults, a foreign key with
   no eligible parent, a pk outside its domain or past int64, a global transformer
   that changes the row count or drops a modifier column, anomaly values that cannot
@@ -37,7 +37,8 @@ else:
 `SpecValidationError` is importable from `rand_engine`. Its `errors` attribute is a
 list of records, one per defect, each a dict with the fields `column`, `path`,
 `code`, `message`, `fix` and `did_you_mean`. `str(error)` prints one line per record,
-in the form `<code> at <path>: <message> Fix: <fix>`.
+in the form `<code> at <path>: <message> Fix: <fix>`; the ` at <path>` part is left out
+when `path` is empty (the spec itself), and the ` Fix: <fix>` part when there is no fix.
 
 ```python
 from rand_engine import DataGenerator, SpecValidationError
@@ -60,8 +61,8 @@ Output:
 ```text
 age age.max missing_param None
 plan plan.method unknown_method choice
-missing_param at age.max: age.max: required by integer Fix: add max
-unknown_method at plan.method: plan.method: no method choise Fix: use one of integer, float, normal, boolean, digit_string, epoch_seconds, exponential, lognormal, poisson, zipf, constant, uuid4, choice, weighted_choice, date_text, choice_map, weighted_choice_map, choice_levels, compose, pk, fk
+missing_param at age.max: required by integer Fix: add max
+unknown_method at plan.method: no method choise Fix: use one of integer, float, normal, boolean, digit_string, epoch_seconds, exponential, lognormal, poisson, zipf, constant, uuid4, choice, weighted_choice, date_text, choice_map, weighted_choice_map, choice_levels, compose, pk, fk
 ```
 
 The rules of the list:
@@ -70,39 +71,47 @@ The rules of the list:
 - There is one record per column, path and code.
 - `column` is the spec's own key, so an integer key stays an integer. It is `None`
   only for a problem of the spec as a whole.
+- `message` holds no path; the path is in `path`.
+- `fix` is an action, such as `add max`; it does not repeat the message.
+
+A dataset document (`{"tables": ...}`, checked by `check_dataset`) uses the same record.
+A defect inside a column of a table sets `column` to that column's key and `path` to
+`tables.<table>.columns.<column>.<name>`. A defect of a table as a whole (its `rows`, a
+key beside them, an empty `columns`) has `column` `None` and a `path` such as
+`tables.<table>.rows`. A defect of the dataset as a whole (no `tables`, a document that
+is not a dict) has `column` `None` and a `path` of `tables`, or an empty path.
 
 ## The spec error codes
 
-`SpecValidationError.errors` carries only these 17 codes:
+`SpecValidationError.errors` carries these 18 codes, in this order. A column of a dataset
+table is judged by the same rules as a flat column, at `tables.<table>.columns.<column>`.
 
-- `not_a_dict`: the spec itself is not a dict.
-- `empty_spec`: the spec has no columns.
+- `not_a_dict`: the spec is not a dict of columns, or the dataset document is not a dict.
+- `empty_spec`: a flat spec has no column (`{}`); a dataset has no table, or a table has no column (at `tables.<table>.columns`).
 - `missing_method`: a column has no `method`.
-- `unknown_method`: `method` names no method of the engine; on Spark a method with no Spark engine is also
-  unknown; so is a catalog method that cannot be a `compose` part, such as `pk`.
-- `unknown_key`: `RandSpecs.from_schema` receives an override for a field the schema does not have.
-- `unknown_param`: a column carries a key its method does not take, or a modifier that Spark does not support.
-- `renamed`: a method, column key or parameter uses a name that was renamed; the fix names the new one.
-- `legacy_kwargs`: a column still wraps its parameters in `kwargs`.
-- `missing_param`: a parameter the method requires is absent.
-- `wrong_type`: a value has the wrong type, such as a column that is not a dict or a parameter of the wrong type.
-- `out_of_domain`: a value lies outside its domain, such as a `min` above its `max`.
-- `cols_required`: a method that produces named outputs has no `cols`.
-- `cols_count`: the length of `cols` differs from the number of outputs the method produces.
-- `duplicate_output`: two columns produce the same output name.
-- `key_rule`: one of four triggers: a modifier on `pk` or `fk` (NumPy; Spark `unknown_param`); a `pk`
-  or `fk` value rule, such as `step` 0 (both engines); a modifier on a correlated column, such as
-  `choice_map` (NumPy; Spark `unknown_method`); two column names with the same crc32 stream key (NumPy only).
-- `apply_invalid`: `apply` is not a list of callables.
-- `cannot_generate`: the spec passes validation but a column cannot generate its values, such as anomaly values of another dtype. Only the construction check of `DataGenerator` raises it.
+- `unknown_method`: `method` names no method of the engine (`integr`). On Spark a method with no Spark engine is refused the same way (`zipf has no Spark engine`), and so is a `compose` part that is `pk` or a correlated method.
+- `unknown_key`: `RandSpecs.from_schema` gets an override for a field the schema lacks (`the schema has no field idd`). A spec or a dataset does not raise it.
+- `unknown_param`: a column carries a key its method does not take (`integer takes no nul_rate`), or a table carries a key other than `rows` and `columns` (`tables.orders.x`). A `null_rate`, `anomaly_rate` or `anomaly_values` on a `pk`, `fk` or correlated column, and an `apply` on a `pk`, are refused on both engines. Spark also refuses a modifier it does not support (`integer takes no null_rate on Spark`).
+- `renamed`: a method, column key or parameter uses a renamed name; the fix names the new one (`integers` gives `integer`, `true_prob` gives `true_rate`). A spec-level `constraints` key is renamed too.
+- `legacy_kwargs`: a column still wraps its parameters in `kwargs`; the fix writes it flat.
+- `missing_param`: a required parameter is absent (`integer` with no `max`, an `fk` with no `references`). A dataset with no `tables`, or a table with no `rows` or no `columns`, is refused the same way.
+- `wrong_type`: a value has the wrong type (`min` given as text); a column name is neither text nor an integer (`1.5`). In a dataset, a table's `rows` is text or a bool, `tables` is not a dict, or a `references` is not text.
+- `out_of_domain`: a value lies outside its domain (`max` below `min`, negative or all-zero weights, a pool holding two types, an `integer` range past its `int_type`). In a dataset, `rows` below 1, or a table name with a character outside letters, digits, `_` and `-`, or a Windows device name.
+- `cols_required`: a method with named outputs, such as `choice_map`, has no `cols`.
+- `cols_count`: `cols` has a different length than the outputs the method produces.
+- `duplicate_output`: two outputs of one column, or a column and an earlier column, produce one name (`cols: ["k", "k"]`). In a dataset, two table names are equal ignoring case (`orders` and `Orders`).
+- `key_rule`: a `pk` value or reference rule. In a flat spec: a parameter the `pk`'s `style` does not take (`domain` on a sequence `pk`, `step` on a permuted one), a permuted `pk` with no `domain` or a `domain` outside `[1, 2**62]`, `step` 0, a `format` without exactly one integer field. An `fk` in a `DataGenerator` spec is refused at its column, with the fix `from_dataset`. In a dataset: a `references` that names no table, or a column that is not a `pk`, and a table with more rows than its permuted `pk`'s domain (at `tables.<table>.columns.<column>.domain`).
+- `apply_invalid`: `apply` is not a list, or one of its items is not callable.
+- `cannot_generate`: a column validates but its values cannot be generated, such as `integer` with `anomaly_values: ["abc"]`, which cannot keep the `int32` dtype. Only the construction of `DataGenerator` and of `from_dataset` raises it; `check_dataset` does not.
+- `stream_collision`: two column names of one spec share a crc32 stream key on NumPy (`plumless` and `buckeroo`, reported at `buckeroo`); Spark has no per-column stream. Two table names of a dataset share one on both engines (`tables.buckeroo`).
 
 ## Engine differences
 
 The same spec can be refused by one engine and accepted by the other.
 
 - A modifier or key that Spark does not support is `unknown_param` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `integer` with `null_rate` is accepted by NumPy and reports `integer takes no null_rate on Spark` on Spark.
-- A method without a Spark engine is `unknown_method` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `zipf` reports `zipf has no Spark engine`.
-- On a key column, NumPy answers `key_rule`: `pk` with `null_rate` reports `pk takes no null_rate`. Spark answers `unknown_param` for the same spec, with the `DataGenerator` fix.
+- A method without a Spark engine is `unknown_method` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `zipf` reports `zipf has no Spark engine`. A correlated method is refused this way before its modifiers are judged.
+- A `null_rate`, `anomaly_rate`, `anomaly_values` or `apply` that a key column cannot carry is `unknown_param` on both engines. NumPy reports `pk takes no null_rate`; Spark reports `pk takes no null_rate on Spark`, with the fix `use DataGenerator for null_rate`.
 
 ## The JSON Schema
 
