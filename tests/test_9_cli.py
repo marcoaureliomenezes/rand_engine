@@ -393,6 +393,17 @@ def test_generate_files_equal_from_dataset_frames_for_the_same_seed(fmt, tmp_pat
     assert got.astype(str).values.tolist() == expected.astype(str).values.tolist()
 
 
+@pytest.mark.parametrize("literal", ["São Paulo", "Árvore"])
+def test_generate_reads_a_utf8_document_whatever_the_locale_encoding(literal, tmp_path, monkeypatch):
+  import io
+  doc = {"city": {"method": "choice", "values": [literal]}}
+  path = tmp_path / "spec.json"
+  path.write_bytes(json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+  monkeypatch.setattr(io, "text_encoding", lambda encoding, stacklevel=2: "cp1252" if encoding is None else encoding)
+  assert run(["generate", str(path), "--rows", "2", "--format", "csv", "--out", str(tmp_path / "out")]) == 0
+  assert read_back(tmp_path / "out" / "spec.csv", "csv")["city"].tolist() == [literal, literal]
+
+
 def test_generate_same_seed_gives_byte_identical_csv_and_json_and_equal_parquet(tmp_path):
   import pandas as pd
   for fmt in ("csv", "json", "parquet"):
@@ -526,7 +537,9 @@ def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_p
   capsys.readouterr()
   bad = tmp_path / "bad.json"
   bad.write_text("not json {")
-  for spec in (tmp_path / "missing.json", bad):
+  deep = tmp_path / "deep.json"
+  deep.write_text("[" * 100000 + "]" * 100000)
+  for spec in (tmp_path / "missing.json", bad, deep):
     assert run(["generate", str(spec), "--out", str(tmp_path / "out")]) == 1
     lines = refusal(capsys)
     assert len(lines) == 1 and lines[0].startswith("error:")
