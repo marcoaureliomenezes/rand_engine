@@ -215,7 +215,7 @@ rand-engine get-started lake      # writes a runnable example script; --out DIR 
 rand-engine generate dataset.json --out DIR --seed 1  # a file per table; --format, --rows for a column map
 ```
 
-Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. It refuses to overwrite an existing file.
+Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. `get-started` refuses to overwrite an existing file. `generate` replaces a same-named file in `--out` and deletes nothing.
 
 ## Errors
 

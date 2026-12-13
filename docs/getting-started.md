@@ -70,7 +70,7 @@ out/customers.parquet
 out/orders.parquet
 ```
 
-- The document is a dataset (`{"tables": ...}`), which writes one file per table named `<table>.<format>`, or a column map, which writes one file named after the document's file name and needs `--rows N`. A dataset declares its rows, so `--rows` is refused for it; the two refusal messages are quoted in [Move from 0.8 to 1.0](compatibility.md#move-from-08-to-10).
+- The document is a dataset (`{"tables": ...}`), which writes one file per table named `<table>.<format>`, or a column map, which writes one file named after the document's file name and needs `--rows N`. That file name holds only ASCII letters, digits, `_` and `-`: `bad name.json` exits 1 with `error: 'bad name' is not a legal file name: use ASCII letters, digits, _ and -`. A dataset declares its rows, so `--rows` is refused for it; the two refusal messages are quoted in [Move from 0.8 to 1.0](compatibility.md#move-from-08-to-10).
 - `--out DIR` is required and is created if missing. `--format` is `parquet` (the default), `csv` or `json`. The same `--seed` writes the same files.
 - A same-named file is replaced and nothing is deleted. With `--format json` and `--out` set to the document's own folder, a column map named `spec.json` is replaced by its output, so write to another folder.
 - The document is a UTF-8 JSON file, and the written files are UTF-8.
