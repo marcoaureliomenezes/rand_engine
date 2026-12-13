@@ -1297,7 +1297,7 @@ def _table(**extra) -> dict:
 
 
 # (document, accepted by the library and the schema alike); the documents whose defect lives in data a schema cannot read
-# (a reference to no table or to a non-pk, a permuted domain below rows, a device name, two names with one case or stream key,
+# (a reference to no table or to a non-pk, a permuted domain below rows, two names with one case or stream key,
 # a bound between two params) and `rows: 3.0`, which JSON Schema reads as the integer 3, are left out.
 DATASET_DOCS = {
   "two_tables": ({"tables": {"customers": {"rows": 5, "columns": {"id": _PK}},
@@ -1305,6 +1305,8 @@ DATASET_DOCS = {
   "table_named_method": ({"tables": {"method": _table()}}, True),
   **{f"name_{n}": ({"tables": {n: _table()}}, True) for n in ("orders", "Order_2", "order-items", "console", "COM10")},
   **{f"name_{i}": ({"tables": {n: _table()}}, False) for i, n in enumerate(("", "a.b", "..", "a/b", "a\\b", "a:b", "a b", "pedidos_ç"))},
+  **{f"device_{n}": ({"tables": {n: _table()}}, False) for n in ("CON", "nul", "Prn", "aUx", "COM1", "com9", "Lpt3", "LPT9")},
+  **{f"near_device_{n}": ({"tables": {n: _table()}}, True) for n in ("CON1", "con_2", "COM0", "COM01", "LPT0", "lpt10", "NULL", "AUXX", "PRN-1", "my_PRN")},
   "not_a_dict": ([1], False),
   "no_tables": ({}, False),
   "tables_not_dict": ({"tables": [1]}, False),
