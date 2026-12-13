@@ -502,6 +502,15 @@ def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per
   assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
 
 
+def test_generate_refusal_found_only_when_a_later_table_is_built_writes_no_file(tmp_path, capsys):
+  born = {"parent_start": 10, "parent_rate": 1, "child_start": 0, "child_rate": 1}
+  doc = {"tables": {"parents": {"rows": 10, "columns": {"id": {"method": "pk", "start": 1}}},
+                    "children": {"rows": 1, "columns": {"parent_id": {"method": "fk", "references": "parents.id", "born_before": born}}}}}
+  assert generate(tmp_path, doc) == 1
+  assert refusal(capsys)[0].startswith("cannot_generate at parent_id: ")
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
 def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, capsys):
   doc = {"id": PK, "a": {"method": "fk", "references": "x.y"}}
   assert generate(tmp_path, COLUMN_MAP, "--rows", "2", out="ok") == 0
