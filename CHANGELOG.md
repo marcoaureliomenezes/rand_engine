@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One validator checks a spec for either engine. Where the engines differ, the refusal says so: `cols` is refused on `SparkGenerator` with a `fix` that points to `DataGenerator`.
 - `SpecValidationError` is importable from `rand_engine` and still subclasses `RandEngineError`. Its `.errors` lists one record per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; each `code` is one of 18 listed in `docs/errors.md`. A record's `message` holds no path, and its `fix` is an action that does not repeat `message`.
 - `from rand_engine import RandSpec` gives a typed dictionary per method, with the method names as literals and the method's parameters and column keys as its keys.
-- The package ships `randspec.schema.json` (JSON Schema, draft 2020-12) and `randspec_types.py`, one file each for a column map and a dataset document, readable with `importlib.resources`. They check the shape of each flat column and each table, and the checks a single value can express; cross-parameter relations stay outside them, as `docs/errors.md` says.
+- The package ships one JSON Schema file, `randspec.schema.json` (draft 2020-12), and one Python module, `rand_engine.randspec_types`, which types the same shapes for a type checker. Both cover a column map and a dataset document. The schema checks the shape of each column and each table, and the checks a single value can express; cross-parameter relations stay outside it, as `docs/errors.md` says. Read the schema with `importlib.resources`; `randspec_types` is not in `rand_engine.__all__`.
 
 ### Fixed
 

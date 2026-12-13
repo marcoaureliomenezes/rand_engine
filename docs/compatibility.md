@@ -140,7 +140,8 @@ reordered. Renaming a column changes its seeded values, because its key changes.
 `DataGenerator` value changes once, including nulls, anomalies, writer output and `stream_dict`
 output, except `pk` values and a `constant`'s value, which are the same as in 0.8 for the same
 seed. `fk` values change once, and a `constant`'s nulls can fall on other rows: with seed 42, five
-rows and an `integers` column before it, a `constant` of 7 with `null_rate` 0.5 gives
+rows and an integer column before it (`integers` in 0.8, `integer` in 1.0), a `constant` of 7 with
+`null_rate` 0.5 gives
 `[7, None, 7, 7, 7]` in 0.8 and `[7, None, 7, None, 7]` in 1.0. A seed gives different values in
 1.0 than in 0.8, so regenerate any seeded snapshot once.
 `SparkGenerator` and unseeded output behave as in 0.8, and ordinary Spark columns stay unseeded.
@@ -160,8 +161,7 @@ column as `references: "table.column"`, and each table is built with
 The same parent and child in 0.8 and in 1.0:
 
 ```text
-# 0.8 (not runnable in 1.0; run on archive/feature/0.8.1): the child repeats
-# the parent's pk spec and types its size
+# 0.8: the child repeats the parent's pk spec and types its size
 from rand_engine import DataGenerator
 
 parent = {"method": "pk", "kwargs": {"start": 1}}
@@ -209,18 +209,18 @@ rand-engine: error: a column map needs --rows
 
 ### Error codes
 
-1.0 has 18 error codes, each listed with its triggers in `docs/errors.md`. Three changed:
+1.0 has 18 error codes, each listed with its triggers in `docs/errors.md`. Three cases:
 
-- `stream_collision` is new. Two column names that give one stream key, such as `plumless` and
-  `buckeroo` in one spec, get `stream_collision` at the second name.
-- A modifier a column cannot carry is `unknown_param` on both engines. `null_rate` on an `fk`
-  column gets `unknown_param` from `DataGenerator.from_dataset` and from `SparkGenerator.from_dataset`.
-- `key_rule` covers the `pk` and `fk` value rules and the reference rules. `references: "customers.name"`,
-  where `name` is not a `pk` column, gets `key_rule`.
+- Two column names that give one stream key, such as `plumless` and `buckeroo` in one spec, get
+  `stream_collision` at the second name. 0.8 accepted that spec.
+- A modifier a column cannot carry gets `unknown_param`, from `DataGenerator.from_dataset` and from
+  `SparkGenerator.from_dataset`: `null_rate` on an `fk` column is one.
+- A `pk` or `fk` value rule and a reference rule get `key_rule`: a `pk` with `step` 0 (`key_rule` at
+  `id.step`), or `references: "customers.name"` where `name` is not a `pk` column.
 
 ### Error records
 
-`SpecValidationError.errors` and its record fields are new in 1.0; 0.8.1 raised one text message.
+`SpecValidationError.errors` and its record fields are new in 1.0; 0.8 raised one text message.
 Match on `code` and `path`. A record's `message` holds no path, and its `fix` is an action that
 does not repeat `message`:
 
