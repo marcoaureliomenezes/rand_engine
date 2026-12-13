@@ -268,3 +268,31 @@ Operator's words: the 2026-10-31 outcome FR70 quotes; every docs sentence about 
 2026-12-08, during implementation, one answer (verbatim):
 
 5. The four test cases that build an fk with a hand-set size, and the Spark branch only they reach: "Remover com o mapa (Recommended)" — they leave, and the removal map says what each pinned; no approved contract changes. Refused: `rows: 0` in a dataset (it would change AC69.2) and `size()` on a `from_dataset` generator (it would revert AC72.2).
+
+## 7. Rulings during implementation
+
+The requirements above stay as approved (`specs/releases/AGENTS.md` §2: a candidate is never amended); each line states what was delivered where a ruling made during implementation moved it. Reasons: the grill record `.dadaia/reports/rand-engine/2026-12-08T215708Z-main-thread-grill-rc11-dataset-generate.md`, section "Main-thread rulings during implementation", under each id; intake numbers are `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md`. Dates are the record's (UTC).
+
+Operator:
+
+- Ruling 23 of the record (2026-12-09T01:34Z; 2026-12-08 local) is §6 item 5: the four fk test cases and `or size == 0` left with the removal map.
+
+Main thread, agent rulings:
+
+- A20 (2026-12-08; AC75.6): three wrong-corpus rows expect the action alone as their fix (`change cols`, `change slot`, `change weights`).
+- A21 (2026-12-08; AC75.2, AC75.4; intake 351): `_spark` drops the catalog `max` of a Spark-limited parameter and `_spark_limits` keeps its limit branch ("must be at most 15 on Spark"); `cols` is read on NumPy only, so `cols_of_one_int_twice` gets the Spark `unknown_param` at `c.cols`.
+- A22 (2026-12-08; FR70 removal map): the corpus count literals follow the corpus: `AUDIT_CASES` re-pinned exactly, the two `tests/test_docs.py` floors re-pinned as floors.
+- A23 (2026-12-08; AC70.4): `fk-parent-args-validates` leaves `LEDGER_BUGS` with its removed row; the 0.8 fk row's code set gains `key_rule`; two constructor tests of `tests/test_1_spec_validator.py` move through a dataset, `p` and `x` re-pinned from the oracle (§6 item 2).
+- A24 (2026-12-08; AC70.1, AC70.3, AC75.5): `RENAMED_ARGS` gains `("fk", "references"): "parent"`; `RECORD_COUNTS` gains the 0.8 kwargs fk row at 2; AC75.5 counts the path as a whole path; J3.T3's `W:` gains `tests/test_1_spec_errors.py`.
+- A25 (2026-12-09; AC70.6): the Spark key-validation parity test reads `check_dataset` and the dataset paths, same three rules.
+- A26 (2026-12-09; AC70.6, AC71.3): the eleven remaining hand-form fk tests of `tests/test_8_consistency.py` move through a dataset with their assert lines; a moved literal is re-pinned from an oracle independent of `from_dataset`.
+- A27 (2026-12-09; AC72.1, AC76.1; intake 358): both `from_dataset` docstrings carry Examples; the `born_before` zero-eligible refusal is raised on NumPy by `from_dataset` when it builds the table (`SpecValidationError`), on Spark at generation (`RandEngineError`).
+- A28 (2026-12-09; AC70.6): "every other fk assert" is read with the removal map as its one exception; no AC wording changes.
+- A29 (2026-12-10; AC76.5): J6.T3's `W:` gains `docs/4_CONSTRAINTS.md`; the zero-eligible sentence names each engine's exception; the fk examples pass one seed per dataset.
+- A30 (2026-12-13; AC74.2; intake 370): the schema's `if` starts with `"type": "object"`; the table-name device pattern is built from `rand_engine.validators.dataset.DEVICES`.
+- A31 (2026-12-13; AC73.5): `generate` judges the whole dataset once, before any table is built, so `{"tables": {}}` exits 1.
+- A32 (2026-12-13; AC74.1, AC74.4): the schema's and the types' table and dataset nodes are derived from the catalog's `TABLE` and `DATASET`.
+- A33 (2026-12-13; AC73.6): `generate` reads the document as bytes, so its decoding does not depend on the locale; the decoder's depth failure is one `error:` line, exit 1.
+- A34 (2026-12-13; AC76.4): `[Unreleased]` holds one bullet per FR69 to FR76 that changes what a user sees, in the user's words; FR77 changes only `specs/` and has none; no FR, AC, ruling or candidate id is written in `CHANGELOG.md` or a docs page.
+- A35 (2026-12-13; bug `get-started-path-print-raises-on-console-encoding`): `main` sets stdout's error handler to `backslashreplace` after parsing, so a path the console cannot encode is printed escaped by `get-started` and `generate`; the lane's test pins `newline="\n"`.
+- A36 (2026-12-13; AC76.4, AC76.5): `CHANGELOG.md` and `docs/compatibility.md` say a seeded Spark `fk` value changes once, as NumPy's does; Spark `pk` values do not change and ordinary Spark columns stay unseeded.

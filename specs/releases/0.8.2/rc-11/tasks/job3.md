@@ -26,3 +26,7 @@ Wave 2; waits on Job 1, Job 2. The grammar switch is one job because `verify:` r
 | J3.T20 | jr | AC70.2, AC70.3, AC70.4 | `tests/fixtures/f1_corpus_wrong.py`, `tests/fixtures/f1_corpus_right.py` | DELETE the 13 rows of the SPEC's removal map (`au_fk_parent_text`, `lg_fk_parent_args`, `rl_fk_parent_not_pk`, `rl_fk_parent_size_zero`, `fk_parent_without_method`, `fk_parent_with_apply`, `fk_parent_step_zero`, `fk_parent_with_cols`, `fk_parent_extra_name`, `fk_parent_non_string_name`, `fk_parent_size_beyond_the_parent_domain`, `fk_parent_size_bool`, right `fk_parent_as_big_as_its_domain`); precondition: the operator's approval of the SPEC; `test(...)` commit names ruling A9 | J3.T1 |
 | J3.T21 | sr | AC76.3 | `benchmarks/speed.py` | the `fk` row per tree, `fk_row` helper and its `ponytail:` comment (§2.3); owner `tests/test_benchmarks.py` | J3.T18 |
 | J3.T22 | sr | AC76.2 | `evals/tasks/pk-fk-constraints/**` | task, checker, reference solve and decoy on `from_dataset` (§2.4); owner `tests/integrations/test_eval_tasks.py` | J3.T19 |
+
+Delivered where it differs from a row (reasons: the grill record of the PLAN's Sources, under each ruling id):
+
+- J3.T16, J3.T17 (main thread, 2026-12-09, A27; intake 358): the `born_before` zero-eligible block does not raise at `.get_df()` on NumPy: `DataGenerator.from_dataset` raises `SpecValidationError` (a `RandEngineError`) when it builds the table, `SparkGenerator.from_dataset`'s `get_df` raises `RandEngineError`; each block wraps the whole expression, and `docs/4_CONSTRAINTS.md` names both (A29, J6.T3).

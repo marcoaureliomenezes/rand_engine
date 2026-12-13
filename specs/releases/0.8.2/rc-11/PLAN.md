@@ -209,6 +209,16 @@ Gate cost: no new gate, step, preflight, matrix or review round; the job gate is
 - SPEC AC76.1 names the runnable fk blocks but not the printed `orders.head(3)` block of `README.md:49-54`, which changes with the table seed (J3.T15).
 - SPEC AC76.4 and AC76.5 omit four pre-mortem items the PLAN assigns: the record `message`/`fix` change (M1, J6.T2), the "corrected example" sentences (M2, J6.T2/T3), the ordinary-column difference from a constructor (M4, J6.T2), and `catalog.json` in AC77.5's reconcile list (L4).
 
+### As delivered (the reconcile, 2026-12-13)
+
+Where the code at the reconcile differs from a row of this PLAN; the reasons are under each ruling id in the grill record of the Sources (SPEC §7 lists them):
+
+- §1 `_spark` row: `_spark` drops the catalog `max` of a Spark-limited parameter (`replace(p, max=None)`) and the limit branch of `_spark_limits` stays; `replace(p, max=limit)` with that branch deleted is not the code (main thread, 2026-12-08, A21).
+- §2.6: the schema's `if` is `{"type": "object", "required": ["tables"], "properties": {"tables": {"type": "object", "properties": {"method": {"not": {"type": "string"}}}}}}` (main thread, 2026-12-13, A30).
+- §1 `cli.py` `generate` row: `rand_engine/cli.py` imports `DataGenerator` and `rand_engine.validators.dataset` at module top, not lazily, so `list` and `get-started` load `rand_engine` too; AC73.10's import pin holds (no ruling; read at the reconcile).
+- §2.7: the measured non-`specs/` diff is in the closure summary of `_RELEASE.json`.
+- No other difference was found: the reconcile read §2's seams in the code (`fk_row`, `EXAMPLE_PARENTS`, `call_args`, the `_setup` wrapper, `call_args(config)["parent_size"]`) and every ruling of SPEC §7.
+
 ### Asked of the operator beyond SPEC §6
 
 None added from the SPEC; nothing is open beyond the SPEC's §6.
