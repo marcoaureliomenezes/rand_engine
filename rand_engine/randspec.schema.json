@@ -21,21 +21,12 @@
   },
   "then": {
     "type": "object",
-    "required": [
-      "tables"
-    ],
-    "additionalProperties": false,
     "properties": {
       "tables": {
         "type": "object",
         "minProperties": 1,
         "additionalProperties": {
           "type": "object",
-          "required": [
-            "rows",
-            "columns"
-          ],
-          "additionalProperties": false,
           "properties": {
             "rows": {
               "type": "integer",
@@ -48,16 +39,32 @@
                 "$ref": "#/$defs/column"
               }
             }
-          }
+          },
+          "required": [
+            "rows",
+            "columns"
+          ],
+          "additionalProperties": false
         },
         "propertyNames": {
-          "pattern": "^[A-Za-z0-9_-]+$",
+          "minLength": 1,
           "not": {
-            "pattern": "^(?:[Aa][Uu][Xx]|[Cc][Oo][Mm]1|[Cc][Oo][Mm]2|[Cc][Oo][Mm]3|[Cc][Oo][Mm]4|[Cc][Oo][Mm]5|[Cc][Oo][Mm]6|[Cc][Oo][Mm]7|[Cc][Oo][Mm]8|[Cc][Oo][Mm]9|[Cc][Oo][Nn]|[Ll][Pp][Tt]1|[Ll][Pp][Tt]2|[Ll][Pp][Tt]3|[Ll][Pp][Tt]4|[Ll][Pp][Tt]5|[Ll][Pp][Tt]6|[Ll][Pp][Tt]7|[Ll][Pp][Tt]8|[Ll][Pp][Tt]9|[Nn][Uu][Ll]|[Pp][Rr][Nn])$"
+            "anyOf": [
+              {
+                "pattern": "[^A-Za-z0-9_-]"
+              },
+              {
+                "pattern": "^(?:[Aa][Uu][Xx]|[Cc][Oo][Mm]1|[Cc][Oo][Mm]2|[Cc][Oo][Mm]3|[Cc][Oo][Mm]4|[Cc][Oo][Mm]5|[Cc][Oo][Mm]6|[Cc][Oo][Mm]7|[Cc][Oo][Mm]8|[Cc][Oo][Mm]9|[Cc][Oo][Nn]|[Ll][Pp][Tt]1|[Ll][Pp][Tt]2|[Ll][Pp][Tt]3|[Ll][Pp][Tt]4|[Ll][Pp][Tt]5|[Ll][Pp][Tt]6|[Ll][Pp][Tt]7|[Ll][Pp][Tt]8|[Ll][Pp][Tt]9|[Nn][Uu][Ll]|[Pp][Rr][Nn])$"
+              }
+            ]
           }
         }
       }
-    }
+    },
+    "required": [
+      "tables"
+    ],
+    "additionalProperties": false
   },
   "else": {
     "minProperties": 1,
