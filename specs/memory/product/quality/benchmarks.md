@@ -15,6 +15,7 @@ sources:
 ## Coverage
 
 - The sample catalog, flat columns keyed by method name, covers every NumPy method of the method catalog at two large row sizes by default (a test pins the two sets equal), plus CSV, Parquet, JSON and `stream_dict` sinks.
+- The `fk` row times `get_df` of a child table over one 1000-row parent: a worker whose tree has `from_dataset` builds it from a two-table dataset, and one whose tree lacks it from the hand spelling that tree accepts, so base and head time the same key work ([[pk-fk-constraints]]).
 - Two modifier rows per size time an `integer` column with `null_rate` and with `anomaly_rate`.
 - The script refuses a head method missing from its samples and reports methods added to or deleted from one side of the comparison.
 

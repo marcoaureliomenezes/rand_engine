@@ -1,8 +1,8 @@
 ---
 slug: spark-generator
 title: SparkGenerator
-tldr: "The Spark generator builds ordinary columns with native expressions and stateless pk/fk columns through the shared indexed key authority."
-summary: "SparkGenerator(spark, F, spec, seed) validates the whole spec with one engine call on the Spark overlay of the method catalog, names every column by its text, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes."
+tldr: "The Spark generator builds ordinary columns natively and stateless pk/fk columns, fk in a dataset table, through the shared indexed key authority."
+summary: "SparkGenerator(spark, F, spec, seed) validates the whole spec with one engine call on the Spark overlay of the method catalog, SparkGenerator.from_dataset(spark, F, dataset, table, seed) builds one table of a dataset, names every column by its text, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes."
 tags: [spark, pyspark, generator]
 sources:
   - rand_engine/main/spark_generator.py
@@ -13,8 +13,9 @@ sources:
 
 - `SparkGenerator(spark, F, spec).size(n).get_df()` builds a Spark DataFrame; PySpark is supplied by the caller and is not a runtime dependency.
 - CI runs the Spark tests on PySpark 3.5 with Python 3.11 and on PySpark 4.x with Python 3.12 to 3.14, on Linux and macOS; on Windows they run with Python 3.11 and skip with Python 3.12 or later.
-- `.size(n)` takes a non-negative integer or a callable returning one, called once per `get_df`. `get_df()` resolves it through the decider `DataGenerator` uses: unset, or not a non-negative integer, it raises `RandEngineError` before any Spark work ([[data-generator]]); a size of 0 gives an empty frame.
-- Construction validates the spec with one call, `check(spec, "spark")`, raising `SpecValidationError` with every record; unlike `DataGenerator`, it generates no row to check it. Each column is then named `str(key)`, key columns included.
+- On a constructor's generator, `.size(n)` takes a non-negative integer or a callable returning one, called once per `get_df`. `get_df()` resolves it through the decider `DataGenerator` uses: unset, or not a non-negative integer, it raises `RandEngineError` before any Spark work ([[data-generator]]); a size of 0 gives an empty frame.
+- Construction validates the spec with one call, `check(spec, "spark")`, raising `SpecValidationError` with every record; unlike `DataGenerator`, it generates no row to check it. Each column is then named `str(key)`, key columns included. An `fk` in a constructor's spec is refused (`key_rule`, fix naming `from_dataset`).
+- `SparkGenerator.from_dataset(spark, F, dataset, table, seed=None)`, a classmethod, checks the whole document for Spark, raises `RandEngineError` for a table the document lacks, and builds the table seeded with `table_seed(seed, table)`; its `get_df` yields exactly the table's `rows`, and `size(n)` raises `RandEngineError` ([[pk-fk-constraints]], [[rand-spec-grammar]]).
 - Generation starts from `spark.range(size)`, adds one column per spec entry and drops technical source-index columns. A user column named `id` or like an internal helper remains in the declared schema and order.
 
 ## Grammar and refusals
@@ -31,4 +32,4 @@ sources:
 - Ordinary values come from native Spark expressions and one broadcast lookup join per `choice` column. Key-only `mapInPandas` batches call the shared indexed `Keys` methods and join by a collision-safe source index; no row-wise Python UDF, Spark hash approximation or driver parent table is used.
 - `float` draws on the decimal grid inside `[min, max]`; a grid with more than 2^53 steps, or a grid end (bound times 10^`decimals`) outside `int64`, is drawn uniformly in `[min, max]` ([[generation-methods]]).
 - `date_text` and `epoch_seconds` parse their bounds with the same decider as pandas, so a bound that does not parse under `date_format` is read as `%Y-%m-%d` on both engines. `date_text` translates the supported Python directives `%Y %m %d %H %M %S %f` to Spark patterns and renders UTC wall-clock text whatever the session time zone.
-- Ordinary Spark output is not seeded. An explicit `seed` derives the same key seed as `DataGenerator` and affects only `pk` and `fk`; keys remain identical across partition counts and non-contiguous Arrow batches. Writing is delegated to the returned DataFrame's own writer.
+- Ordinary Spark output is not seeded. An explicit `seed` derives the same key seed as `DataGenerator` and affects only `pk` and `fk`: for one dataset and seed, the key columns of `SparkGenerator.from_dataset` equal `DataGenerator.from_dataset`'s, for any partition count, and keys remain identical across non-contiguous Arrow batches. Writing is delegated to the returned DataFrame's own writer.

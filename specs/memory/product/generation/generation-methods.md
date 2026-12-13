@@ -52,11 +52,11 @@ sources:
 
 ## Key methods
 
-- `pk` emits unique sequence or permuted keys; `fk` rebuilds a parent key selected from the child seed, column, definition and row index. Both run through the same indexed `Keys` authority on pandas and Spark; `fk.born_before` can restrict each child to parents whose derived event time is not later ([[pk-fk-constraints]]).
+- `pk` emits unique sequence or permuted keys; `fk`, a column of a dataset table, rebuilds a parent key selected from the table's key seed, the column, its resolved parent definition and size, and the row index. Both run through the same indexed `Keys` authority on pandas and Spark; `fk.born_before` can restrict each child to parents whose derived event time is not later ([[pk-fk-constraints]]).
 
 ## Modifiers
 
-- `null_rate` and `anomaly_rate` with `anomaly_values` are sibling column keys on ordinary pandas columns; a key or correlated column refuses them with `key_rule`, a `compose` part and every Spark column with `unknown_param` ([[rand-spec-grammar]]).
+- `null_rate` and `anomaly_rate` with `anomaly_values` are sibling column keys on ordinary pandas columns; a key or correlated column, a `compose` part and every Spark column refuse them with `unknown_param` ([[rand-spec-grammar]]).
 - Rates are independent per-row probabilities in `[0, 1]`, not exact counts. A positive `anomaly_rate` replaces rows with a uniform pick from the non-empty scalar list `anomaly_values`; the null mask runs last and wins on a shared row.
 - Each modifier draws from its own stream of the column (null mask, anomaly mask, anomaly pick); a rate of 0, or an absent key, consumes no random draw; a seeded configuration reproduces its masks and values whatever the batch split ([[data-generator]]).
 - Anomaly values must keep the column's dtype, judged at construction and again at generation after the transformers ([[data-generator]]). The write lands in a private copy of the column, never in the caller's or a sibling column's memory.

@@ -15,10 +15,10 @@ rand-engine generates synthetic data very fast, for any platform and any sink, f
 RandSpec: the NumPy core ([[data-generator]]) yields pandas DataFrames, record streams and files
 ([[writers-and-streaming]]) the user forwards to any queue, lake, database or file; Spark is
 supported through the same spec ([[spark-generator]]). Correlated columns and pattern strings
-([[generation-methods]]), stateless PK/FK relations ([[pk-fk-constraints]]) and
-ready-made specs ([[templates-and-examples]]) sit on a vectorized NumPy core. A new user starts from
-a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and agent skill
-([[documentation]]).
+([[generation-methods]]), stateless PK/FK relations between the tables of one dataset document
+([[pk-fk-constraints]]) and ready-made specs ([[templates-and-examples]]) sit on a vectorized NumPy
+core. A new user starts from a scaffolded example or writes the files of a JSON document from the
+command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent skill ([[documentation]]).
 
 ## Users
 
@@ -46,16 +46,16 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 
 | slug | title | tldr |
 |------|-------|------|
-| `data-generator` | DataGenerator | The pandas generator validates a RandSpec, proves one row per column, seeds each column apart, and returns DataFrames, files or record streams. |
+| `data-generator` | DataGenerator | The pandas generator builds a RandSpec or a dataset table, proves one row per column, seeds each column apart, and returns DataFrames, files or streams. |
 | `generation-methods` | Generation methods | Ten common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only. |
-| `spark-generator` | SparkGenerator | The Spark generator builds ordinary columns with native expressions and stateless pk/fk columns through the shared indexed key authority. |
+| `spark-generator` | SparkGenerator | The Spark generator builds ordinary columns natively and stateless pk/fk columns, fk in a dataset table, through the shared indexed key authority. |
 
 ### onboarding
 
 | slug | title | tldr |
 |------|-------|------|
 | `documentation` | Documentation site, llms.txt and agent skill | Strict-built docs, README, llms.txt and Agent guidance cover APIs, tutorials, compatibility, migration, support and security routes. |
-| `get-started-cli` | Get-started CLI | The rand-engine console script lists six starters: five runnable Python examples and one opt-in AGENTS.md project context. |
+| `get-started-cli` | The rand-engine CLI | The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map. |
 
 ### output
 
@@ -74,19 +74,25 @@ a scaffolded example ([[get-started-cli]]) and the docs site, `llms.txt` and age
 
 | slug | title | tldr |
 |------|-------|------|
-| `pk-fk-constraints` | PK/FK key columns | Stateless pk and fk column methods create related tables from definitions, seeds and row indexes on pandas and Spark, without a checkpoint store. |
+| `pk-fk-constraints` | PK/FK key columns | Stateless pk columns and fk references declared in one dataset document give related tables with no orphan on pandas and Spark, without a checkpoint store. |
 
 ### spec
 
 | slug | title | tldr |
 |------|-------|------|
-| `rand-spec-grammar` | RandSpec grammar | A RandSpec maps column names to flat columns, a method beside its parameters, checked against one method catalog with one record per defect. |
+| `rand-spec-grammar` | RandSpec grammar | A RandSpec maps names to flat columns; a dataset groups RandSpecs as tables with rows; one method catalog checks both, one record per defect. |
 
 ## Capability map
 
 ```mermaid
 graph TD
   S[RandSpec dict] --> V[method catalog + check engine]
+  DS[dataset document] --> DC[dataset check + compiler]
+  DC --> V
+  DC --> DG
+  DC --> SG
+  CLI[rand-engine generate] --> DC
+  CLI --> DG
   V --> DG[DataGenerator]
   V --> SG[SparkGenerator]
   DG --> NP[NPCore / PyCore methods]
@@ -108,8 +114,8 @@ graph TD
 
 ## Known limits
 
-- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the ten common methods and accepts `pk` and `fk`; it refuses the four correlated methods, the other NumPy-only methods and every column key but `method`, pointing at `DataGenerator`.
+- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the ten common methods and accepts `pk`, and `fk` in a dataset table built with `from_dataset`; it refuses the four correlated methods, the other NumPy-only methods and every column key but `method`, pointing at `DataGenerator`.
 - A seed controls pandas values and keys; each pandas column draws from its own streams keyed by its name, and chunked output equals one call for thirteen named methods, not for `poisson`, `zipf` or the correlated methods. On Spark, ordinary columns remain unseeded and an explicit seed controls only `pk` and `fk`.
-- PK/FK relations are stateless: parent and child link through definitions, seeds and row indexes, including optional event-time eligibility, with no stored keys or database lookup.
+- PK/FK relations are stateless: parent and child link through one dataset document, its definitions and rows, seeds and row indexes, including optional event-time eligibility, with no stored keys or database lookup. A table's rows live in the document, so another scale means editing it; an `fk` exists only inside a dataset, and an int-named `pk` column cannot be referenced from JSON.
 - Built-in sinks are CSV, JSON-lines and Parquet files plus an output-only SQLite batch table. Queues, object storage and other databases are reached by forwarding DataFrames or `stream_dict` records.
 - pandas generation runs in one process and holds one frame in memory: the whole size for `get_df`, one row batch at a time per file when `maxRowsPerBatch` is set.

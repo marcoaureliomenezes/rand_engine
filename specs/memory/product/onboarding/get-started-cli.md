@@ -1,9 +1,9 @@
 ---
 slug: get-started-cli
-title: Get-started CLI
-tldr: "The rand-engine console script lists six starters: five runnable Python examples and one opt-in AGENTS.md project context."
-summary: "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance."
-tags: [cli, onboarding, scaffolds, examples]
+title: The rand-engine CLI
+tldr: "The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map."
+summary: "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance. generate reads a JSON document, judges it whole and writes one Parquet, CSV or JSON-lines file per table of a dataset, or one file of a column map with --rows, replacing a same-named file and deleting nothing."
+tags: [cli, onboarding, scaffolds, examples, generate]
 sources:
   - rand_engine/cli.py
   - rand_engine/__main__.py
@@ -12,18 +12,28 @@ sources:
 
 ## Commands
 
-- `rand-engine` (console script) and `python -m rand_engine` run the same parser; it uses only the standard library and never reads stdin ([[public-api]]).
+- `rand-engine` (console script) and `python -m rand_engine` run the same parser, with the subcommands `list`, `get-started` and `generate`; it imports only the standard library and `rand_engine`, and never reads stdin ([[public-api]]).
+- A path the console's encoding cannot write is printed escaped (stdout's error handler is `backslashreplace`), so printing a written path never fails, for `get-started` and `generate` alike.
 - `rand-engine list` prints one line per case, `<slug>  <description>`, in a fixed order, and exits 0.
 - `rand-engine get-started <slug> [--out DIR]` writes the starter's declared filename under `DIR` (default `DIR` is the current directory, created when missing), prints the written path and exits 0. The five runnable starters use `<slug>-example.py`; the Agent starter uses `AGENTS.md`.
-- An existing target file is left unchanged: the command prints the path on stderr and exits 1. `get-started` with an unknown or missing slug exits 2 with usage that lists all six slugs; a bare `rand-engine` exits 2 with usage that lists the subcommands `list` and `get-started`.
+- An existing target file is left unchanged: the command prints the path on stderr and exits 1. `get-started` with an unknown or missing slug exits 2 with usage that lists all six slugs; a bare `rand-engine` exits 2 with usage that lists the subcommands.
 - One `Case` descriptor owns every starter's description, package resource, target filename and kind. A slug always yields the same bytes from its declared resource under `rand_engine/cases/`.
+
+## generate
+
+- `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed S] [--rows N]` reads `FILE` as bytes and decodes it as JSON, so its decoding does not depend on the locale; `parquet` is the default, `json` is JSON lines ([[writers-and-streaming]]).
+- A dataset document ([[rand-spec-grammar]]) is judged whole before any table is built, then each table is written to `DIR/<table>.<ext>` through `DataGenerator.from_dataset(doc, table, seed)`, each file equal to that table's `get_df()` and holding its `rows`; `--rows` with a dataset exits 2 and writes nothing ([[data-generator]], [[pk-fk-constraints]]).
+- A column map needs `--rows N` (else exit 2) and is written to `DIR/<file stem>.<ext>` through `DataGenerator(doc, seed).size(N)`, with no table name in its seed; a stem the one name rule refuses (`CON.json`, `con.json`, `orders.v2.json`) exits 1 with one `error:` line naming it, and no file is written. An `fk` in a column map is refused.
+- stdout lists each written path, one per line; exit 0. Two runs with one seed give byte-identical `csv` and `json` files and equal Parquet read-backs.
+- A refused document exits 1, writes no file and prints one stderr line per record of `str(SpecValidationError)`; an unreadable file, one that is not JSON, one nested past the decoder's depth, or a write error exits 1 with one stderr line starting `error:`; no Traceback is printed. A `--format` outside the three, or a missing `--out`, exits 2.
+- `DIR` is created when missing; an existing same-named file is replaced and nothing is deleted: a file in `DIR` the run does not write is left byte for byte. `generate --help` says so. A table name holding `..`, `/` or `\` is refused by the dataset check, so no file is created inside or outside `DIR`.
 
 ## Cases
 
 | slug | teaches |
 |---|---|
 | `test-data` | a DataFrame for pipeline tests with `null_rate` and `anomaly_rate` ([[generation-methods]]) |
-| `lake` | `pk`/`fk` related tables written as Parquet under `lake/` in the run directory, read back and joined ([[pk-fk-constraints]], [[writers-and-streaming]]) |
+| `lake` | a dataset of `customers` and `orders` related by `pk`/`fk`, each table built with `from_dataset` and written as Parquet under `lake/` in the run directory, read back and joined ([[pk-fk-constraints]], [[writers-and-streaming]]) |
 | `kafka` | an event stream printed as JSON lines; a Kafka producer block runs only when the file's `SEND_TO_KAFKA` constant is set to `True`, so no broker or client is needed by default ([[data-generator]]) |
 | `databricks` | a Spark notebook on native `SparkGenerator`, with a note on `DataGenerator`-only features and the `spark.createDataFrame` path, which enables Spark's Arrow option first so `pd.NA` text nulls convert ([[spark-generator]]) |
 | `faker` | Faker pools drawn once and sampled by NumPy through `RandSpecs.faker_pool`; needs the `rand-engine[faker]` extra ([[templates-and-examples]]) |

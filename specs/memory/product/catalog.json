@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T21:43:12Z",
+  "generated_at": "2026-12-13T06:25:03Z",
   "features": [
     {
       "rank": 1,
@@ -14,7 +14,7 @@
         "package",
         "exceptions"
       ],
-      "token_estimate": 842,
+      "token_estimate": 963,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -64,8 +64,8 @@
       "slug": "data-generator",
       "title": "DataGenerator",
       "area": "generation",
-      "tldr": "The pandas generator validates a RandSpec, proves one row per column, seeds each column apart, and returns DataFrames, files or record streams.",
-      "summary": "DataGenerator(spec, seed) is the pandas composition root; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
+      "tldr": "The pandas generator builds a RandSpec or a dataset table, proves one row per column, seeds each column apart, and returns DataFrames, files or streams.",
+      "summary": "DataGenerator(spec, seed) is the pandas composition root, and DataGenerator.from_dataset(dataset, table, seed) builds one table of a dataset with the table's rows and its own seed; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
       "path": "specs/memory/product/generation/data-generator.md",
       "tags": [
         "pandas",
@@ -73,7 +73,7 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 1123,
+      "token_estimate": 1280,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
@@ -103,7 +103,7 @@
         "distributions",
         "modifiers"
       ],
-      "token_estimate": 1585,
+      "token_estimate": 1601,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
@@ -121,17 +121,18 @@
       "slug": "spark-generator",
       "title": "SparkGenerator",
       "area": "generation",
-      "tldr": "The Spark generator builds ordinary columns with native expressions and stateless pk/fk columns through the shared indexed key authority.",
-      "summary": "SparkGenerator(spark, F, spec, seed) validates the whole spec with one engine call on the Spark overlay of the method catalog, names every column by its text, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes.",
+      "tldr": "The Spark generator builds ordinary columns natively and stateless pk/fk columns, fk in a dataset table, through the shared indexed key authority.",
+      "summary": "SparkGenerator(spark, F, spec, seed) validates the whole spec with one engine call on the Spark overlay of the method catalog, SparkGenerator.from_dataset(spark, F, dataset, table, seed) builds one table of a dataset, names every column by its text, starts from spark.range(size), keeps ordinary generation native and computes partition-independent keys from source row indexes.",
       "path": "specs/memory/product/generation/spark-generator.md",
       "tags": [
         "spark",
         "pyspark",
         "generator"
       ],
-      "token_estimate": 869,
+      "token_estimate": 968,
       "depends_on": [
         "data-generator",
+        "pk-fk-constraints",
         "rand-spec-grammar",
         "generation-methods"
       ],
@@ -155,12 +156,13 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 1746,
+      "token_estimate": 2033,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
         "benchmarks",
         "get-started-cli",
+        "pk-fk-constraints",
         "generation-methods",
         "rand-spec-grammar",
         "spark-generator",
@@ -182,24 +184,26 @@
     {
       "rank": 7,
       "slug": "get-started-cli",
-      "title": "Get-started CLI",
+      "title": "The rand-engine CLI",
       "area": "onboarding",
-      "tldr": "The rand-engine console script lists six starters: five runnable Python examples and one opt-in AGENTS.md project context.",
-      "summary": "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance.",
+      "tldr": "The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map.",
+      "summary": "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance. generate reads a JSON document, judges it whole and writes one Parquet, CSV or JSON-lines file per table of a dataset, or one file of a column map with --rows, replacing a same-named file and deleting nothing.",
       "path": "specs/memory/product/onboarding/get-started-cli.md",
       "tags": [
         "cli",
         "onboarding",
         "scaffolds",
-        "examples"
+        "examples",
+        "generate"
       ],
-      "token_estimate": 652,
+      "token_estimate": 1100,
       "depends_on": [
         "public-api",
-        "generation-methods",
-        "pk-fk-constraints",
         "writers-and-streaming",
+        "rand-spec-grammar",
         "data-generator",
+        "pk-fk-constraints",
+        "generation-methods",
         "spark-generator",
         "templates-and-examples",
         "documentation"
@@ -249,7 +253,7 @@
         "ci",
         "quality"
       ],
-      "token_estimate": 2110,
+      "token_estimate": 2157,
       "depends_on": [
         "data-generator",
         "public-api",
@@ -281,8 +285,9 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 867,
+      "token_estimate": 933,
       "depends_on": [
+        "pk-fk-constraints",
         "documentation"
       ],
       "sources": [
@@ -298,17 +303,18 @@
       "slug": "pk-fk-constraints",
       "title": "PK/FK key columns",
       "area": "relations",
-      "tldr": "Stateless pk and fk column methods create related tables from definitions, seeds and row indexes on pandas and Spark, without a checkpoint store.",
-      "summary": "A pk is a sequence or deterministic permutation of row indexes; an fk deterministically selects an eligible parent row and rebuilds its pk value. Batch parts, stream microbatches and Spark partitions use source row indexes, so keys remain consistent without shared state.",
+      "tldr": "Stateless pk columns and fk references declared in one dataset document give related tables with no orphan on pandas and Spark, without a checkpoint store.",
+      "summary": "A pk is a sequence or deterministic permutation of row indexes; an fk exists only in a table of a dataset document, names its parent as references 'table.column', and the dataset compiler resolves it to the parent pk column and the parent table's rows before any row exists. Each table is seeded from the dataset seed and its name; batch parts, stream microbatches and Spark partitions use source row indexes, so keys remain consistent without shared state.",
       "path": "specs/memory/product/relations/pk-fk-constraints.md",
       "tags": [
         "keys",
         "referential-integrity",
         "stateless",
         "pk",
-        "fk"
+        "fk",
+        "dataset"
       ],
-      "token_estimate": 663,
+      "token_estimate": 968,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
@@ -318,7 +324,8 @@
       "sources": [
         "rand_engine/core/_keys.py",
         "rand_engine/main/_rand_generator.py",
-        "rand_engine/validators/spec_validator.py"
+        "rand_engine/validators/spec_validator.py",
+        "rand_engine/validators/dataset.py"
       ]
     },
     {
@@ -326,8 +333,8 @@
       "slug": "rand-spec-grammar",
       "title": "RandSpec grammar",
       "area": "spec",
-      "tldr": "A RandSpec maps column names to flat columns, a method beside its parameters, checked against one method catalog with one record per defect.",
-      "summary": "METHOD_CATALOG declares each method's parameters (read from its gen_* signature), types, bounds, Arrow output types, engines, Spark overlay and one summary line; the one engine check(spec, engine) walks a spec once and returns records with column, path, code, message, fix and did_you_mean from a closed set of 17 codes. Old names are refused with their new spelling, the nested kwargs form with the whole column written flat; the JSON Schema, the TypedDicts and the docs method blocks are generated from the catalog.",
+      "tldr": "A RandSpec maps names to flat columns; a dataset groups RandSpecs as tables with rows; one method catalog checks both, one record per defect.",
+      "summary": "METHOD_CATALOG declares each method's parameters (read from its gen_* signature), types, bounds, Arrow output types, engines, Spark overlay and one summary line; the one engine check(spec, engine, parents) walks a spec once and returns records with column, path, code, message, fix and did_you_mean from a closed set of 18 codes; the dataset check judges a whole dataset document with it, table by table. Old names are refused with their new spelling, the nested kwargs form with the whole column written flat; the JSON Schema, the TypedDicts and the docs method blocks are generated from the catalog, the schema and the types covering a dataset too.",
       "path": "specs/memory/product/spec/rand-spec-grammar.md",
       "tags": [
         "spec",
@@ -336,13 +343,14 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 1442,
+      "token_estimate": 2210,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",
+        "get-started-cli",
+        "data-generator",
         "spark-generator",
         "public-api",
-        "data-generator",
         "documentation"
       ],
       "sources": [

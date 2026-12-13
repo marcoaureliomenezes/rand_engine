@@ -15,7 +15,8 @@ sources:
 ## Surface
 
 - `from rand_engine import DataGenerator, SparkGenerator, RandSpecs, SpecValidationError, RandSpec` is the public surface (`__all__`) — [[data-generator]], [[spark-generator]], [[templates-and-examples]], [[rand-spec-grammar]].
-- `RandSpec` is the typing alias generated from the method catalog; a caller annotates `spec: RandSpec = {...}` to have a type checker flag a misspelt method or parameter, while `DataGenerator` also accepts a plain `dict` ([[rand-spec-grammar]]).
+- `DataGenerator.from_dataset(dataset, table, seed=None)` and `SparkGenerator.from_dataset(spark, F, dataset, table, seed=None)` are classmethods that build one table of a dataset document; the constructors' signatures are unchanged and no export is added for them ([[data-generator]], [[spark-generator]]).
+- `RandSpec` is the typing alias generated from the method catalog; a caller annotates `spec: RandSpec = {...}` to have a type checker flag a misspelt method or parameter, while `DataGenerator` also accepts a plain `dict` ([[rand-spec-grammar]]). `from rand_engine.randspec_types import TableSpec, DatasetSpec` types a dataset; neither is in `__all__`.
 - `rand_engine.examples` also exposes `CommonRandSpecs` and `AdvancedRandSpecs`; `RandSpecs` is `CommonRandSpecs`, whose helpers `faker_pool` and `from_schema` build specs ([[templates-and-examples]]).
 - Every public class and method of that surface, of the writer objects `write` and `writeStream` return, and of the exception classes carries a numpy-style docstring whose examples run as doctests, Spark ones skipped; the docs site's API reference renders one entry per callable export — `DataGenerator`, `SparkGenerator`, `CommonRandSpecs` as `RandSpecs` and `SpecValidationError`; `RandSpec` is introduced in the DataGenerator guide ([[documentation]]).
 - Cores, validators and writers are internal modules, importable but not part of the contract.
@@ -26,15 +27,15 @@ sources:
 rand_engine.__version__  # the installed rand-engine version, else "0.0.0+unknown"
 ```
 
-- The `rand-engine` console script and `python -m rand_engine` scaffold runnable examples ([[get-started-cli]]).
+- The `rand-engine` console script and `python -m rand_engine` list and scaffold runnable examples and write the files of a JSON dataset or column map (`generate`) ([[get-started-cli]]).
 
 ## Errors
 
 - The library's own exceptions derive from `RandEngineError` (`rand_engine.validators.exceptions`).
-- `SpecValidationError` — the spec failed validation at generator construction, at a callable spec's evaluation or in `from_schema`, or a `DataGenerator` column could not generate its one-row check at construction. `.errors` is the list of records, one per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; `str(error)` is one plain line per record, `<code> at <path>: <message>` followed by ` Fix: <fix>` when there is one ([[rand-spec-grammar]], [[data-generator]]).
+- `SpecValidationError` — the spec or dataset document failed validation at generator construction or in `from_dataset`, at a callable spec's evaluation or in `from_schema`, or a `DataGenerator` column could not generate its one-row check at construction. `.errors` is the list of records, one per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; `str(error)` is one plain line per record, `<code> at <path>: <message>` followed by ` Fix: <fix>` when there is one, and the line holds its path once, since a `message` holds no path ([[rand-spec-grammar]], [[data-generator]]).
 - `ColumnGenerationError` — a named column's generation step raised: the method call, the conversion or the multi-column unpack.
 - `TransformerError` — a per-column transformer raised; the message names the column and the transformer's zero-based index. Global transformer errors propagate unwrapped.
-- Plain `RandEngineError` — an unset size or one that is not a non-negative integer, an invalid writer option, an unwritable schema, anomaly values a column cannot keep after its transformers at generation, a modifier column a global transformer dropped, a key that cannot be generated, or a global transformer that changes the row count ([[writers-and-streaming]], [[data-generator]]).
+- Plain `RandEngineError` — an unset size or one that is not a non-negative integer, `size()` on a `from_dataset` generator, a table a dataset lacks, an invalid writer option, an unwritable schema, anomaly values a column cannot keep after its transformers at generation, a modifier column a global transformer dropped, a key that cannot be generated, or a global transformer that changes the row count ([[writers-and-streaming]], [[data-generator]]).
 - `FileWriterError` — declared and importable; no module raises it, and its docstring says writers raise `RandEngineError` instead.
 
 ## Distribution
