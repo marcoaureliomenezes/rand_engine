@@ -1,9 +1,69 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "minProperties": 1,
-  "additionalProperties": {
-    "$ref": "#/$defs/column"
+  "if": {
+    "type": "object",
+    "required": [
+      "tables"
+    ],
+    "properties": {
+      "tables": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "not": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "type": "object",
+    "required": [
+      "tables"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "tables": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+          "type": "object",
+          "required": [
+            "rows",
+            "columns"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rows": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "columns": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "$ref": "#/$defs/column"
+              }
+            }
+          }
+        },
+        "propertyNames": {
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "not": {
+            "pattern": "^(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])$"
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "minProperties": 1,
+    "additionalProperties": {
+      "$ref": "#/$defs/column"
+    }
   },
   "$defs": {
     "column": {

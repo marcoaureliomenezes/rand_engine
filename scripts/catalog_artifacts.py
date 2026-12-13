@@ -77,8 +77,20 @@ def schema() -> str:
       "allOf": branches, "unevaluatedProperties": False,
       "if": {"not": {"required": ["method"]}}, "then": {"properties": {k: {} for k in sorted(keys)}},
   }
-  document = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "minProperties": 1,
-              "additionalProperties": COLUMN, "$defs": {"column": column}}
+  # a dataset is a document whose `tables` is an object and whose `tables.method`, if any, is not text (`is_dataset`);
+  # the name and device rules are `legal_name`'s; case folding and stream collisions need the whole document, so no schema states them
+  name, device = "^[A-Za-z0-9_-]+$", "^(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9]|[Ll][Pp][Tt][1-9])$"
+  table = {"type": "object", "required": ["rows", "columns"], "additionalProperties": False,
+           "properties": {"rows": {"type": "integer", "minimum": 1},
+                          "columns": {"type": "object", "minProperties": 1, "additionalProperties": COLUMN}}}
+  dataset = {"type": "object", "required": ["tables"], "additionalProperties": False,
+             "properties": {"tables": {"type": "object", "minProperties": 1, "additionalProperties": table,
+                                       "propertyNames": {"pattern": name, "not": {"pattern": device}}}}}
+  is_dataset = {"type": "object", "required": ["tables"],
+                "properties": {"tables": {"type": "object", "properties": {"method": {"not": {"type": "string"}}}}}}
+  document = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+              "if": is_dataset, "then": dataset,
+              "else": {"minProperties": 1, "additionalProperties": COLUMN}, "$defs": {"column": column}}
   return json.dumps(document, indent=2) + "\n"
 
 
@@ -99,7 +111,10 @@ def types() -> str:
     keys["apply"] = (False, "Any")
     lines += ["", f"class {cls}(TypedDict):", f'  """The `{name}` column."""', "", f"  method: Required[Literal[{name!r}]]"]
     lines += [f"  {k}: {'Required' if req else 'NotRequired'}[{t}]" for k, (req, t) in keys.items()]
-  return "\n".join([*lines, "", "", f"RandSpec = Mapping[Any, {' | '.join(names)}]", ""])
+  dataset = ["", "", "class TableSpec(TypedDict):", '  """One table of a dataset: its row count and its column map."""', "",
+             "  rows: Required[int]", "  columns: Required[RandSpec]", "",
+             "", "class DatasetSpec(TypedDict):", '  """A dataset: its tables by name."""', "", "  tables: Required[Mapping[str, TableSpec]]"]
+  return "\n".join([*lines, "", "", f"RandSpec = Mapping[Any, {' | '.join(names)}]", *dataset, ""])
 
 
 WORDS = {int: "int", float: "number", str: "text", list: "list", dict: "dict", Mapping: "dict", object: "scalar"}

@@ -258,3 +258,16 @@ class FkSpec(TypedDict):
 
 
 RandSpec = Mapping[Any, IntegerSpec | FloatSpec | NormalSpec | BooleanSpec | DigitStringSpec | EpochSecondsSpec | ExponentialSpec | LognormalSpec | PoissonSpec | ZipfSpec | ConstantSpec | Uuid4Spec | ChoiceSpec | WeightedChoiceSpec | DateTextSpec | ChoiceMapSpec | WeightedChoiceMapSpec | ChoiceLevelsSpec | ComposeSpec | PkSpec | FkSpec]
+
+
+class TableSpec(TypedDict):
+  """One table of a dataset: its row count and its column map."""
+
+  rows: Required[int]
+  columns: Required[RandSpec]
+
+
+class DatasetSpec(TypedDict):
+  """A dataset: its tables by name."""
+
+  tables: Required[Mapping[str, TableSpec]]
