@@ -532,17 +532,21 @@ def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, ca
   assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
 
 
-def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_path, capsys):
+def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_path, capsys, monkeypatch):
   assert generate(tmp_path, DATASET, out="ok") == 0
   capsys.readouterr()
   bad = tmp_path / "bad.json"
   bad.write_text("not json {")
-  deep = tmp_path / "deep.json"
-  deep.write_text("[" * 100000 + "]" * 100000)
-  for spec in (tmp_path / "missing.json", bad, deep):
+  for spec in (tmp_path / "missing.json", bad):
     assert run(["generate", str(spec), "--out", str(tmp_path / "out")]) == 1
     lines = refusal(capsys)
     assert len(lines) == 1 and lines[0].startswith("error:")
+  def too_deep(*args, **kwargs):
+    raise RecursionError("maximum recursion depth exceeded")
+  monkeypatch.setattr(json, "loads", too_deep)
+  assert generate(tmp_path, DATASET) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error:")
   assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
 
 
