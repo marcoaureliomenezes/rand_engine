@@ -277,7 +277,7 @@ assert df["name"].dtype == pd.Series([str.upper("ana")]).dtype  # a transformer'
 <!-- derived-from: rand-spec-grammar sha256:c7ad622db474 -->
 
 An invalid spec raises `SpecValidationError` (a `RandEngineError`) on construction, listing every
-error as a record whose `fix` names the action; a misspelled method or parameter name sets the
+error as a record, and each record's `fix`, when it has one, names the action; a misspelled method or parameter name sets the
 record's `did_you_mean` to the name it resembles.
 
 ```python

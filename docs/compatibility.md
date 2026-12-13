@@ -139,12 +139,13 @@ its spec key, so a column's values do not change when another column is added, i
 reordered. Renaming a column changes its seeded values, because its key changes. Every seeded
 `DataGenerator` value changes once, including nulls, anomalies, writer output and `stream_dict`
 output, except `pk` values and a `constant`'s value, which are the same as in 0.8 for the same
-seed. `fk` values change once, and a `constant`'s nulls can fall on other rows: with seed 42, five
-rows and an integer column before it (`integers` in 0.8, `integer` in 1.0), a `constant` of 7 with
-`null_rate` 0.5 gives
-`[7, None, 7, 7, 7]` in 0.8 and `[7, None, 7, None, 7]` in 1.0. A seed gives different values in
-1.0 than in 0.8, so regenerate any seeded snapshot once.
-`SparkGenerator` and unseeded output behave as in 0.8, and ordinary Spark columns stay unseeded.
+seed. `fk` values change once, and a `constant`'s nulls can fall on other rows. With seed 42 and
+five rows, column `c` of `{"a": {"method": "integer", "min": 0, "max": 9}, "c": {"method": "constant", "value": 7, "null_rate": 0.5}}`
+is `[7, None, 7, None, 7]` in 1.0. In 0.8 the same column of
+`{"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}, "c": {"method": "constant", "kwargs": {"value": 7}, "null_rate": 0.5}}`
+is `[7, None, 7, 7, 7]`. A seed gives different values in 1.0 than in 0.8, so regenerate any seeded
+snapshot once. On `SparkGenerator`, ordinary columns stay unseeded and `pk` values are the same as in
+0.8; a seeded `fk` value changes once, as on `DataGenerator`. Unseeded output behaves as in 0.8.
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
 `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`,
