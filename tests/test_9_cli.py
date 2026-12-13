@@ -440,3 +440,119 @@ def test_generate_takes_a_column_named_tables_down_the_column_map_path(tmp_path)
   doc = {"tables": {"method": "integer", "min": 1, "max": 1}}
   assert generate(tmp_path, doc, "--rows", "4", "--format", "csv", "--seed", "1") == 0
   assert read_back(tmp_path / "out" / "spec.csv", "csv")["tables"].tolist() == [1, 1, 1, 1]
+
+
+COLUMN_MAP = {"v": {"method": "integer", "min": 1, "max": 9}, "id": PK}
+
+
+def refusal(capsys):
+  err = capsys.readouterr().err
+  assert "Traceback" not in err
+  return err.splitlines()
+
+
+def tree(root):
+  return sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
+
+
+@pytest.mark.parametrize("fmt", ["parquet", "csv", "json"])
+def test_generate_column_map_with_rows_writes_n_rows_equal_to_the_generator(fmt, tmp_path):
+  from rand_engine import DataGenerator
+  assert generate(tmp_path, COLUMN_MAP, "--rows", "6", "--format", fmt, "--seed", "4") == 0
+  assert [p.name for p in (tmp_path / "out").iterdir()] == [f"spec.{EXTS[fmt]}"]
+  expected = DataGenerator(COLUMN_MAP, seed=4).size(6).get_df()
+  got = read_back(tmp_path / "out" / f"spec.{EXTS[fmt]}", fmt)
+  assert len(got) == 6
+  assert got.columns.tolist() == expected.columns.tolist()
+  assert got.astype(str).values.tolist() == expected.astype(str).values.tolist()
+
+
+def test_generate_column_map_without_rows_exits_2_and_writes_nothing(tmp_path):
+  assert generate(tmp_path, COLUMN_MAP, "--rows", "2", out="ok") == 0
+  assert generate(tmp_path, COLUMN_MAP) == 2
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["CON.json", "con.json", "orders.v2.json"])
+def test_generate_column_map_stem_refused_by_the_name_rule(name, tmp_path, capsys):
+  assert run(["generate", str(write_doc(tmp_path, COLUMN_MAP, "fine.json")), "--out", str(tmp_path / "ok"), "--rows", "2"]) == 0
+  capsys.readouterr()
+  spec = write_doc(tmp_path, COLUMN_MAP, name)
+  assert run(["generate", str(spec), "--out", str(tmp_path / "out"), "--rows", "2"]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error:") and spec.stem in lines[0]
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per_record(tmp_path, capsys):
+  from rand_engine import DataGenerator
+  from rand_engine.validators.exceptions import SpecValidationError
+  doc = {"tables": {**DATASET["tables"], "customers": {"rows": 5, "columns": {"id": PK, "name": {"method": "nope"}}}}}
+  assert generate(tmp_path, DATASET, out="ok") == 0
+  capsys.readouterr()
+  assert generate(tmp_path, doc) == 1
+  lines = refusal(capsys)
+  with pytest.raises(SpecValidationError) as e:
+    DataGenerator.from_dataset(doc, "customers", seed=1)
+  assert lines == str(e.value).splitlines()
+  assert lines[0].startswith("unknown_method at tables.customers.columns.name.method: ")
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, capsys):
+  doc = {"id": PK, "a": {"method": "fk", "references": "x.y"}}
+  assert generate(tmp_path, COLUMN_MAP, "--rows", "2", out="ok") == 0
+  capsys.readouterr()
+  assert generate(tmp_path, doc, "--rows", "3") == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("key_rule at a: ")
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_path, capsys):
+  assert generate(tmp_path, DATASET, out="ok") == 0
+  capsys.readouterr()
+  bad = tmp_path / "bad.json"
+  bad.write_text("not json {")
+  for spec in (tmp_path / "missing.json", bad):
+    assert run(["generate", str(spec), "--out", str(tmp_path / "out")]) == 1
+    lines = refusal(capsys)
+    assert len(lines) == 1 and lines[0].startswith("error:")
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+
+
+@pytest.mark.parametrize("extra", [("--format", "xml"), ("--rows", "x")])
+def test_generate_usage_errors_exit_2_and_write_nothing(extra, tmp_path):
+  assert generate(tmp_path, DATASET, out="ok") == 0
+  assert generate(tmp_path, DATASET, *extra) == 2
+  assert not (tmp_path / "out").exists()
+
+
+def test_generate_without_out_exits_2(tmp_path):
+  assert generate(tmp_path, DATASET, out="ok") == 0
+  assert run(["generate", str(tmp_path / "spec.json")]) == 2
+  assert run(["generate"]) == 2
+
+
+@pytest.mark.parametrize("name", ["../escape", "a/b", "a\\b"])
+def test_generate_table_name_with_path_characters_exits_1_and_creates_no_file_anywhere(name, tmp_path, capsys):
+  work = tmp_path / "work"
+  work.mkdir()
+  doc = {"tables": {name: {"rows": 2, "columns": {"id": PK}}}}
+  spec = write_doc(tmp_path, doc)
+  before = tree(tmp_path)
+  assert run(["generate", str(spec), "--out", str(work / "out"), "--format", "csv"]) == 1
+  lines = refusal(capsys)
+  assert lines and lines[0].startswith(f"out_of_domain at tables.{name}: ")
+  assert tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("stdin_bytes", [None, "junk\n"])
+def test_generate_reads_no_stdin(stdin_bytes, tmp_path, monkeypatch):
+  import io
+  stdin = NoStdin() if stdin_bytes is None else io.StringIO(stdin_bytes)
+  monkeypatch.setattr(sys, "stdin", stdin)
+  assert generate(tmp_path, DATASET, "--format", "csv", "--seed", "1") == 0
+  assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["customers.csv", "orders.csv"]
+  if stdin_bytes is not None:
+    assert stdin.tell() == 0
