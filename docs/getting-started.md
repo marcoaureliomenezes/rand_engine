@@ -47,7 +47,7 @@ rand-engine get-started lake
 
 ## Generate files from a JSON document
 
-`python -m rand_engine generate` writes the files of a JSON document without code. Save this dataset as `dataset.json`:
+`rand-engine generate` writes the files of a JSON document without code. Save this dataset as `dataset.json`:
 
 ```json
 {"tables": {
@@ -62,7 +62,7 @@ rand-engine get-started lake
 Then run:
 
 ```bash
-python -m rand_engine generate dataset.json --out out --seed 7
+rand-engine generate dataset.json --out out --seed 7
 ```
 
 ```text
@@ -73,7 +73,7 @@ out/orders.parquet
 - The document is a dataset (`{"tables": ...}`), which writes one file per table named `<table>.<format>`, or a column map, which writes one file named after the document's file name and needs `--rows N`. A dataset declares its rows, so `--rows` is refused for it; the two refusal messages are quoted in [Move from 0.8 to 1.0](compatibility.md#move-from-08-to-10).
 - `--out DIR` is required and is created if missing. `--format` is `parquet` (the default), `csv` or `json`. The same `--seed` writes the same files.
 - A same-named file is replaced and nothing is deleted. With `--format json` and `--out` set to the document's own folder, a column map named `spec.json` is replaced by its output, so write to another folder.
-- The document is read as JSON bytes in UTF-8, and the written files are UTF-8.
+- The document is a UTF-8 JSON file, and the written files are UTF-8.
 - The exit status is 0 on success. It is 1 for a refused document, which prints its validation records on stderr, and for an unreadable or non-JSON file, which prints one `error:` line. It is 2 for a usage error.
 
 ## Agent context

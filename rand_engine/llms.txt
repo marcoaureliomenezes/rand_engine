@@ -38,7 +38,7 @@
 
 - [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md): when to use RandSpec and how to write one
 - [Agent context starter](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/agent.md.txt): `rand-engine get-started agent --out PROJECT` writes an opt-in `PROJECT/AGENTS.md` in 0.8.0; review and merge it with existing project instructions
-- CLI `python -m rand_engine generate FILE --out DIR [--format parquet|csv|json] [--seed N] [--rows N]`: writes the files of a JSON dataset or column map, see [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/)
+- CLI `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed N] [--rows N]`: writes the files of a JSON dataset or column map, see [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/)
 - [test-data case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/test-data.py.txt): the test-data example, runnable as-is
 - [lake case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/lake.py.txt): pk/fk tables written to a Parquet lake
 - [kafka case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/kafka.py.txt): the Kafka event-stream example

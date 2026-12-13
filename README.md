@@ -112,7 +112,7 @@ It begins in 0.8.0 and does not overwrite an existing `PROJECT/AGENTS.md`; revie
 
 ## Generate files from a JSON document
 
-`python -m rand_engine generate dataset.json --out DIR` writes one file per table of a JSON dataset, or one file of a column map with `--rows N`; `--format parquet|csv|json` and `--seed` are optional. The [getting-started page](https://marcoaureliomenezes.github.io/rand_engine/getting-started/#generate-files-from-a-json-document) has an example, the rules for existing files and the exit codes.
+`rand-engine generate dataset.json --out DIR` writes one file per table of a JSON dataset, or one file of a column map with `--rows N`; `--format parquet|csv|json` and `--seed` are optional. The [getting-started page](https://marcoaureliomenezes.github.io/rand_engine/getting-started/#generate-files-from-a-json-document) has an example, the rules for existing files and the exit codes.
 
 ## Documentation and support
 

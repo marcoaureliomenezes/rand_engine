@@ -212,7 +212,7 @@ df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 ```bash
 rand-engine list                  # slugs and what each teaches
 rand-engine get-started lake      # writes a runnable example script; --out DIR picks the folder
-python -m rand_engine generate dataset.json --out DIR --seed 1  # a file per table; --format, --rows for a column map
+rand-engine generate dataset.json --out DIR --seed 1  # a file per table; --format, --rows for a column map
 ```
 
 Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. It refuses to overwrite an existing file.
