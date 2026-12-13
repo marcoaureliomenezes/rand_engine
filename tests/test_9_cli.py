@@ -497,6 +497,9 @@ def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per
   assert lines == str(e.value).splitlines()
   assert lines[0].startswith("unknown_method at tables.customers.columns.name.method: ")
   assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert generate(tmp_path, {"tables": {}}) == 1
+  assert refusal(capsys)[0].startswith("empty_spec at tables: ")
+  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
 
 
 def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, capsys):
