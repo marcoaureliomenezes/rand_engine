@@ -548,6 +548,11 @@ def test_gen_dates_is_arrow_text_with_the_same_values_as_before(fmt, start, end,
   assert result.to_pylist() == expected
 
 
+@pytest.mark.parametrize("fmt", ["", "abc"])
+def test_gen_dates_of_a_format_without_directives_is_that_literal_for_every_row(fmt):
+  assert NPCore.gen_dates(3, "2020-01-01", "2021-01-01", fmt, rng=np.random.default_rng(42)).to_pylist() == [fmt] * 3
+
+
 def test_date_only_iso_bounds_are_independent_from_timestamp_output_format():
   try:
     actual = NPCore.gen_dates(

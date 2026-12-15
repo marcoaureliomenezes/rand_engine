@@ -456,6 +456,11 @@ DATE_CASES = [
         ("start_unparseable", "not-a-date", "2021-01-01", "start"), ("end_unparseable", "2020-01-01", "not-a-date", "end"),
         ("start_equals_end", "2021-01-01", "2021-01-01", "end"), ("start_after_end", "2022-01-01", "2021-01-01", "end"),
     ]
+] + [
+    case(f"{method}_repeated_directive_{n}", {"d": {"method": method, "start": "2020-01-01", "end": "2021-01-01", "date_format": fmt}},
+         "out_of_domain", "d", "d.date_format", bug="date-format-directive-rule-misses-repeat-and-empty", fix="use %Y %m %d %H %M %S %f")
+    for method in ("date_text", "epoch_seconds")
+    for n, fmt in enumerate(("%Y %Y", "%d/%m/%d"))
 ]
 
 # float and distribution domains
