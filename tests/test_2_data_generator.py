@@ -885,3 +885,21 @@ def test_from_dataset_is_a_classmethod_yielding_the_table_rows():
   dataset = {"tables": {"t": {"rows": 4, "columns": {"id": {"method": "pk", "start": 10}}}}}
   assert DataGenerator.from_dataset(dataset, "t", seed=1).get_df()["id"].tolist() == [10, 11, 12, 13]
   assert list(inspect.signature(DataGenerator.from_dataset).parameters) == ["dataset", "table", "seed"]
+
+
+@pytest.mark.parametrize("seed", [1, 42])
+@pytest.mark.parametrize("start, end", [("2020-01-01", "2025-12-31"), ("1901-01-01", "1969-12-31")])
+def test_date_and_timestamp_columns_have_arrow_dtypes_and_null_rate_gives_pd_na(seed, start, end):
+  bounds = {"start": start, "end": end}
+  spec = {"d": {"method": "date", **bounds}, "t": {"method": "timestamp", **bounds}}
+  df = DataGenerator(spec, seed=seed).size(10**4).get_df()
+  assert df["d"].dtype == pd.ArrowDtype(pa.date32())
+  assert df["t"].dtype == pd.ArrowDtype(pa.timestamp("us", tz="UTC"))
+  for key, unit, convert in [("d", pa.int32(), lambda secs: secs // 86400), ("t", pa.int64(), lambda secs: secs * 10**6)]:
+    expected = convert(oracle.epoch_draw(seed, key, 10**4, start, end)).tolist()
+    assert pa.array(df[key]).cast(unit).to_pylist() == expected
+    nulled = DataGenerator({key: {**spec[key], "null_rate": 0.2}}, seed=seed).size(10**4).get_df()[key]
+    mask = oracle.null_rows(seed, key, 10**4, 0.2)
+    assert mask.any() and nulled.isna().tolist() == mask.tolist()
+    assert all(v is pd.NA for v in nulled[mask])
+    assert [v for v, m in zip(pa.array(nulled).cast(unit).to_pylist(), mask) if not m] == [v for v, m in zip(expected, mask) if not m]

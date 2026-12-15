@@ -180,6 +180,24 @@ def test_gen_unix_timestamps_before_1970_stay_in_range(start, end, lo, hi):
   assert lo <= ts.min() and ts.max() < hi and (ts < 0).any()
 
 
+# 2020-01-01 and 2021-01-01, 1901-01-01 and 1970-01-01 as epoch seconds
+@pytest.mark.parametrize("start, end, lo, hi", [("2020-01-01", "2021-01-01", 1577836800, 1609459200), ("1901-01-01", "1970-01-01", -2177452800, 0)])
+def test_gen_date_and_gen_timestamp_are_the_arrow_form_of_the_epoch_seconds_draw(start, end, lo, hi):
+  secs = np.random.default_rng(7).integers(lo, hi, 1000, dtype=np.int64)
+  days = NPCore.gen_date(1000, start, end, rng=np.random.default_rng(7))
+  micros = NPCore.gen_timestamp(1000, start, end, rng=np.random.default_rng(7))
+  assert isinstance(days, pa.Array) and days.type == pa.date32()
+  assert isinstance(micros, pa.Array) and micros.type == pa.timestamp("us", tz="UTC")
+  assert days.cast(pa.int32()).to_pylist() == (secs // 86400).tolist()
+  assert micros.cast(pa.int64()).to_pylist() == (secs * 10**6).tolist()
+
+
+@pytest.mark.parametrize("gen, type", [("gen_date", pa.date32()), ("gen_timestamp", pa.timestamp("us", tz="UTC"))])
+def test_gen_date_and_gen_timestamp_of_size_zero_keep_their_type(gen, type):
+  result = getattr(NPCore, gen)(0, "2020-01-01", "2021-01-01", rng=np.random.default_rng(0))
+  assert len(result) == 0 and result.type == type
+
+
 def test_gen_dates(default_size):
   result = NPCore.gen_dates(default_size, '2020-01-01', '2024-12-31', date_format="%Y-%m-%d", rng=RNG)
   assert isinstance(result, (pa.Array, pa.ChunkedArray))

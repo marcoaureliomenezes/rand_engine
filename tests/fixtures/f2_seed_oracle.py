@@ -1,4 +1,6 @@
 """Expected seeded columns, computed without DataGenerator: the core gen_* functions driven by the documented per-column streams."""
+import calendar
+import time
 import zlib
 import numpy as np
 import pyarrow as pa
@@ -45,6 +47,17 @@ def streams(seed: int, key) -> list[np.random.Generator]:
   """The column's four generators: values, null mask, anomaly mask, anomaly pick; a non-str key hashes 0xFF then str(key)."""
   root = np.random.SeedSequence(seed)
   return [np.random.default_rng(s) for s in np.random.SeedSequence([root.entropy, zlib.crc32(key.encode() if isinstance(key, str) else b"\xff" + str(key).encode())]).spawn(4)]
+
+
+def epoch_draw(seed: int, key, n: int, start: str, end: str) -> np.ndarray:
+  """The n epoch seconds of an `epoch_seconds` column with `%Y-%m-%d` bounds: uniform integers on [start, end) from the key's values stream."""
+  lo, hi = (calendar.timegm(time.strptime(day, "%Y-%m-%d")) for day in (start, end))
+  return streams(seed, key)[0].integers(lo, hi, n, dtype=np.int64)
+
+
+def null_rows(seed: int, key, n: int, rate: float) -> np.ndarray:
+  """Which of the n rows a `null_rate` blanks: the key's null-mask stream, apart from the values stream."""
+  return streams(seed, key)[1].random(n) < rate
 
 
 def _pylist(values):
