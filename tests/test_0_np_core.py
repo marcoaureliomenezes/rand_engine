@@ -2,6 +2,7 @@ import hashlib
 import math
 import sys
 import time
+import tracemalloc
 import uuid
 from datetime import date, datetime
 from decimal import Decimal, localcontext
@@ -326,6 +327,17 @@ def test_gen_distincts_prop_various_distributions(distincts):
   result = NPCore.gen_distincts_prop(rng=RNG, size=size, distincts=distincts)
   assert len(result) == size
   assert all(item in distincts.keys() for item in _values(result))
+
+
+def test_a_weight_of_1e9_draws_without_a_list():
+  tracemalloc.start()
+  try:
+    values = NPCore.gen_distincts_prop(1000, {"a": 10**9, "b": 1}, rng=np.random.default_rng(42))
+    _, peak = tracemalloc.get_traced_memory()
+  finally:
+    tracemalloc.stop()
+  assert peak < 2**20
+  assert len(values) == 1000 and set(values.to_pylist()) <= {"a", "b"}
 
 
 # Pinned from 0.8.0 (rng.choice over np.asarray(pool)), default_rng(1), size 8
