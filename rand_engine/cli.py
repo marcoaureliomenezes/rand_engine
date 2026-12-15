@@ -7,7 +7,7 @@ from pathlib import Path
 
 from rand_engine import DataGenerator
 from rand_engine.main.data_generator import resolve_size
-from rand_engine.validators.dataset import check_dataset, is_dataset, legal_name
+from rand_engine.validators.dataset import check_dataset, is_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import check
 
@@ -62,8 +62,8 @@ def _generate(args, parser):
       parser.error("a column map needs --rows")
     resolve_size(args.rows)
     stem = Path(args.file).stem
-    if not legal_name(stem):
-      raise RandEngineError(f"{stem!r} is not a legal file name: use ASCII letters, digits, _ and -")
+    if errors := [r for r in check_dataset({"tables": {stem: {}}}, "numpy") if r["path"] == f"tables.{stem}"]:
+      raise SpecValidationError(errors)
     gens = {stem: DataGenerator(doc, args.seed).size(args.rows)}
   Path(args.out).mkdir(parents=True, exist_ok=True)
   for name, gen in gens.items():
@@ -75,7 +75,8 @@ def _generate(args, parser):
 def main(argv=None) -> int:
   parser = _parser()
   args = parser.parse_args(argv)
-  getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="backslashreplace")
+  if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="backslashreplace")
   if args.command == "generate":
     try:
       _generate(args, parser)

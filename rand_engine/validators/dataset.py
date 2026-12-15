@@ -52,7 +52,8 @@ def check_dataset(doc, engine):
         where = f"tables.{name}"
         if not legal_name(name):
             add(where, "wrong_type" if not isinstance(name, str) else "out_of_domain", "a table name is ASCII letters, digits, _ and -, and no device name",
-                "rename the table")
+                "rename the table, it is a Windows device name" if isinstance(name, str) and name.upper() in DEVICES
+                else "rename the table with only ASCII letters, digits, _ and -")
         if isinstance(name, str) and folds.setdefault(name.casefold(), name) != name:
             add(where, "duplicate_output", f"the name is the same file as {folds[name.casefold()]!r} ignoring case", "give each table a name no other has")
         if streams.setdefault(stream_key(name), name) != name:
