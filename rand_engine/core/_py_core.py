@@ -3,10 +3,10 @@ from typing import Dict, List, Any
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
-from rand_engine.core._np_core import NPCore, _alias_draw, pool_draw
+from rand_engine.core._np_core import NPCore, _alias_draw, native_text, pool_draw
 
 def _as_text(a):
-  if isinstance(a, (pa.Array, pa.ChunkedArray, pa.Scalar)): return a
+  if isinstance(a, (pa.Array, pa.ChunkedArray, pa.Scalar)): return a if isinstance(a, pa.Scalar) else native_text(a)
   a = np.asarray(a)
   if a.dtype.kind in "iu" and a.size and int(a.max()) - int(a.min()) < min(10**6, a.size):
     lo = int(a.min())

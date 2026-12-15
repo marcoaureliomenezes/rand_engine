@@ -9,6 +9,7 @@ from typing import Callable, Generator, Hashable, List
 from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
+from rand_engine.file_handlers.file_handler import _native_as_text
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
 from rand_engine.validators.catalog import METHOD_CATALOG
@@ -389,7 +390,7 @@ class DataGenerator:
     while True:
       df_data_microbatch = self.wrapped_df_generator(size, offset)()
       offset += size
-      df_data_parsed = StreamHandler.convert_dt_to_str(df_data_microbatch)
+      df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
       list_of_records = df_data_parsed.to_dict('records')
       for record in list_of_records:
         record["timestamp_created"] = round(time.time(), 3)
