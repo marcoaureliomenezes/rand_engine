@@ -162,7 +162,7 @@ def _domain(node, method, path, add, top):
 def _modifiers(node, method, path, add, top):
     """Require anomaly_values, each a declared scalar, for a positive anomaly_rate; the dtype fit is the generator's."""
     rate, values = node.get("anomaly_rate"), node.get("anomaly_values", [])
-    if top and method.kind == "ordinary" and _type_ok(rate, NUMBER) and rate > 0:
+    if top and "anomaly_rate" not in method.refuses and _type_ok(rate, NUMBER) and rate > 0:
         if not values:
             _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param", "add anomaly_values")
         elif isinstance(values, list) and not all(map(is_declared_scalar, values)):
@@ -406,10 +406,9 @@ def _named(node, method, path, add, top):
 
 
 def _excluded(node, method, path, add, top):
-    """Refuse null_rate and the anomaly keys on a key or correlated column, and apply on a pk: each is unknown_param there."""
-    for name in ("null_rate", "anomaly_rate", "anomaly_values", "apply") if top and method.kind != "ordinary" else ():
-        if name in node and (name != "apply" or node["method"] == "pk"):
-            _bad(add, path, name, f"{node['method']} takes no {name}", "unknown_param")
+    """Refuse each key the method's `refuses` names: unknown_param."""
+    for name in filter(node.__contains__, method.refuses if top else ()):
+        _bad(add, path, name, f"{node['method']} takes no {name}", "unknown_param")
 
 
 def _fields(node, method, path, add, top):

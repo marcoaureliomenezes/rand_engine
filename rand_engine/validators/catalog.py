@@ -45,7 +45,7 @@ class Param:
 class Method:
     """`relations` are (a, op, b) between two parameters; `checks` name the rules data cannot say, decided by the engine.
 
-    `kind` is "ordinary", "correlated" (takes no null_rate or anomaly_rate) or "key" (a pk or fk: the same; a pk takes no apply);
+    `kind` is "ordinary", "correlated" or "key" (a pk or fk); `refuses` names the column keys the method takes no part in;
     `spark` holds `defaults`, `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
     `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`;
     `summary` is the one-line description the docs tables and the grammar card print.
@@ -59,6 +59,7 @@ class Method:
     relations: tuple[tuple[str, str, str], ...] = ()
     checks: tuple[str, ...] = ()
     kind: str = "ordinary"
+    refuses: tuple[str, ...] = ()
     cols_required: bool = False
     summary: str = ""
 
@@ -134,7 +135,8 @@ _gp, _gz, _gc, _gd, _gw, _gdt = (NPCore.gen_poisson, NPCore.gen_zipf, NPCore.gen
                                   NPCore.gen_distincts_prop, NPCore.gen_dates)
 _gm, _gmw, _gml, _gx = PyCore.gen_distincts_map, PyCore.gen_distincts_map_prop, PyCore.gen_distincts_multi_map, PyCore.gen_complex_distincts
 _gk, _gfk, _kp = Keys.gen_pk, Keys.gen_fk, Keys._pk_at  # `_pk_at` carries the pk parameters `gen_pk` takes as **kwargs
-MAP_CORRELATED = {"kind": "correlated", "cols_required": True}
+NO_MODIFIERS = ("null_rate", "anomaly_rate", "anomaly_values")
+MAP_CORRELATED = {"kind": "correlated", "refuses": NO_MODIFIERS, "cols_required": True}
 
 METHOD_CATALOG: dict[str, Method] = dict([
     _m("integer", _gi, [_p(_gi, "min", int), _p(_gi, "max", int), _p(_gi, "int_type", str, enum=_INT_TYPES)],
@@ -176,11 +178,11 @@ METHOD_CATALOG: dict[str, Method] = dict([
     # `parts` is required although gen_complex_distincts defaults `templates`: a compose without parts draws nothing
     _m("compose", _gx, [_p(_gx, "pattern", str), _p(_gx, "slot", str, "replacement"), Param("parts", list, True, None, "templates", nested=True)],
        _fixed(pa.string()), {"pattern": "x.x", "slot": "x", "parts": [{"method": "digit_string", "length": 3}, {"method": "choice", "values": ["a", "b"]}]},
-       NUMPY, kind="correlated", checks=("compose_rules",), summary="strings built from parts"),
+       NUMPY, kind="correlated", refuses=NO_MODIFIERS, checks=("compose_rules",), summary="strings built from parts"),
     _m("pk", _gk, [_p(_kp, "style", str, enum=("sequence", "permuted")), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
-                   _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", checks=("pk_rules",), summary="unique keys"),
+                   _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", refuses=(*NO_MODIFIERS, "apply"), checks=("pk_rules",), summary="unique keys"),
     _m("fk", _gfk, [Param("references", str, True, None, "parent"), _p(_gfk, "skew", NUMBER, min=0), _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
-       lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", summary="references to parent keys"),
+       lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", refuses=NO_MODIFIERS, summary="references to parent keys"),
 ])
 # the parameters of a dataset document and of each of its tables
 TABLE = (Param("rows", int, True, min=1), Param("columns", dict, True))
