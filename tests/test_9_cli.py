@@ -419,7 +419,16 @@ def test_generate_same_seed_gives_byte_identical_csv_and_json_and_equal_parquet(
 def test_generate_dataset_with_rows_exits_2_and_writes_nothing(tmp_path):
   assert generate(tmp_path, DATASET, out="plain") == 0
   assert generate(tmp_path, DATASET, "--rows", "4") == 2
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
+
+
+def test_generate_rows_minus_one_exits_1_with_one_error_line_and_no_out_directory(tmp_path, capsys):
+  assert generate(tmp_path, COLUMN_MAP, "--rows", "2", out="ok") == 0
+  capsys.readouterr()
+  assert generate(tmp_path, COLUMN_MAP, "--rows", "-1") == 1
+  lines = capsys.readouterr().err.splitlines()
+  assert len(lines) == 1 and lines[0].startswith("error:")
+  assert not (tmp_path / "out").exists()
 
 
 def test_generate_replaces_same_named_files_and_deletes_nothing(tmp_path):
@@ -481,7 +490,7 @@ def test_generate_column_map_with_rows_writes_n_rows_equal_to_the_generator(fmt,
 def test_generate_column_map_without_rows_exits_2_and_writes_nothing(tmp_path):
   assert generate(tmp_path, COLUMN_MAP, "--rows", "2", out="ok") == 0
   assert generate(tmp_path, COLUMN_MAP) == 2
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 @pytest.mark.parametrize("name", ["CON.json", "con.json", "orders.v2.json"])
@@ -492,7 +501,7 @@ def test_generate_column_map_stem_refused_by_the_name_rule(name, tmp_path, capsy
   assert run(["generate", str(spec), "--out", str(tmp_path / "out"), "--rows", "2"]) == 1
   lines = refusal(capsys)
   assert len(lines) == 1 and lines[0].startswith("error:") and spec.stem in lines[0]
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per_record(tmp_path, capsys):
@@ -507,10 +516,10 @@ def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per
     DataGenerator.from_dataset(doc, "customers", seed=1)
   assert lines == str(e.value).splitlines()
   assert lines[0].startswith("unknown_method at tables.customers.columns.name.method: ")
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
   assert generate(tmp_path, {"tables": {}}) == 1
   assert refusal(capsys)[0].startswith("empty_spec at tables: ")
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 def test_generate_refusal_found_only_when_a_later_table_is_built_writes_no_file(tmp_path, capsys):
@@ -519,7 +528,7 @@ def test_generate_refusal_found_only_when_a_later_table_is_built_writes_no_file(
                     "children": {"rows": 1, "columns": {"parent_id": {"method": "fk", "references": "parents.id", "born_before": born}}}}}
   assert generate(tmp_path, doc) == 1
   assert refusal(capsys)[0].startswith("cannot_generate at parent_id: ")
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, capsys):
@@ -529,7 +538,7 @@ def test_generate_refused_column_map_fk_exits_1_one_line_per_record(tmp_path, ca
   assert generate(tmp_path, doc, "--rows", "3") == 1
   lines = refusal(capsys)
   assert len(lines) == 1 and lines[0].startswith("key_rule at a: ")
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_path, capsys, monkeypatch):
@@ -547,7 +556,7 @@ def test_generate_unreadable_and_non_json_files_exit_1_with_one_error_line(tmp_p
   assert generate(tmp_path, DATASET) == 1
   lines = refusal(capsys)
   assert len(lines) == 1 and lines[0].startswith("error:")
-  assert not (tmp_path / "out").exists() or list((tmp_path / "out").iterdir()) == []
+  assert not (tmp_path / "out").exists()
 
 
 @pytest.mark.parametrize("extra", [("--format", "xml"), ("--rows", "x")])
