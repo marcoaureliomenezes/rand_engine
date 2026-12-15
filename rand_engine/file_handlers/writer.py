@@ -3,6 +3,8 @@ import os
 import shutil
 from typing import Any, Callable
 
+from rand_engine.validators.exceptions import RandEngineError
+
 class FileWriter:
   """
   Configure the file format, write mode and options of ``write`` and ``writeStream``.
@@ -47,11 +49,17 @@ class FileWriter:
     ----------
     write_mode : str
         ``"overwrite"`` (default) replaces the output (file or folder); ``"append"`` adds to it.
+        Any other value is refused.
 
     Returns
     -------
     FileWriter
         This writer, for chaining.
+
+    Raises
+    ------
+    RandEngineError
+        If ``write_mode`` is not ``"overwrite"`` or ``"append"``.
 
     Examples
     --------
@@ -66,6 +74,8 @@ class FileWriter:
     >>> len(pd.read_csv(path))
     20
     """
+    if write_mode not in ("overwrite", "append"):
+      raise RandEngineError(f"mode must be 'overwrite' or 'append', not {write_mode!r}")
     self.write_mode = write_mode
     return self
 

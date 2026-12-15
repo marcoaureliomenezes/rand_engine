@@ -217,8 +217,6 @@ class FileBatchWriter(FileWriter):
       raise RandEngineError("sqlite accepts only the 'table' option")
     if not isinstance(table, str) or not table or "\x00" in table:
       raise RandEngineError("sqlite option 'table' must be a non-empty NUL-free string")
-    if self.write_mode not in ("overwrite", "append"):
-      raise RandEngineError("sqlite mode must be 'overwrite' or 'append'")
 
     total = self.size_def()
     _catalog_def, batch = self.file_def()
@@ -346,7 +344,7 @@ class FileBatchWriter(FileWriter):
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged), or ``numFiles`` or ``maxRowsPerBatch`` is not a positive integer.
         If the format is not ``"csv"``, ``"json"``, ``"parquet"`` or ``"sqlite"``, an option is not documented for it, or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
-        For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, a mode other than ``overwrite`` or ``append``, an append whose schema differs from the table, or a write that fails.
+        For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, an append whose schema differs from the table, or a write that fails.
         For SQLite: a column label that is not a unique NUL-free string, an integer outside signed 64 bits, a value of a type SQLite cannot store, or an append that does not create its database file (for example ``:memory:``).
         If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, a ``numFiles`` destination is not a directory, or a zip output does not hold exactly one file.
         If, with ``maxRowsPerBatch``, two batches of one output differ in schema (within a file or across its ``numFiles`` parts), or a json batch's column mixes types (its schema is indeterminate).
