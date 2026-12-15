@@ -256,6 +256,33 @@ def test_overwrite_start_keeps_a_subfolder_and_removes_the_owned_parts(tmp_path)
   assert (out / "sub" / "inner.txt").read_text() == "x"
 
 
+@pytest.mark.parametrize("decoy", [
+  "link:part_01234567-89ab-cdef.csv",
+  "dir:part-01234567-89ab-4def-8123-456789abcdef.csv",
+  "file:xpart-01234567-89ab-4def-8123-456789abcdef.csv",
+  "file:part-01234567-89ab-4def-8123-456789abcdef.csv.bak",
+])
+def test_overwrite_start_keeps_what_only_looks_like_a_part(tmp_path, decoy):
+  kind, name = decoy.split(":")
+  out = tmp_path / "out"
+  out.mkdir()
+  outside = tmp_path / "outside.txt"
+  outside.write_text("outside")
+  if kind == "link":
+    (out / name).symlink_to(outside)
+  elif kind == "dir":
+    (out / name).mkdir()
+  else:
+    (out / name).write_text("keep")
+  old = out / f"part-{uuid.uuid4()}.csv"
+  old.write_text("old")
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
+  DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("overwrite").trigger(0.1).start(str(out))
+  assert (out / name).is_symlink() == (kind == "link") and (out / name).is_dir() == (kind == "dir")
+  assert outside.read_text() == "outside"
+  assert not old.exists()
+
+
 def test_append_start_keeps_the_earlier_parts(tmp_path):
   out = tmp_path / "out"
   out.mkdir()

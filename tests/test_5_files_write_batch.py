@@ -405,6 +405,8 @@ def _existing_directory(tmp_path, name):
   path = tmp_path / name
   path.mkdir()
   (path / "part_original.csv").write_bytes(b'"id"\n999\n')
+  (path / "part_01234567-89ab-cdef.csv").write_bytes(b'"id"\n998\n')
+  (path / "part-01234567-89ab-4def-8123-456789abcdef.csv").write_bytes(b'"id"\n997\n')
   return path, _directory_bytes(path)
 
 
@@ -1255,6 +1257,33 @@ def test_numfiles_overwrite_removes_only_the_owned_parts(tmp_path):
   assert (path / "sub" / "inner.csv").read_text() == "x"
   assert outside.read_text() == "outside"
   assert sum(len(pd.read_csv(path / name)) for name in new) == 4
+
+
+@pytest.mark.parametrize("decoy", [
+  "link:part_01234567-89ab-cdef.csv",
+  "dir:part-01234567-89ab-4def-8123-456789abcdef.csv",
+  "file:xpart-01234567-89ab-4def-8123-456789abcdef.csv",
+  "file:part-01234567-89ab-4def-8123-456789abcdef.csv.bak",
+])
+def test_numfiles_overwrite_keeps_what_only_looks_like_a_part(tmp_path, decoy):
+  kind, name = decoy.split(":")
+  outside = tmp_path / "outside.txt"
+  outside.write_text("outside")
+  path = _append_dir(tmp_path, "out")
+  if kind == "link":
+    (path / name).symlink_to(outside)
+  elif kind == "dir":
+    (path / name).mkdir()
+  else:
+    (path / name).write_text("keep")
+  old = set(os.listdir(path)) - {name}
+
+  DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode("overwrite").save(str(path))
+
+  assert (path / name).is_symlink() == (kind == "link") and (path / name).is_dir() == (kind == "dir")
+  assert outside.read_text() == "outside"
+  assert not old & set(os.listdir(path))
+  assert len(os.listdir(path)) == 3
 
 
 def test_numfiles_append_keeps_the_earlier_parts_and_the_foreign_entries(tmp_path):
