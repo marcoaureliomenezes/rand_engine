@@ -56,7 +56,7 @@ def _generate(args, parser):
     gens = {table: DataGenerator.from_dataset(doc, table, args.seed) for table in doc["tables"]}
   else:
     if args.rows is None:
-      if not (isinstance(doc, dict) and doc and "tables" not in doc):
+      if not (isinstance(doc, dict) and doc and isinstance(doc.get("tables", {}), dict)):
         raise SpecValidationError(check_dataset(doc, "numpy"))
       parser.error("a column map needs --rows")
     resolve_size(args.rows)
