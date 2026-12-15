@@ -40,7 +40,7 @@ Optional column keys:
 | `apply` | list of functions applied value by value |
 | `cols` | names of the columns a correlated method produces (`choice_map`, `weighted_choice_map`, `choice_levels`) |
 
-`null_rate` and `anomaly_rate` work on single-column NumPy-engine methods only: `pk`, `fk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` refuse them. `.transformers([f, ...])` takes whole-frame functions (DataFrame -> DataFrame), run after the column ones. The same spec, seed and size always give the same frame.
+`null_rate` and `anomaly_rate` are NumPy-engine modifiers. Single-column NumPy methods take both, except `pk`, which takes neither, and `date`, `timestamp` and `decimal`, which take `null_rate` and refuse the anomaly keys; on Spark they take neither. An `fk` takes `null_rate` only through `DataGenerator.from_dataset` and refuses the anomaly keys. `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` refuse both. `.transformers([f, ...])` takes whole-frame functions (DataFrame -> DataFrame), run after the column ones. The same spec, seed and size always give the same frame.
 
 ```python
 from rand_engine import DataGenerator
@@ -101,7 +101,9 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 **Column fields** are required keys beside the method's parameters. Only the three map methods require `cols`;
 `null_rate`, `anomaly_rate`, and `anomaly_values` are global NumPy-only modifiers.
 
-`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `cols`, `apply`, `null_rate`, `anomaly_rate` and `anomaly_values` are NumPy only; Spark refuses them. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
+Weights of `weighted_choice` and of the `(value, weight)` pairs of `weighted_choice_map` are finite `int` or `float` numbers, never `bool` and never negative, with at least one above 0. They are relative, and a weight of 0 is never drawn; a `bool`, a negative weight or an all-zero set is refused.
+
+`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `cols`, `apply`, `null_rate`, `anomaly_rate` and `anomaly_values` are NumPy only; Spark refuses them. `integer` without `int_type` is int32 on Spark as on NumPy; `"int_type": "int64"` gives a 64-bit column. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
 
 ## Related tables: pk and fk
 
@@ -127,7 +129,7 @@ assert orders["customer_id"].isin(customers["customer_id"]).all()
 ```
 
 `SparkGenerator` accepts the same stateless key definitions. Its `seed` applies only to `pk` and
-`fk`; ordinary Spark methods remain unseeded. It computes key columns with a key-only
+`fk`; ordinary Spark methods, `date`, `timestamp` and `decimal` included, remain unseeded. It computes key columns with a key-only
 `mapInPandas` adapter over source row indexes and keeps ordinary columns native to Spark.
 
 For event-time foreign keys, `born_before` has exactly `parent_start`, `parent_rate`,
@@ -167,7 +169,7 @@ assert event_time_orders["customer_id"].isin(event_time_parents["customer_id"]).
 
 ## Sinks
 
-`gen.write` is a batch writer: `.format("csv" | "parquet" | "json" | "sqlite")`, `.mode("overwrite" | "append")`, `.option(k, v)` / `.options(k=v, ...)`, then `.save(path)`. SQLite requires its single `table` option, is batch-only, quotes identifiers and binds values; it does not accept file batching/options. Its overwrite replaces only the named table atomically and append is transactional. Other formats accept documented options only; anything else raises `RandEngineError` naming the accepted ones. Common file options: `compression`, `sep` (csv), `numFiles` (a folder of `part_<id>` files), `maxRowsPerBatch` (bounded memory). `gen.writeStream` adds `.trigger(frequency=seconds)` and the `timeout` option, writes a microbatch per trigger, and `.start(path)` blocks until the timeout.
+`gen.write` is a batch writer: `.format("csv" | "parquet" | "json" | "sqlite")`, `.mode("overwrite" | "append")` (any other value is refused by `mode()`), `.option(k, v)` / `.options(k=v, ...)`, then `.save(path)`. SQLite requires its single `table` option, is batch-only, quotes identifiers and binds values; it does not accept file batching/options. Its overwrite replaces only the named table atomically and append is transactional. Other formats accept documented options only; anything else raises `RandEngineError` naming the accepted ones. Common file options: `compression`, `sep` (csv), `numFiles` (a folder of `part_<id>` files), `maxRowsPerBatch` (bounded memory). `gen.writeStream` adds `.trigger(frequency=seconds)` and the `timeout` option, writes a microbatch per trigger, and `.start(path)` blocks until the timeout.
 
 ```python
 gen = DataGenerator({

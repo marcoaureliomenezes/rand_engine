@@ -41,7 +41,7 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 | `.size(n)` | rows to generate: a non-negative integer, or a callable returning one, called once per `get_df` |
 | `.get_df()` | a Spark DataFrame; the `spark.range` `id` column is dropped unless the spec names `id` |
 
-`seed` applies to `pk` and `fk` only; ordinary Spark methods remain unseeded. There is no
+`seed` applies to `pk` and `fk` only; ordinary Spark methods, `date`, `timestamp` and `decimal` included, remain unseeded. There is no
 `.transformers` or `.write`: use Spark's own `withColumn` and `df.write`.
 
 ## Methods
@@ -94,6 +94,25 @@ timestamp or binary beside text, and integers outside int64 in a numeric pool.
 A column carrying `cols`, `apply`, `null_rate`, `anomaly_rate` or `anomaly_values` is also refused (`unknown_param`; use `DataGenerator`).
 Spark accepts `digit_string` only through length 15, refuses `uint64`, and refuses integer domains
 whose inclusive width exceeds 2**53 because it uses an exact double carrier for those bounds.
+`integer` without `int_type` is int32 on Spark, as on NumPy; `"int_type": "int64"` gives a 64-bit
+column. A range past int32 without `int_type` is refused with `out_of_domain`.
+
+`date`, `timestamp` and `decimal` run on Spark as `DateType`, `TimestampType` and `DecimalType(p, s)`,
+with the precision rule of [DataGenerator](1_DATA_GENERATOR.md). They take no `null_rate` and no
+anomaly keys on Spark: each refusal is `unknown_param`; for `null_rate` the fix is `use DataGenerator for null_rate`, and for each anomaly key it is `remove anomaly_rate` or `remove anomaly_values`.
+With Arrow on or off the schema is the same. `toPandas()` gives a `date` column of `datetime.date`
+objects and a `decimal` column of `Decimal` objects (both dtype `object`), and a `timestamp` column
+of naive `datetime64` values in the session time zone: a UTC instant of `03:04:06` shows as
+`00:04:06` on an `America/Sao_Paulo` session and as `03:04:06` on a UTC one. The dtype is
+`datetime64[ns]` with Arrow off and `datetime64[us]` with Arrow on.
+
+A Spark `decimal` draws on the 2**53 carrier, so its lattice may hold at most 2**53 values:
+`(max − min) × 10**scale + 1` ≤ 2**53. At `scale` 0 a span of 2**53 − 1 is accepted and 2**53 is
+refused; at `scale` 2 a `max` of `90071992547409` is accepted and `90071992547410` is refused. A
+span past the limit gets `out_of_domain` at `<column>.max`, with the message `the lattice of min
+(…) and max (…) at scale=… holds … values, above 2**53` and the fix `change max`. A narrow range
+keeps full precision: `min` 9999999999999998 and `max` 9999999999999999 at `scale` 2 give
+`DecimalType(18, 2)`.
 
 ```python
 from rand_engine.validators.exceptions import SpecValidationError

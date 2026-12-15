@@ -75,6 +75,13 @@ fk: references to parent keys; requires references (text); optional skew (number
 column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 <!-- catalog:grammar:end -->
 
+- weights of `weighted_choice` and `weighted_choice_map`: finite int or float, never bool, never negative, at least one above 0; relative, and a weight of 0 is never drawn.
+- `date`, `timestamp` and `decimal` are native columns (`date32`, `timestamp[us, UTC]`, `decimal128`) and take `null_rate` on NumPy; they refuse the anomaly keys, and on Spark they take neither modifier.
+- `null_rate` on an `fk` works only in `DataGenerator.from_dataset`; `SparkGenerator` refuses it, and the anomaly keys are refused on an `fk` everywhere.
+- `integer` without `int_type` is int32 on both engines; `"int_type": "int64"` gives a 64-bit column.
+- writers: `mode` is `overwrite` (the default) or `append`; any other value is refused.
+- CSV, JSON and SQLite write `date`, `timestamp` and `decimal` as text (`2024-01-02`, `2024-01-02T03:04:05Z`, `12.30`); Parquet keeps the native types.
+
 ## Optional
 
 <!-- derived-from: benchmarks sha256:369968b636ec -->
