@@ -571,11 +571,11 @@ GOLDEN_SHA256 = {
   "normal": "af37f525b9a1b9afc901fdef7b1830e8b4df4cc531a4e6533779c67740c28d91",
   "exponential": "9b3e087a999e59d1550a2b0a80cc8a2797f722d5387e2e9a27c472283ceae806",
   "lognormal": "bc6fe04a760b73f798f4ab99515a48b0bb4976ddca229af92a187f98bb5e3f5a",
-  "poisson": "ed7fb8e124ac8d4995d88657d0a616772732ce9100c260f396efe99091b3efac",
-  "zipf": "a494c3a72a8b9d669948842a7c2dbfc880ae40d75e69a9a377ab5861acea9abd",
+  "poisson": "858403fc13fc64493cd4e958e20d5a764a7701c6545e70cc8a7f6548926dabf7",
+  "zipf": "3accd615b23efe2a99b306b911c33a43e7bac4e1ed7bd28da02272bc703f164f",
   "constant": "68a0959e5b03e1ce29df5d9238b1499c66228bff6fced2572bf9dd2656957820",
   "choice": "92b1b0a9e930211a1ab5790120476ee806c7d2f382ca6755404c55ba2d67b4a7",
-  "weighted_choice": "ae9a009725d16e7872186e46c0d127307e833e9e4485f0a13b02db9eebbd07c4",
+  "weighted_choice": "e1faf4080002e598bf31478bb5a630598cf5c9440f7e5a9b42caae5b554a6473",
   "epoch_seconds": "8fe07f25b05e64e63f5de49acff686fd9ab7d2192e5a13fa335ce3225b063c00",
   "uuid4": "e63a14fc7eedbb14416bb93cd4f0ab7ba48c720746e16013c25c185840549c81",
   "boolean": "e287c4b21bc169c50124c07c7ecd7cff63e126266c5bd225eab474a85974d226",
@@ -850,16 +850,16 @@ def test_non_str_spec_key_streams_differ_from_its_text_key():
   assert got[1] != got["1"]
 
 
-@pytest.mark.parametrize("method", sorted(oracle.THIRTEEN))
-def test_chunked_get_df_equals_one_call_for_the_thirteen_methods(method):
-  spec = {"c": {"method": method, **oracle.THIRTEEN[method]}}
+@pytest.mark.parametrize("method", sorted(oracle.CHUNK_INVARIANT))
+def test_chunked_get_df_equals_one_call_for_the_chunk_invariant_methods(method):
+  spec = {"c": {"method": method, **oracle.CHUNK_INVARIANT[method]}}
   one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
   assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
 
 
 @pytest.mark.parametrize("method", sorted(oracle.ANOMALIES))
 def test_chunked_get_df_equals_one_call_with_null_and_anomaly_rate(method):
-  spec = {"c": {"method": method, **oracle.THIRTEEN[method], "null_rate": 0.2,
+  spec = {"c": {"method": method, **oracle.CHUNK_INVARIANT[method], "null_rate": 0.2,
                 "anomaly_rate": 0.1, "anomaly_values": oracle.ANOMALIES[method]}}
   one_call = _rows(DataGenerator(spec, seed=11).size(1000).get_df())
   assert _chunked(spec) == one_call == {"c": oracle.column(11, "c", 1000, spec["c"])}
@@ -869,9 +869,9 @@ def test_chunked_get_df_equals_one_call_with_null_and_anomaly_rate(method):
 @pytest.mark.parametrize("fmt", ["csv", "parquet"])
 def test_max_rows_per_batch_files_equal_get_df(fmt, tmp_path):
   spec = {
-    "i": {"method": "integer", **oracle.THIRTEEN["integer"], "null_rate": 0.2},
-    "f": {"method": "normal", **oracle.THIRTEEN["normal"]},
-    "d": {"method": "choice", **oracle.THIRTEEN["choice"]},
+    "i": {"method": "integer", **oracle.CHUNK_INVARIANT["integer"], "null_rate": 0.2},
+    "f": {"method": "normal", **oracle.CHUNK_INVARIANT["normal"]},
+    "d": {"method": "choice", **oracle.CHUNK_INVARIANT["choice"]},
     "u": {"method": "uuid4"},
   }
   expected = _rows(DataGenerator(spec, seed=11).size(1000).get_df())

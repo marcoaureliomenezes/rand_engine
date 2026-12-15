@@ -5,12 +5,13 @@ import pyarrow as pa
 from rand_engine.core._py_core import METHODS
 from rand_engine.validators.catalog import call_args
 
-THIRTEEN = {
+CHUNK_INVARIANT = {
   "integer": {"min": 0, "max": 10**6, "int_type": "int64"},
   "digit_string": {"length": 10},
   "float": {"min": 0, "max": 10**6, "decimals": 2},
   "normal": {"mean": 0, "std": 10**6, "decimals": 2},
   "boolean": {"true_rate": 0.3},
+  "poisson": {"mean": 3.5},
   "choice": {"values": ["A", "B", "C", "D", "E"]},
   "weighted_choice": {"weights": {"gold": 10, "silver": 30, "bronze": 60}},
   "epoch_seconds": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
