@@ -322,6 +322,13 @@ def test_worker_crashing_on_import_reports_its_last_stderr_line_and_exit_1(tmp_p
   assert (w.keys, w.reason(), w.returncode) == (None, "RuntimeError: boom", 1)
 
 
+@pytest.mark.parametrize("row", ["integer", "fk"])
+def test_serve_refuses_a_modifier_name_it_does_not_hold(row):
+  assert "nope" not in speed.MODIFIERS
+  with pytest.raises(KeyError):
+    speed.serve({"row": row, "rows": 10, "modifier": "nope"})
+
+
 def test_worker_hung_past_the_cap_is_killed_at_the_cap(tmp_path, monkeypatch):
   monkeypatch.setattr("benchmarks.speed.CAP_S", 1)
   (tmp_path / "rand_engine").mkdir()
