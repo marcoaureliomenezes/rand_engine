@@ -11,7 +11,7 @@ from functools import reduce
 
 import numpy as np
 
-from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, float_decimals_supported, float_lattice_bounds
+from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, decimal_type, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
 from rand_engine.validators.catalog import (
     BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
@@ -189,6 +189,16 @@ def _float_lattice(node, method, path, add):
         return  # another rule's record
     try:
         float_lattice_bounds(a["min"], a["max"], a["decimals"])
+    except ValueError as error:
+        _bad(add, path, "max", str(error))
+
+
+def _decimal_lattice(node, method, path, add):
+    a = _args(node, method, "min", "max", "scale")
+    if a is None or not 0 <= a["scale"] <= 18 or not all(_finite(a[n]) for n in ("min", "max")):
+        return  # another rule's record
+    try:
+        decimal_type(a["min"], a["max"], a["scale"])
     except ValueError as error:
         _bad(add, path, "max", str(error))
 
@@ -394,7 +404,7 @@ def _spark_pool_problem(pool):
 
 
 CHECKS = {f.__name__[1:]: f for f in (
-    _int_type_range, _float_lattice, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
+    _int_type_range, _float_lattice, _decimal_lattice, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
     _compose_rules, _pk_rules, _pool,
 )}
 

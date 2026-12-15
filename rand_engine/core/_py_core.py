@@ -83,6 +83,7 @@ METHODS = {
   "date_text": NPCore.gen_dates,
   "date": NPCore.gen_date,
   "timestamp": NPCore.gen_timestamp,
+  "decimal": NPCore.gen_decimal,
   "choice_map": PyCore.gen_distincts_map,
   "choice_levels": PyCore.gen_distincts_multi_map,
   "weighted_choice_map": PyCore.gen_distincts_map_prop,

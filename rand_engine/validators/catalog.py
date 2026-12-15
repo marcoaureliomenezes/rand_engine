@@ -10,7 +10,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.core._keys import Keys
-from rand_engine.core._np_core import POISSON_LAM_MAX, NPCore
+from rand_engine.core._np_core import POISSON_LAM_MAX, NPCore, decimal_type
 from rand_engine.core._py_core import PyCore
 
 COLUMN_KEYS = ("method", "cols", "apply", "null_rate", "anomaly_rate", "anomaly_values")
@@ -89,6 +89,10 @@ def _fixed(*types):
 
 def _integer_out(column):
     return (pa.type_for_alias(column.get("int_type") or _p(NPCore.gen_ints, "int_type", str).default),)
+
+
+def _decimal_out(column):
+    return (pa.decimal128(*decimal_type(column["min"], column["max"], column.get("scale", _p(NPCore.gen_decimal, "scale", int).default))),)
 
 
 def _pool_out(column):
@@ -173,6 +177,9 @@ METHOD_CATALOG: dict[str, Method] = dict([
          NUMPY, refuses=NO_MODIFIERS[1:], checks=("date_bounds",), summary=summary)
       for name, gen, arrow, summary in [("date", NPCore.gen_date, pa.date32(), "UTC days"),
                                          ("timestamp", NPCore.gen_timestamp, pa.timestamp("us", tz="UTC"), "UTC instants, whole seconds")]),
+    _m("decimal", NPCore.gen_decimal, [_p(NPCore.gen_decimal, "min", NUMBER), _p(NPCore.gen_decimal, "max", NUMBER),
+                                       _p(NPCore.gen_decimal, "scale", int, min=0, max=18)],
+       _decimal_out, {"min": 0, "max": 1000}, NUMPY, refuses=NO_MODIFIERS[1:], checks=("decimal_lattice",), summary="exact decimals"),
     _m("choice_map", _gm, [_p(_gm, "map", dict, "distincts")], _map_out, {"map": {"smartphone": ["android", "ios"]}, "cols": ["device", "os"]},
        NUMPY, checks=("map_pools",), **MAP_CORRELATED, summary="correlated key/value columns"),
     _m("weighted_choice_map", _gmw, [_p(_gmw, "map", dict, "distincts")], _weighted_map_out,

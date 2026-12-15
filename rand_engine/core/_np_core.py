@@ -42,6 +42,15 @@ def float_lattice_bounds(min: int | float, max: int | float, decimals: int) -> t
   return low, high, width_beyond_double(high - low + 1) or low < -2 ** 63 or high >= 2 ** 63
 
 
+def decimal_type(min: int | float, max: int | float, scale: int) -> tuple[int, int]:
+  """(precision, scale) of a `decimal` column: the digits of the larger lattice integer, at least `scale` and 1; raises ValueError for an empty lattice or a precision above 18."""
+  low, high, _ = float_lattice_bounds(min, max, scale)
+  digits = len(str(abs(low) if abs(low) > abs(high) else abs(high)))
+  precision = digits if digits > scale else scale
+  if precision > 18: raise ValueError(f"min ({min}) and max ({max}) at scale={scale} need precision {precision}, above 18")
+  return precision, scale
+
+
 POISSON_LAM_MAX = 10**6
 ZIPF_TABLE = 1000  # the table covers k <= 1000 and the exact tail sampler covers the rest, so this only trades build cost against tail draws
 _INT64_TOP = 9223372036854774784.0  # largest float64 below 2**63
@@ -292,6 +301,14 @@ class NPCore:
   def gen_timestamp(cls, size: int, start: str, end: str, date_format: str = "%Y-%m-%d", *, rng: np.random.Generator) -> pa.Array:
     """The `gen_unix_timestamps` draw as whole-second UTC instants, an Arrow `timestamp[us, tz=UTC]` view of the microseconds."""
     return pa.array(cls.gen_unix_timestamps(size, start, end, date_format, rng=rng) * 10**6).view(pa.timestamp("us", tz="UTC"))
+
+
+  @classmethod
+  def gen_decimal(cls, size: int, min: int | float, max: int | float, scale: int = 2, *, rng: np.random.Generator) -> pa.Array:
+    """Exact decimals `k * 10**-scale`, k uniform over the lattice integers between min and max (both ends inclusive), as Arrow `decimal128(precision, scale)`."""
+    precision, _ = decimal_type(min, max, scale)
+    low, high, _ = float_lattice_bounds(min, max, scale)
+    return pa.array(rng.integers(low, high, size, dtype=np.int64, endpoint=True)).cast(pa.decimal128(19, 0)).view(pa.decimal128(precision, scale))
 
 
   @classmethod
