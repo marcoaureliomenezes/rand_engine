@@ -217,7 +217,8 @@ def test_event_time_fk_is_seeded_and_continuous_through_parts_and_streams(tmp_pa
   _, written = _read_dir(path)
   assert written.equals(expected)
 
-  stream = DataGenerator.from_dataset(dataset, "orders", seed=31).stream_dict(10**6, 10**6)
+  small = {"tables": {**dataset["tables"], "orders": {**dataset["tables"]["orders"], "rows": 2}}}
+  stream = DataGenerator.from_dataset(small, "orders", seed=31).stream_dict(10**6, 10**6)
   records = [next(stream) for _ in range(7)]
   assert [record["id"] for record in records] == expected["id"].tolist()
   assert [record["parent_id"] for record in records] == expected["parent_id"].tolist()
