@@ -242,3 +242,24 @@ def test_overwrite_start_clears_a_folder_holding_a_subfolder(tmp_path):
   names = {p.name for p in out.iterdir()}
   assert names.isdisjoint({"a.csv", "z.csv", "sub"})
   assert names and all(len(pd.read_csv(out / n)) == 5 for n in names)
+
+
+@pytest.mark.parametrize("mode", ["ignore", "errorifexists", "apend", "replace", "", None])
+def test_mode_refuses_every_value_but_overwrite_and_append(rand_spec_with_kwargs, tmp_path, mode):
+  out = tmp_path / "refused"
+
+  with pytest.raises(RandEngineError):
+    DataGenerator(rand_spec_with_kwargs).size(2).writeStream.format("csv").mode(mode).option("timeout", 0.3).start(str(out))
+
+  assert not out.exists() and os.listdir(tmp_path) == []
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
+def test_overwrite_and_append_are_accepted_for_every_format(rand_spec_with_kwargs, tmp_path, mode, format_type):
+  out = tmp_path / "ok"
+
+  (DataGenerator(rand_spec_with_kwargs).size(2).writeStream.format(format_type).mode(mode)
+    .option("timeout", 0.3).trigger(frequency=0.1).start(str(out)))
+
+  assert os.listdir(out)

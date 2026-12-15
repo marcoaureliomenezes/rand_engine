@@ -761,15 +761,38 @@ def test_failed_multi_file_append_leaves_destination_and_no_staging_sibling(tmp_
   assert sorted(os.listdir(tmp_path)) == ["append-fail"]
 
 
-@pytest.mark.parametrize("mode", ["overwrite", "ignore", "errorifexists"])
-def test_any_mode_but_append_replaces_the_multi_file_destination(tmp_path, mode):
+def test_overwrite_replaces_the_multi_file_destination(tmp_path):
   path = _append_dir(tmp_path, "replace")
   old = set(os.listdir(path))
 
-  DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode(mode).save(str(path))
+  DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode("overwrite").save(str(path))
 
   new = set(os.listdir(path))
   assert len(new) == 2 and not new & old
+
+
+@pytest.mark.parametrize("mode", ["ignore", "errorifexists", "apend", "replace", "", None])
+def test_mode_refuses_every_value_but_overwrite_and_append(tmp_path, mode):
+  path = tmp_path / "refused"
+  writer = DataGenerator(PK_SPEC).size(2).write.format("csv")
+
+  with pytest.raises(RandEngineError):
+    writer.mode(mode).save(str(path))
+
+  assert not path.exists() and os.listdir(tmp_path) == []
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet", "sqlite"])
+def test_overwrite_and_append_are_accepted_for_every_format(tmp_path, mode, format_type):
+  path = tmp_path / f"out.{format_type}"
+  writer = DataGenerator(PK_SPEC).size(2).write.format(format_type)
+  if format_type == "sqlite":
+    writer = writer.option("table", "events")
+
+  writer.mode(mode).save(str(path))
+
+  assert path.exists()
 
 
 SQLITE_SPEC = PK_SPEC
@@ -1149,16 +1172,16 @@ def test_sqlite_refuses_unsupported_values_options_and_modes_before_output(tmp_p
     return pd.DataFrame({"value": [Unsupported()]})
 
   attempts = [
-    DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("numFiles", 2),
-    DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("maxRowsPerBatch", 1),
-    DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("compression", "gzip"),
-    DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").mode("replace").option("table", "events"),
-    DataGenerator(SQLITE_SPEC).size(1).transformers([unsupported_value]).write.format("sqlite").option("table", "events"),
+    lambda: DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("numFiles", 2),
+    lambda: DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("maxRowsPerBatch", 1),
+    lambda: DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").option("table", "events").option("compression", "gzip"),
+    lambda: DataGenerator(SQLITE_SPEC).size(1).write.format("sqlite").mode("replace").option("table", "events"),
+    lambda: DataGenerator(SQLITE_SPEC).size(1).transformers([unsupported_value]).write.format("sqlite").option("table", "events"),
   ]
 
-  for writer in attempts:
+  for build in attempts:
     with pytest.raises(RandEngineError):
-      writer.save(str(path))
+      build().save(str(path))
     assert not path.exists()
 
 
