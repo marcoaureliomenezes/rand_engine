@@ -131,6 +131,15 @@ class TestSparkCoreNumeric:
         ("gen_date", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.date(2020, 1, 1) <= v < datetime.date(2021, 1, 1)),
         ("gen_timestamp", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.datetime(2020, 1, 1) <= v < datetime.datetime(2021, 1, 1)),
         ("gen_decimal", {"min": 1, "max": 9, "scale": 2}, lambda v: Decimal(1) <= v <= Decimal(9)),
+        ("gen_uuid4", {}, lambda v: len(v) == 36 and v.count("-") == 4),
+        ("gen_booleans", {}, lambda v: isinstance(v, bool)),
+        ("gen_ints", {"min": 0, "max": 5}, lambda v: 0 <= v <= 5),
+        ("gen_floats", {"min": 0.0, "max": 1.0}, lambda v: 0.0 <= v <= 1.0),
+        ("gen_floats_normal", {}, lambda v: isinstance(v, float) and v == v),
+        ("gen_distincts", {"distincts": ["x", "y"]}, lambda v: v in ("x", "y")),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}, lambda v: v in ("x", "y")),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}, lambda v: v in ("x", "y")),
+        ("gen_unix_timestamps", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: 1577836800 <= v < 1609459200),
     ])
     def test_gens_generate_a_column_named_with_a_backtick_a_space_or_a_dot(
             self, spark_session, spark_functions, empty_spark_df, method, kwargs, valid, col):
