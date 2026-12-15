@@ -688,15 +688,13 @@ def test_directory_commit_failure_rolls_the_old_destination_back(tmp_path, monke
   path, before = _existing_directory(tmp_path, "rollback")
   real_rename, real_replace = os.rename, os.replace
   moves = []
-  failed_commit = False
 
   def guarded_move(real_move):
     def move(source, destination):
-      nonlocal failed_commit
-      moves.append((os.path.abspath(source), os.path.abspath(destination)))
-      if os.path.abspath(destination) == os.path.abspath(path) and not failed_commit:
-        failed_commit = True
-        raise OSError("staging commit failed")
+      if os.path.dirname(os.path.abspath(destination)) == os.path.abspath(path):
+        moves.append(os.path.abspath(destination))
+        if len(moves) == 2:
+          raise OSError("part move failed")
       return real_move(source, destination)
     return move
 
@@ -713,7 +711,7 @@ def test_directory_commit_failure_rolls_the_old_destination_back(tmp_path, monke
   )
 
   assert isinstance(error, OSError)
-  assert len(moves) >= 3
+  assert len(moves) == 2
   assert _directory_bytes(path) == before
 
 
