@@ -129,7 +129,7 @@ class TestSparkCoreNumeric:
         ("gen_ints_zfilled", {"length": 4}, lambda v: len(v) == 4 and v.isdigit()),
         ("gen_dates", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: "2020-01-01" <= v < "2021-01-01"),
         ("gen_date", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.date(2020, 1, 1) <= v < datetime.date(2021, 1, 1)),
-        ("gen_timestamp", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.datetime(2020, 1, 1) <= v < datetime.datetime(2021, 1, 1)),
+        ("gen_timestamp", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: 1577836800 <= v.timestamp() < 1609459200),
         ("gen_decimal", {"min": 1, "max": 9, "scale": 2}, lambda v: Decimal(1) <= v <= Decimal(9)),
         ("gen_uuid4", {}, lambda v: len(v) == 36 and v.count("-") == 4),
         ("gen_booleans", {}, lambda v: isinstance(v, bool)),
@@ -160,6 +160,29 @@ class TestSparkCoreNumeric:
         assert result.columns == ["id", "p`q", "r.s", "c"]
         rows = result.collect()
         assert len(rows) == 100 and all(r["p`q"] == 1 and r["r.s"] == 2 and r["c"] in ("x", "y") for r in rows)
+
+    @pytest.mark.parametrize("method, kwargs", [
+        ("gen_distincts", {"distincts": ["x", "y"]}),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}),
+    ])
+    @pytest.mark.parametrize("name", ["id", "p`q"])
+    def test_distincts_gens_replace_an_existing_column_of_the_same_name(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs, name):
+        df = empty_spark_df.withColumn("p`q", spark_functions.lit(1))
+        result = getattr(SparkCore, method)(spark_session, spark_functions, df, name, **kwargs)
+        assert result.columns == df.columns
+        assert all(r[name] in ("x", "y") for r in result.collect())
+
+    @pytest.mark.parametrize("weights", [None, [1, 3]])
+    def test_distincts_gens_keep_columns_named_like_helpers_in_another_case(
+            self, spark_session, spark_functions, empty_spark_df, weights):
+        names = ["__RAND_ENGINE_POOL", "__RAND_ENGINE_POOL_I", "__RAND_ENGINE_POOL_U"]
+        df = empty_spark_df
+        for i, n in enumerate(names): df = df.withColumn(n, spark_functions.lit(i))
+        result = SparkCore.gen_distincts(spark_session, spark_functions, df, "c", distincts=["x", "y"], weights=weights)
+        assert result.columns == [*df.columns, "c"]
+        assert all([r[n] for n in names] == [0, 1, 2] and r["c"] in ("x", "y") for r in result.collect())
 
     def test_gen_ints_zfill(self, spark_session, spark_functions, small_spark_df):
         """Test zero-filled integer generation."""

@@ -278,6 +278,7 @@ def test_spark_date_and_timestamp_types_and_ranges_hold_under_two_session_time_z
     (-0.02, 0.03, 2, 2, -2, 3),
     (-1.25, 3.5, 2, 3, -125, 350),
     (10**18 - 1000, 10**18 - 1, 0, 18, 10**18 - 1000, 10**18 - 1),
+    (-(10**18 - 1), -(10**18 - 1000), 0, 18, -(10**18 - 1), -(10**18 - 1000)),
 ])
 def test_spark_decimal_type_and_values_lie_on_the_lattice(spark_session, spark_functions, min_, max_, scale, precision, low, high):
     """`decimal` is DecimalType(precision, scale); every value times 10**scale is an integer within the lattice bounds, and a small lattice reaches both ends."""
