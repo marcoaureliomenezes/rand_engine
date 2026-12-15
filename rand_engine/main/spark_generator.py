@@ -141,6 +141,9 @@ class SparkGenerator:
       "uuid4": SparkCore.gen_uuid4,
       "boolean": SparkCore.gen_booleans,
       "date_text": SparkCore.gen_dates,
+      "date": SparkCore.gen_date,
+      "timestamp": SparkCore.gen_timestamp,
+      "decimal": SparkCore.gen_decimal,
       "pk": Keys.gen_pk,
       "fk": Keys.gen_fk,
     }
