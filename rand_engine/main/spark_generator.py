@@ -219,7 +219,7 @@ class SparkGenerator:
       if v["method"] in ("pk", "fk"):
         continue
       generator_method = mapped_methods[v["method"]]
-      defaults = METHOD_CATALOG[v["method"]].spark.get("defaults", {})
+      defaults = {p.arg: p.default for p in METHOD_CATALOG[v["method"]].params if p.default is not None}
       dataframe = generator_method(self.spark, F=self.F, df=dataframe, col_name=k, **{**defaults, **call_args(v)})
     if self._key_metadata:
       if "id" in self._key_metadata:
