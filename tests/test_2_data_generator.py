@@ -582,7 +582,7 @@ GOLDEN_SHA256 = {
   "date_text": "59b84bdd683f070af6da592de115ab2a27c6870a04a3eb5c5a24863fc61b5b23",
   "choice_map": "57dc0a71098c0c1be616a99527a8dc5a26a07e2efac2ef4ea870f2a003fe86a6",
   "choice_levels": "6893a18e8c5a87f41acb03b2aed49f5ee0b2bbfaa3ed0ed87e52a22330be60bf",
-  "weighted_choice_map": "cdb26ac3335a7cf963388b3635c86ecf37b9d5da7b90404e214448b671b3d41c",
+  "weighted_choice_map": "43cd6da0cc5435a6d4461f9a7ba71bcc6979b0cb21351418ad92143444e99b4c",
   "compose": "fe22a4b0de1de76063f4e1c8d07fd6b2662fffd158c5f1303373615245c3236c",
 }
 
