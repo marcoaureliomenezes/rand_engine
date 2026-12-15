@@ -952,8 +952,12 @@ def _native_text_cases():
     (pa.array([Decimal("12"), Decimal("-5"), None], pa.decimal128(10, 0)), ["12", "-5", None]),
     (pa.array([Decimal("12.30"), Decimal("0.05"), Decimal("-0.05"), Decimal("0"), None], pa.decimal128(10, 2)),
      ["12.30", "0.05", "-0.05", "0.00", None]),
-    (pa.array([Decimal("0.000000000000000005"), Decimal("-0.5")], pa.decimal128(38, 18)),
+    (pa.array([Decimal("0.000000000000000005"), Decimal("-0.5")], pa.decimal128(18, 18)),
      ["0.000000000000000005", "-0.500000000000000000"]),
+    (pa.array([1704164645 * 10 ** 6, 1704164645 * 10 ** 6 + 2], pa.timestamp("us", tz="UTC")),
+     ["2024-01-02T03:04:05.000000Z", "2024-01-02T03:04:05.000002Z"]),
+    (pa.array([Decimal("999999999999999999"), Decimal("-999999999999999999")], pa.decimal128(18, 0)),
+     ["999999999999999999", "-999999999999999999"]),
   ]
 
 
@@ -968,11 +972,20 @@ def test_native_text_forms(array, expected):
 @pytest.mark.parametrize("array", [pa.array([1, None, 3], pa.int64()), pa.array(["a", None], pa.string()),
                                    pa.array([1, 2], pa.timestamp("ms", tz="UTC")), pa.array([1, 2], pa.timestamp("s", tz="UTC")),
                                    pa.array([1, 2], pa.timestamp("us")),
-                                   pa.array([1704164645 * 10 ** 6, 1704164645 * 10 ** 6 + 1], pa.timestamp("us", tz="UTC")),
-                                   pa.array([Decimal("1.5"), Decimal("10")], pa.decimal128(38, 18))])
+                                   pa.array([Decimal("1.5"), Decimal("10")], pa.decimal128(38, 18)),
+                                   pa.array([Decimal("1.5")], pa.decimal128(38, 18)),
+                                   pa.array([Decimal("1E+2"), None], pa.decimal128(3, -2))])
 def test_native_text_passes_other_types_through(array):
   from rand_engine.core._np_core import native_text
   assert native_text(array).equals(array)
+
+
+def test_native_text_gives_one_type_to_a_whole_second_and_a_sub_second_timestamp_batch():
+  from rand_engine.core._np_core import native_text
+  us = pa.timestamp("us", tz="UTC")
+  whole, fraction = (native_text(pa.array([1704164645 * 10 ** 6 + extra], us)) for extra in (0, 2))
+  assert whole.type == fraction.type == pa.string()
+  assert (whole.to_pylist(), fraction.to_pylist()) == (["2024-01-02T03:04:05Z"], ["2024-01-02T03:04:05.000002Z"])
 
 
 @pytest.mark.parametrize("fmt, same", [("%Y %Y", lambda t: t[:4] == t[5:]), ("%d/%m/%d", lambda t: t[:2] == t[6:])])

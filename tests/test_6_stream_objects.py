@@ -331,3 +331,23 @@ def test_stream_dict_holds_the_one_text_form_of_the_native_columns():
   records = list(islice(DataGenerator(spec, seed=7).size(3).stream_dict(min_throughput=10**9, max_throughput=10**9), 3))
   assert [(r["d"], r["t"], r["n"]) for r in records] == [
     (None, None, None), ("1904-06-04", "2024-07-25T09:46:09Z", "1.57"), ("1939-10-05", "2020-10-13T03:12:04Z", None)]
+
+
+def test_stream_dict_gives_a_transformer_made_column_one_value_type_across_microbatches():
+  import pyarrow as pa
+  from decimal import Decimal
+  us, wide, calls = pa.timestamp("us", tz="UTC"), pa.decimal128(38, 18), []
+
+  def frame_step(df):
+    calls.append(1)
+    micro = 0 if len(calls) == 1 else 7
+    amount = Decimal("1.5") if len(calls) == 1 else Decimal("10")
+    return pd.DataFrame({
+      "t": pd.array(pa.array([1704164645 * 10 ** 6 + micro] * 2, us), dtype=pd.ArrowDtype(us)),
+      "n": pd.array(pa.array([amount] * 2, wide), dtype=pd.ArrowDtype(wide)),
+    })
+
+  stream = DataGenerator(_PK).size(2).transformers([frame_step]).stream_dict(min_throughput=10**9, max_throughput=10**9)
+  records = list(islice(stream, 4))
+  assert [type(r["t"]) for r in records] == [str] * 4
+  assert len({type(r["n"]) for r in records}) == 1
