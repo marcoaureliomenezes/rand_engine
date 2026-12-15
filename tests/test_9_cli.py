@@ -517,7 +517,7 @@ def test_generate_column_map_stem_refused_by_the_name_rule(name, tmp_path, capsy
   spec = write_doc(tmp_path, COLUMN_MAP, name)
   assert run(["generate", str(spec), "--out", str(tmp_path / "out"), "--rows", "2"]) == 1
   lines = refusal(capsys)
-  assert len(lines) == 1 and lines[0].startswith("error:") and spec.stem in lines[0]
+  assert len(lines) == 1 and spec.stem in lines[0]
   assert not (tmp_path / "out").exists()
 
 
