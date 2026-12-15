@@ -54,7 +54,7 @@ def poisson_lam_supported(lam: int | float) -> bool:
 def _alias_draw(weights: np.ndarray, size: int, rng: np.random.Generator) -> np.ndarray:
   """Walker/Vose alias draw of bucket indexes proportional to weights."""
   n = len(weights)
-  scaled = weights * (n / weights.sum())
+  scaled = weights / weights.sum() * n
   prob, alias = np.ones(n), np.arange(n)
   small = [i for i in range(n) if scaled[i] < 1]
   large = [i for i in range(n) if scaled[i] >= 1]
@@ -63,8 +63,9 @@ def _alias_draw(weights: np.ndarray, size: int, rng: np.random.Generator) -> np.
     prob[s], alias[s] = scaled[s], l
     scaled[l] -= 1 - scaled[s]
     (small if scaled[l] < 1 else large).append(l)
-  i = rng.integers(0, n, size)
-  return np.where(rng.random(size) < prob[i], i, alias[i])
+  x = rng.random(size) * n  # ponytail: the coin x - i has resolution n * 2**-53, nothing is refused above n = 2**23
+  i = x.astype(np.int64)
+  return np.where(x - i < prob[i], i, alias[i])
 
 
 def _zipf_tail(count: int, a: float, first: int, rng: np.random.Generator) -> np.ndarray:
@@ -224,8 +225,7 @@ class NPCore:
 
   @classmethod
   def gen_distincts_prop(cls, size: int, distincts: Dict[str, int], *, rng: np.random.Generator) -> pa.Array | pa.ChunkedArray | np.ndarray:
-    pool = [key for key, value in distincts.items() for _ in range(value)]
-    return pool_draw(pool, rng.integers(0, len(pool), size))
+    return pool_draw(list(distincts), _alias_draw(np.array(list(distincts.values()), dtype=float), size, rng))
   
 
   @classmethod
