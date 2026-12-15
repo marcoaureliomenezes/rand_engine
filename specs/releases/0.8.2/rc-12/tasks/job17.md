@@ -20,5 +20,7 @@ Probes behind the table (this tree, 2026-12-15):
 
 ## Docs
 
+Carried by J14.T5 (Job 14 merges after the batch, ruling B57).
+
 - `docs/compatibility.md` (:208, the `a column map needs --rows` output): a column map without `--rows` exits 2 whether or not it holds a defect; a document that is not a column map (a list, `null`, `{}`, `{"tables": []}`) exits 1 with the records.
 - `docs/3_WRITING_FILES.md` (:68-71, :128-131, the overwrite and rollback sentences Job 14 writes): a symlinked destination folder is written into only while the staging folder (its sibling) is on the same filesystem; a destination that did not exist is left as an empty folder when the first part fails to move.
