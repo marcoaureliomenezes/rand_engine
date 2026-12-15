@@ -158,7 +158,7 @@ def test_out_of_date_timestamp_and_decimal_is_their_arrow_type():
     assert out({"method": "decimal", "min": 0, "max": 1000}) == (pa.decimal128(6, 2),)
     assert out({"method": "decimal", "min": -0.05, "max": 0.09}) == (pa.decimal128(2, 2),)
     assert out({"method": "decimal", "min": 0, "max": 10**15}) == (pa.decimal128(18, 2),)
-    assert out({"method": "decimal", "min": 0, "max": 5, "scale": 18}) == (pa.decimal128(18, 18),)
+    assert out({"method": "decimal", "min": 0, "max": 0.5, "scale": 18}) == (pa.decimal128(18, 18),)
 
 
 def test_spark_overlay_holds_only_the_listed_differences():
