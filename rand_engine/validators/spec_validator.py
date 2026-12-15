@@ -224,13 +224,21 @@ def _mixed(values):
     return ", ".join(sorted(t.__name__ for t in types)) if len(types) > 1 else ""
 
 
+def _is_weight(w):
+    return isinstance(w, (int, float)) and not isinstance(w, bool)
+
+
 def _weight_problem(weights):
-    if not all(isinstance(w, int) and not isinstance(w, bool) for w in weights):
-        return "wrong_type", "every weight must be an int"
+    if not all(map(_is_weight, weights)):
+        return "wrong_type", "every weight must be an int or a float, not a bool"
+    if not all(map(_finite, weights)):
+        return "out_of_domain", "every weight must be finite as a float"
     if any(w < 0 for w in weights):
         return "out_of_domain", "weights must not be negative"
     if not any(weights):
         return "out_of_domain", "weights must not all be zero"
+    if not math.isfinite(sum(float(w) for w in weights)):
+        return "out_of_domain", "weights must sum to a finite float"
 
 
 def _pool_one_type(node, method, path, add):
@@ -346,7 +354,7 @@ def _pool(node, method, path, add):
     """Spark's pool rule, replacing `pool_one_type`: the pool, or the keys of positive weight, must be writable into one column."""
     (name,) = (p.name for p in method.params)
     pool = node.get(name)
-    if isinstance(pool, dict) and all(map(_isint, pool.values())):
+    if isinstance(pool, dict) and all(map(_is_weight, pool.values())):
         pool = [k for k, w in pool.items() if w > 0]
     if isinstance(pool, list) and (why := "must not be empty" if not pool and name == "values" else pool and _spark_pool_problem(pool)):
         _bad(add, path, name, why)
