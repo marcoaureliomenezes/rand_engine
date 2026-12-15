@@ -1,3 +1,4 @@
+import copy
 import inspect
 from random import randint
 import pickle
@@ -745,6 +746,30 @@ CONSTRUCTION_REFUSALS = {
   "anomaly_values_dtype_empty_transformers": ({"a": {**ANOMALY_SPEC["a"], "anomaly_rate": 0.5, "apply": []}}, [("cannot_generate", "a")]),
   "fk_born_before_no_parent_at_row_0": (FK_NO_PARENT_AT_ROW_0, [("cannot_generate", "parent_id")]),
 }
+
+
+def _construction_refusal(spec, table=None):
+  with pytest.raises(SpecValidationError) as error:
+    DataGenerator.from_dataset(spec, table, seed=1) if table else DataGenerator(spec, seed=1)
+  (record,) = error.value.errors
+  return record
+
+
+def test_cannot_generate_for_anomaly_values_names_anomaly_values_and_no_exception_class():
+  record = _construction_refusal(ANOMALY_SPEC)
+  assert (record["code"], record["path"]) == ("cannot_generate", "a")
+  assert "anomaly_values" in str(record["fix"])
+  assert "Error" not in record["message"]
+  assert len(DataGenerator({"a": {**ANOMALY_SPEC["a"], "anomaly_values": [99]}}, seed=1).size(3).get_df()) == 3
+
+
+def test_cannot_generate_from_the_first_level_draw_names_born_before_and_the_corrected_spec_constructs():
+  record = _construction_refusal(FK_NO_PARENT_AT_ROW_0, "child")
+  assert (record["code"], record["path"]) == ("cannot_generate", "parent_id")
+  assert "born_before" in str(record["fix"]) and "anomaly_values" not in str(record["fix"])
+  corrected = copy.deepcopy(FK_NO_PARENT_AT_ROW_0)
+  corrected["tables"]["child"]["columns"]["parent_id"]["born_before"]["parent_start"] = 0
+  assert len(DataGenerator.from_dataset(corrected, "child", seed=1).size(3).get_df()) == 3
 
 
 def _records(error):

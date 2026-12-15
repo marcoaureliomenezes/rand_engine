@@ -63,7 +63,7 @@ def test_codes_are_the_eighteen_members():
     assert set(CODES) == CODE_SET
 
 
-def test_corpus_holds_35_probe_specs_and_the_ledger_repros():
+def test_corpus_holds_the_probe_specs_and_the_ledger_repros():
     assert len(FIXTURE_CASES) == 14
     assert len(AUDIT_CASES) == 21
     ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
@@ -258,6 +258,45 @@ def test_legacy_kwargs_fix_of_a_nested_column_is_the_whole_column_flat_and_renam
     (legacy,) = [r for r in records if r["code"] == "legacy_kwargs"]
     assert ast.literal_eval(legacy["fix"][legacy["fix"].index("{"):]) == flat
     assert {r["code"] for r in records} <= codes
+
+
+FK_PARENTS = {"customers.id": ({"method": "pk"}, 10)}
+FK_COLUMN = {"method": "fk", "references": "customers.id"}
+
+
+@pytest.mark.parametrize("key, value", [("null_rate", 0.1), ("anomaly_rate", 0.1), ("anomaly_values", [1]), ("apply", [str])])
+def test_spark_fix_for_a_key_a_pk_refuses_on_both_engines_names_the_key_and_not_data_generator(key, value):
+    (record,) = check({"id": {"method": "pk", key: value}}, "spark")
+    assert (record["code"], record["path"]) == ("unknown_param", f"id.{key}")
+    assert key in record["fix"] and "DataGenerator" not in record["fix"]
+    assert check({"id": {"method": "pk"}}, "spark") == []
+
+
+@pytest.mark.parametrize("key, value", [("anomaly_rate", 0.1), ("anomaly_values", [1])])
+def test_spark_fix_for_an_anomaly_key_on_an_fk_names_the_key_and_not_data_generator(key, value):
+    (record,) = check({"o": {**FK_COLUMN, key: value}}, "spark", FK_PARENTS)
+    assert (record["code"], record["path"]) == ("unknown_param", f"o.{key}")
+    assert key in record["fix"] and "DataGenerator" not in record["fix"]
+    assert check({"o": FK_COLUMN}, "spark", FK_PARENTS) == []
+
+
+def test_spark_fix_for_apply_on_an_fk_names_data_generator_and_the_dataset_builds_there():
+    doc = {"tables": {"customers": {"rows": 10, "columns": {"id": {"method": "pk"}}},
+                      "orders": {"rows": 5, "columns": {"o": {**FK_COLUMN, "apply": [str]}}}}}
+    (record,) = check_dataset(doc, "spark")
+    assert (record["code"], record["path"]) == ("unknown_param", "tables.orders.columns.o.apply")
+    assert "DataGenerator" in record["fix"]
+    assert len(DataGenerator.from_dataset(doc, "orders", seed=1).get_df()) == 5
+
+
+def test_legacy_kwargs_fix_of_the_0_8_fk_names_references_as_text_and_the_described_dataset_is_clean():
+    case = next(c for c in WRONG if c["id"] == "rl_legacy_kwargs_on_a_0_8_fk")
+    (legacy,) = [r for r in check(case["spec"], "numpy") if r["code"] == "legacy_kwargs"]
+    column = ast.literal_eval(legacy["fix"][legacy["fix"].index("{"):])
+    assert set(column) == {"method", "references", "skew"} and isinstance(column["references"], str)
+    doc = {"tables": {"parents": {"rows": 100, "columns": {"id": {"method": "pk", "start": 1, "format": "P{}"}}},
+                      "o": {"rows": 5, "columns": {"o": {"method": "fk", "references": "parents.id", "skew": 0.5}}}}}
+    assert check_dataset(doc, "numpy") == [] and check_dataset(doc, "spark") == []
 
 
 def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
