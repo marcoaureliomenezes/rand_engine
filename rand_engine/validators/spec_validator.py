@@ -520,7 +520,7 @@ def _spark(node, method, column, add):
             add(f"{where}.{name}", "unknown_param", f"{node['method']} takes no {name} on Spark", f"remove {name}" if name in method.refuses else f"use {use} for {name}")
     s = method.spark
     checks, limits = s.get("checks", {}), s.get("limits", {})
-    node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
+    node = {k: v for k, v in node.items() if k not in SPARK_REFUSED}
     params = tuple(replace(p, max=None) if p.name in limits else p for p in method.params)
     return node, replace(method, params=params, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks))
 

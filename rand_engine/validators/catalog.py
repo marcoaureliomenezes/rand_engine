@@ -46,7 +46,7 @@ class Method:
     """`relations` are (a, op, b) between two parameters; `checks` name the rules data cannot say, decided by the engine.
 
     `kind` is "ordinary", "correlated" or "key" (a pk or fk); `refuses` names the column keys the method takes no part in;
-    `spark` holds `defaults`, `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
+    `spark` holds `refuse`, `limits` and `checks`, each Spark check mapped to the NumPy check it replaces, or None;
     `cols_required` makes `cols` mandatory, and the names a column may carry number `len(out(column))`;
     `summary` is the one-line description the docs tables and the grammar card print.
     """
@@ -145,7 +145,7 @@ MAP_CORRELATED = {"kind": "correlated", "refuses": NO_MODIFIERS, "cols_required"
 METHOD_CATALOG: dict[str, Method] = dict([
     _m("integer", _gi, [_p(_gi, "min", int), _p(_gi, "max", int), _p(_gi, "int_type", str, enum=_INT_TYPES)],
        _integer_out, {"min": 18, "max": 65}, BOTH, relations=(("min", "<=", "max"),), checks=("int_type_range",),
-       spark={"defaults": {"int_type": "int64"}, "refuse": {"int_type": ("uint64",)}, "limits": {"width": 2 ** 53}}, summary="ints in range"),
+       spark={"refuse": {"int_type": ("uint64",)}, "limits": {"width": 2 ** 53}}, summary="ints in range"),
     _m("float", _gf, [_p(_gf, "min", NUMBER), _p(_gf, "max", NUMBER),
                       _p(_gf, "decimals", int, min=-FLOAT_DECIMALS, max=FLOAT_DECIMALS)],
        _fixed(pa.float64()), {"min": 0, "max": 1000}, BOTH, relations=(("min", "<=", "max"),), checks=("float_lattice",), summary="uniform floats"),
