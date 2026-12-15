@@ -461,3 +461,13 @@ def test_gen_complex_distincts_injected_rng_golden():
                                           rng=np.random.default_rng(11))
     assert result.to_pylist() == ["A-547#", "A-70#", "C-542#", "B-129#", "B-754#", "B-948#",
                                   "C-979#", "A-621#", "B-868#", "A-368#", "B-145#", "C-511#"]
+
+
+def test_as_text_renders_native_arrow_arrays_in_the_text_form():
+  from datetime import date
+  from decimal import Decimal
+  from rand_engine.core._py_core import _as_text
+  us = pa.timestamp("us", tz="UTC")
+  assert _as_text(pa.array([date(2024, 1, 2), None], pa.date32())).to_pylist() == ["2024-01-02", None]
+  assert _as_text(pa.array([1704164645 * 10 ** 6, None], us)).to_pylist() == ["2024-01-02T03:04:05Z", None]
+  assert _as_text(pa.array([Decimal("12.30"), None], pa.decimal128(10, 2))).to_pylist() == ["12.30", None]

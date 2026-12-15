@@ -290,3 +290,33 @@ def test_timestamp_transformer_column_has_datetime_dtype_and_streams_text():
                 .stream_dict(min_throughput=10**9, max_throughput=10**9))
   assert isinstance(record["d"], str)
   assert record["d"].startswith("2024-01-")
+
+
+_PK = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
+
+
+def _first_record(frame_step):
+  stream = DataGenerator(_PK).size(2).transformers([frame_step]).stream_dict(min_throughput=10**9, max_throughput=10**9)
+  return list(islice(stream, 2))
+
+
+def _native_frame(df):
+  import pyarrow as pa
+  from decimal import Decimal
+  us = pa.timestamp("us", tz="UTC")
+  return pd.DataFrame({
+    "d": pd.array(pa.array([date(2024, 1, 2), None], pa.date32()), dtype=pd.ArrowDtype(pa.date32())),
+    "t": pd.array(pa.array([1704164645 * 10 ** 6, None], us), dtype=pd.ArrowDtype(us)),
+    "n": pd.array(pa.array([Decimal("12.30"), None], pa.decimal128(10, 2)), dtype=pd.ArrowDtype(pa.decimal128(10, 2))),
+  })
+
+
+def test_stream_dict_native_columns_hold_the_text_form_and_none_for_null():
+  records = _first_record(_native_frame)
+  assert [(r["d"], r["t"], r["n"]) for r in records] == [
+    ("2024-01-02", "2024-01-02T03:04:05Z", "12.30"), (None, None, None)]
+
+
+def test_stream_dict_pandas_datetime64_column_text_is_unchanged():
+  records = _first_record(lambda df: pd.DataFrame({"w": pd.to_datetime(["2024-01-02 03:04:05", None])}))
+  assert [r["w"] for r in records] == ["2024-01-02 03:04:05", None]
