@@ -169,19 +169,17 @@ class DataGenerator:
 
   @staticmethod
   def __refuse_ungeneratable(evaluated_spec: dict):
-    """Generate one row per column on a private generator, modifiers included unless the column has `apply`; raise SpecValidationError with one record per failing column, its fix naming the key of the stage that failed."""
+    """Generate one row per column on a private generator, modifiers included unless the column has `apply`; raise SpecValidationError with one record per failing column, its fix the one its cause carries, else none."""
     private = lambda _key: [np.random.default_rng(0) for _ in range(4)]
     records = []
     for column, config in evaluated_spec.items():
       generator = RandGenerator({column: config})
-      fix = "change born_before so a parent exists at row 0"
       try:
         frame = generator.generate_first_level(1, private, key_seed=0)
-        fix = "give anomaly_values values of the column's dtype"
         if not config.get("apply"):
           generator.apply_modifiers(frame, private)
       except Exception as error:
-        recorder(records, column)(str(column), "cannot_generate", str(error.__cause__ or error).replace("\n", " "), fix)
+        recorder(records, column)(str(column), "cannot_generate", str(cause := error.__cause__ or error).replace("\n", " "), getattr(cause, "fix", None))
     if records:
       raise SpecValidationError(records)
 

@@ -154,7 +154,7 @@ class RandGenerator:
       if column not in df:
         raise RandEngineError(f"modifier column '{column}' is missing after transformers")
       if anomaly_rate and not self._anomaly_values_are_compatible(df[column], config["anomaly_values"]):
-        raise RandEngineError(f"column '{column}' anomaly values cannot preserve dtype {df[column].dtype}")
+        raise RandEngineError(f"column '{column}' anomaly values cannot preserve dtype {df[column].dtype}", fix="give anomaly_values values of the column's dtype")
 
 
   @staticmethod

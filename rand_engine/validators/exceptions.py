@@ -17,6 +17,8 @@ class RandEngineError(Exception):
     failure in the generation step (the method call, the conversion, the
     multi-column unpack) surfaces as ``ColumnGenerationError``.
 
+    ``fix`` is the text a raiser passes for the cause it names, else None; it is not part of ``str(error)``.
+
     Examples
     --------
     >>> from rand_engine import DataGenerator
@@ -27,6 +29,10 @@ class RandEngineError(Exception):
     ...     print(str(error).startswith("No size set"))
     True
     """
+
+    def __init__(self, *args, fix=None):
+        super().__init__(*args)
+        self.fix = fix
 
 
 class SpecValidationError(RandEngineError):
