@@ -23,6 +23,23 @@ THIRTEEN = {
 ANOMALIES = {"integer": [-1, 10**7], "choice": ["ZZ", "YY"], "normal": [1e9, -1e9]}
 
 
+def alias_oracle(weights, u) -> np.ndarray:
+  """Bucket index per uniform in u by the one-uniform alias rule: Vose table of weights / sum * n, then x = u * n, bucket int(x), coin x - int(x)."""
+  n = len(weights)
+  scaled = np.asarray(weights, dtype=float) / np.sum(weights) * n
+  prob, alias = np.ones(n), np.arange(n)
+  small = [i for i in range(n) if scaled[i] < 1]
+  large = [i for i in range(n) if scaled[i] >= 1]
+  while small and large:
+    s, l = small.pop(), large.pop()
+    prob[s], alias[s] = scaled[s], l
+    scaled[l] -= 1 - scaled[s]
+    (small if scaled[l] < 1 else large).append(l)
+  x = np.asarray(u) * n
+  i = x.astype(np.int64)
+  return np.where(x - i < prob[i], i, alias[i])
+
+
 def streams(seed: int, key) -> list[np.random.Generator]:
   """The column's four generators: values, null mask, anomaly mask, anomaly pick; a non-str key hashes 0xFF then str(key)."""
   root = np.random.SeedSequence(seed)

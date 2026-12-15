@@ -1,4 +1,5 @@
 import hashlib
+import math
 import sys
 import time
 import uuid
@@ -15,6 +16,7 @@ from rand_engine.validators.exceptions import ColumnGenerationError
 RNG = np.random.default_rng(0)
 from tests.conftest import natural_datetime_unit
 from tests.fixtures.f1_data_generator_specs_right import default_size
+from tests.fixtures.f2_seed_oracle import alias_oracle
 
 
 
@@ -349,25 +351,25 @@ def test_gen_distincts_numeric_pool_keeps_the_080_dtype_and_values(pool, dtype, 
 
 
 @pytest.mark.parametrize("weights, expected", [
-  ({"A": 3, "B": 1}, ["A", "A", "B", "B", "A", "A", "B", "B"]),
-  ({1: 2, "a": 3}, ["a", "a", "a", "a", "1", "1", "a", "a"]),
+  ({"A": 3, "B": 1}, ["B", "A", "A", "A", "A", "A", "A", "A"]),
+  ({1: 2, "a": 3}, ["a", "a", "1", "a", "1", "a", "a", "a"]),
 ])
-def test_gen_distincts_prop_text_keys_are_arrow_text_with_the_080_values(weights, expected):
+def test_gen_distincts_prop_text_keys_are_arrow_text_with_the_oracle_values(weights, expected):
   result = _draw("gen_distincts_prop", weights)
   assert isinstance(result, (pa.Array, pa.ChunkedArray)) and result.type == pa.string()
   assert result.to_pylist() == expected
 
 
-def test_gen_distincts_prop_int_keys_keep_the_080_dtype_and_values():
+def test_gen_distincts_prop_int_keys_keep_the_dtype_and_oracle_values():
   result = _draw("gen_distincts_prop", {1: 2, 2: 3})
   assert isinstance(result, np.ndarray) and result.dtype == np.int64
-  assert result.tolist() == [2, 2, 2, 2, 1, 1, 2, 2]
+  assert result.tolist() == [2, 2, 1, 2, 1, 2, 2, 2]
 
 
 def test_gen_distincts_prop_none_key_stays_an_object_array():
   result = _draw("gen_distincts_prop", {None: 2, "a": 3})
   assert isinstance(result, np.ndarray) and result.dtype == object
-  assert result.tolist() == ["a", "a", "a", "a", None, None, "a", "a"]
+  assert result.tolist() == ["a", "a", None, "a", None, "a", "a", "a"]
 
 
 # Additional edge case tests
@@ -557,14 +559,47 @@ def test_new_distribution_seeded_outputs_match_numpy_family(method, kwargs, expe
 SAMPLER_SEED, SAMPLER_ROWS = 20261010, 10**4
 
 
+def _poisson_weights(lam):
+  width = 12 * lam ** 0.5 + 20
+  low = max(0, int(lam - width))
+  k = np.arange(low, int(lam + width) + 1)
+  log_pmf = -lam + k * np.log(lam) - np.array([math.lgamma(x + 1) for x in k])
+  return low, np.exp(log_pmf - log_pmf.max())
+
+
+def _zipf_weights(a, n=1001):
+  tail = n ** (1 - a) / (a - 1) + n ** -a / 2 + a * n ** (-a - 1) / 12 - a * (a + 1) * (a + 2) * n ** (-a - 3) / 720
+  return np.append(np.arange(1, n, dtype=float) ** -a, tail)
+
+
+def test_alias_sampler_values_equal_the_independent_oracle():
+  u = lambda: np.random.default_rng(42).random(1000)
+  keys, weights = ["a", "b", "c"], [3, 1, 6]
+  prop = NPCore.gen_distincts_prop(1000, dict(zip(keys, weights)), rng=np.random.default_rng(42))
+  assert prop.to_pylist() == [keys[i] for i in alias_oracle(weights, u())]
+  low, pmf = _poisson_weights(3.5)
+  assert NPCore.gen_poisson(1000, 3.5, rng=np.random.default_rng(42)).tolist() == (low + alias_oracle(pmf, u())).tolist()
+  expected = alias_oracle(_zipf_weights(2.25), u()) + 1
+  assert (expected == 1001).sum() == 0  # no tail draw at this seed, so the table draw is the whole stream
+  assert NPCore.gen_zipf(1000, 2.25, rng=np.random.default_rng(42)).tolist() == expected.tolist()
+
+
+def test_weighted_frequencies_are_within_four_sigma_of_their_shares():
+  shares = {"a": 0.1, "b": 0.3, "c": 0.6, "never": 0}
+  values = NPCore.gen_distincts_prop(10**4, shares, rng=np.random.default_rng(42)).to_pylist()
+  assert "never" not in values
+  for key, share in shares.items():
+    assert abs(values.count(key) - 10**4 * share) <= 4 * (10**4 * share * (1 - share)) ** 0.5
+
+
 def _four_sigma(draws, k, probability):
   sigma = (SAMPLER_ROWS * probability * (1 - probability)) ** 0.5
   return abs(int((draws == k).sum()) - SAMPLER_ROWS * probability) <= 4 * sigma
 
 
 @pytest.mark.parametrize(("method", "kwargs", "expected_hash"), [
-  ("poisson", {"lam": 3.5}, "9c9915d7611e9843dc55743d16e17332b8b6801db0819686c8d4e71d4ee97304"),
-  ("zipf", {"a": 2.25}, "098ca44c0eec624a00636e55453bdd024216c8e1adab95ea45ae351c67ee50bd"),
+  ("poisson", {"lam": 3.5}, "61a39fc8990ca85ca79adba53731e95cbe0ca5a9afe6ba3c40a593e64af0e275"),
+  ("zipf", {"a": 2.25}, "24c345ca6e89d73502b1699b0e858cef319df5ea88e920ae50a552a58b750406"),
 ])
 def test_alias_samplers_seeded_output_hash(method, kwargs, expected_hash):
   actual = getattr(NPCore, f"gen_{method}")(size=1000, rng=np.random.default_rng(20261008), **kwargs)
@@ -819,7 +854,7 @@ def test_gen_numeric_injected_rng_golden(call, expected_hash):
 def test_gen_distincts_prop_injected_rng_golden():
   values = NPCore.gen_distincts_prop(1000, {"a": 3, "b": 1, "c": 6}, rng=np.random.default_rng(42))
   joined = ",".join(values.to_pylist())
-  assert hashlib.sha256(joined.encode()).hexdigest() == "e1e09648d1ff69523df5fa659b0a186fd61de1533cf8d4de88f4579d594d0d53"
+  assert hashlib.sha256(joined.encode()).hexdigest() == "4f8a67544f4e88474046959b8f099eff87225039d794fe39a7e880d3513b78ef"
 
 
 def test_gen_constant_injected_rng_values():
