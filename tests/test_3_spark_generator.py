@@ -876,3 +876,16 @@ def test_spark_dataset_refusals_raise_before_any_row(spark_session, spark_functi
         SparkGenerator.from_dataset(spark_session, spark_functions, bad, "orders", seed=1)
     with pytest.raises(RandEngineError):
         SparkGenerator.from_dataset(spark_session, spark_functions, _dataset(), "nope", seed=1)
+
+
+def test_spark_from_dataset_refuses_null_rate_on_an_fk_and_the_fix_builds_on_the_numpy_generator(spark_session, spark_functions):
+    doc = _dataset()
+    doc["tables"]["orders"]["columns"]["customer_id"]["null_rate"] = 0.2
+
+    with pytest.raises(SpecValidationError) as exc_info:
+        SparkGenerator.from_dataset(spark_session, spark_functions, doc, "orders", seed=1)
+
+    [record] = exc_info.value.errors
+    assert (record["code"], record["path"]) == ("unknown_param", "tables.orders.columns.customer_id.null_rate")
+    assert "DataGenerator.from_dataset" in record["fix"]
+    assert len(DataGenerator.from_dataset(doc, "orders", seed=1).get_df()) == 5000
