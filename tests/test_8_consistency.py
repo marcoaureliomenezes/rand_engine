@@ -488,7 +488,8 @@ def test_a_nullable_fk_keeps_the_values_the_same_dataset_gives_without_null_rate
   plain, nullable = read_back(_customers_orders(), "plain"), read_back(_nullable_orders(), "nullable")
   masked = null_rows(table_seed(1, "orders"), "customer_id", 5000, 0.2)
   in_memory = DataGenerator.from_dataset(_nullable_orders(), "orders", seed=1).get_df()["customer_id"]
-  assert str(in_memory.dtype) == "Int64"
+  plain_in_memory = DataGenerator.from_dataset(_customers_orders(), "orders", seed=1).get_df()["customer_id"]
+  assert (str(plain_in_memory.dtype), str(in_memory.dtype)) == ("int64", "Int64")
   assert nullable.isna().to_numpy().tolist() == masked.tolist()
   assert nullable[~masked].tolist() == plain[~masked].tolist()
 
