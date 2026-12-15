@@ -27,7 +27,7 @@ Use `DataGenerator` for seeded pandas DataFrames, record streams and files. The 
 seed and size reproduce its NumPy-generated frame; generated values still depend on the
 installed NumPy version, RandSpec and requested batch/row bounds. Use `SparkGenerator` for
 ordinary columns in an existing Spark job. Its seed controls only `pk` and `fk` key columns;
-ordinary Spark columns remain unseeded.
+ordinary Spark columns, `date`, `timestamp` and `decimal` included, remain unseeded.
 
 `SparkGenerator` accepts ordinary methods, stateless keys, and `digit_string` lengths through
 15. It refuses `uint64`, inclusive integer domains wider than `2**53`, NumPy-only
@@ -36,6 +36,9 @@ methods `choice_map`, `weighted_choice_map`, `choice_levels`, and `compose`
 are refused too: Spark raises `SpecValidationError` and points at `DataGenerator`. See the
 [Spark method table](2_SPARK_GENERATOR.md#methods) for the supported surface rather than
 copying an exhaustive grammar into a job.
+
+`integer` without `int_type` is int32 on both engines. On `SparkGenerator`, `"int_type": "int64"`
+gives a 64-bit column, and a range past int32 without `int_type` is refused with `out_of_domain`.
 
 `digit_string` accepts an integer `length` from 1 through 18 in `DataGenerator`; invalid
 lengths fail validation before generation. SQLite is one batch output table through
@@ -133,6 +136,13 @@ else:
 - On Spark, a key Spark never read and two names with the same text. The `cols` key gets code
   `unknown_param`, and its `fix` names `DataGenerator`; the keys `1` and `"1"` get code
   `duplicate_output`.
+- On `SparkGenerator`, an `integer` range past int32 with no `int_type`, with code `out_of_domain`.
+  0.8 accepted it: its validator gave every Spark `integers` column without `int_type` the type `int64`.
+
+Writers change in 1.0 too. `mode()` accepts only `"overwrite"` and `"append"`: 0.8 stored any value
+without checking it, and SQLite alone refused a wrong one. An overwrite of a `numFiles` folder now
+removes only the part files the folder owned, where 0.8 replaced the whole folder; other entries
+stay. A part that fails to move in leaves the folder as it was.
 
 The seed contract changes once in 1.0. Each column draws from its own random streams, keyed by
 its spec key, so a column's values do not change when another column is added, inserted or
@@ -145,10 +155,10 @@ is `[7, None, 7, None, 7]` in 1.0. In 0.8 the same column of
 `{"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}, "c": {"method": "constant", "kwargs": {"value": 7}, "null_rate": 0.5}}`
 is `[7, None, 7, 7, 7]`. A seed gives different values in 1.0 than in 0.8, so regenerate any seeded
 snapshot once. On `SparkGenerator`, ordinary columns stay unseeded and `pk` values are the same as in
-0.8; a seeded `fk` value changes once, as on `DataGenerator`. Unseeded output behaves as in 0.8.
+0.8; a seeded `fk` value changes once, as on `DataGenerator`; `date`, `timestamp` and `decimal` are among the unseeded ordinary columns. Unseeded output behaves as in 0.8. The four methods `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw from one new sampler, one uniform number per row, so their seeded values change once. Integer weights are included: 0.8 repeated each `weighted_choice` value by its weight, in a list of `sum(weights)` items.
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
-`boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`,
+`boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `date`, `timestamp`, `decimal`, `exponential`, `lognormal`,
 `constant` and `uuid4`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
 of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
 and files written with `maxRowsPerBatch` read back equal to `get_df`. The guarantee does not cover
@@ -215,7 +225,8 @@ rand-engine: error: a column map needs --rows
 - Two column names that give one stream key, such as `plumless` and `buckeroo` in one spec, get
   `stream_collision` at the second name. 0.8 accepted that spec.
 - A modifier a column cannot carry gets `unknown_param`, from `DataGenerator.from_dataset` and from
-  `SparkGenerator.from_dataset`: `null_rate` on an `fk` column is one.
+  `SparkGenerator.from_dataset`: an anomaly key on an `fk` column is one. `DataGenerator.from_dataset`
+  accepts `null_rate` on an `fk`; `SparkGenerator.from_dataset` refuses it with `unknown_param`.
 - A `pk` or `fk` value rule and a reference rule get `key_rule`: a `pk` with `step` 0 (`key_rule` at
   `id.step`), or `references: "customers.name"` where `name` is not a `pk` column.
 

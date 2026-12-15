@@ -45,6 +45,11 @@ assert len(os.listdir("out/clients_json")) == 4
 - A column holding mixed types (e.g. ints and strings in one object column) raises
   `RandEngineError` naming the column for `csv` and `parquet`.
 - Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
+- A `date`, `timestamp` or `decimal` column the library generates is written by `csv`, `json` and `sqlite` in one text form: `2024-01-02` for a date, `2024-01-02T03:04:05Z` for a timestamp (whole seconds, UTC), and `12.30` for a decimal with `scale` 2 (`17` at `scale` 0). A null is an empty CSV field, JSON `null` and SQLite `NULL`. `parquet` keeps the native types.
+- Three refusals, each a `RandEngineError` raised before anything is written or deleted:
+  - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
+  - a batch destination of the wrong shape: a `numFiles` folder onto a regular file gives `destination '<path>' is a file, not a folder`, and a single file onto a folder gives `destination '<path>' is a folder, not a file`;
+  - a stream destination of the wrong shape: `start` onto a regular file gives `destination '<path>' is a file, not a folder`.
 
 ```python
 from rand_engine.validators.exceptions import RandEngineError
@@ -66,9 +71,18 @@ Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spa
 - `save(path)` with `numFiles` 1 writes one file at `path`, the format and compression extension
   added when missing (`out/clients.csv` + `gzip` → `out/clients.csv.gz`; parquet never gets one).
 - With `numFiles` > 1, `path` (extensions stripped) is a folder of `part_<id>.<ext>` files sharing
-  the `size` rows. The batch writer stages every new file beside the destination and commits only
-  after staging succeeds. Only `mode("append")` adds staged parts to an existing folder; every
-  other mode replaces the destination folder when the commit succeeds.
+  the `size` rows. The batch writer stages every new file beside the destination, then moves the
+  parts in.
+- `mode("overwrite")` (the default) removes the regular files the folder owned before, after the new
+  parts are in: the `part_<8 hex>-<4 hex>-<4 hex>.<ext>` files of the same extension. A foreign file,
+  a subfolder, a link and a part of another extension stay. A symlinked folder is written into.
+- `mode("append")` adds the new parts and removes nothing.
+- A single-file overwrite replaces the file in one step.
+- A part that fails to move in removes the parts already moved, then raises, so the folder holds what
+  it held before. Two cases are not atomic (stated from the batch writer's code): a process killed
+  after the parts are moved in and before the old ones are removed leaves old and new parts side by
+  side, and can leave a hidden `.<name>.<random>.staging` folder beside the destination; a failure
+  raised while the old parts are removed leaves them beside the new ones.
 - A final file has one schema: with `maxRowsPerBatch` every batch of a file must produce the same
   schema, and `mode("append")` to a single file must match the existing one.
 - Keys continue across the files: `pk` values never repeat between parts.
@@ -128,7 +142,8 @@ else:
 `start(path)` writes one microbatch of `size` rows to `path/part-<uuid>.<ext>`, sleeps the
 configured number of seconds and repeats until `timeout` seconds have passed. A relative `path`, a
 bare name included, is a folder under the current directory. `mode("overwrite")`
-(the default) clears the folder first. `start` blocks until the timeout.
+(the default) first removes the `part-<uuid>.<ext>` files already in the folder; other entries stay.
+`start` blocks until the timeout.
 
 ```python
 gen.writeStream.format("json").trigger(frequency=0.1).option("timeout", 0.3).start("out/stream.json")
@@ -155,6 +170,8 @@ CSV output differs from `pandas.DataFrame.to_csv`:
 - in a one-column frame a null is written as a blank line, which `pd.read_csv` skips by default,
   so that row is lost on read-back;
 - line endings are always LF, on every OS.
+- a `date`, `timestamp` or `decimal` column the library generates is written in the text form of the
+  writer contract above, not in the pandas forms of the bullets.
 
 ```python
 gen.write.format("csv").save("out/check.csv")
