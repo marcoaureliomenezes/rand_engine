@@ -148,6 +148,19 @@ class TestSparkCoreNumeric:
         values = [r[col] for r in result.collect()]
         assert len(values) == 100 and all(valid(v) for v in values)
 
+    @pytest.mark.parametrize("method, kwargs", [
+        ("gen_distincts", {"distincts": ["x", "y"]}),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}),
+    ])
+    def test_distincts_gens_keep_existing_columns_named_with_a_backtick_or_a_dot(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs):
+        df = empty_spark_df.withColumn("p`q", spark_functions.lit(1)).withColumn("r.s", spark_functions.lit(2))
+        result = getattr(SparkCore, method)(spark_session, spark_functions, df, "c", **kwargs)
+        assert result.columns == ["id", "p`q", "r.s", "c"]
+        rows = result.collect()
+        assert len(rows) == 100 and all(r["p`q"] == 1 and r["r.s"] == 2 and r["c"] in ("x", "y") for r in rows)
+
     def test_gen_ints_zfill(self, spark_session, spark_functions, small_spark_df):
         """Test zero-filled integer generation."""
         df = small_spark_df
