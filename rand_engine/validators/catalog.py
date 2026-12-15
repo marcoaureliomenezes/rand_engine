@@ -179,7 +179,7 @@ METHOD_CATALOG: dict[str, Method] = dict([
                                          ("timestamp", NPCore.gen_timestamp, pa.timestamp("us", tz="UTC"), "UTC instants, whole seconds")]),
     _m("decimal", NPCore.gen_decimal, [_p(NPCore.gen_decimal, "min", NUMBER), _p(NPCore.gen_decimal, "max", NUMBER),
                                        _p(NPCore.gen_decimal, "scale", int, min=0, max=18)],
-       _decimal_out, {"min": 0, "max": 1000}, BOTH, refuses=NO_MODIFIERS[1:], checks=("decimal_lattice",),
+       _decimal_out, {"min": 0, "max": 1000}, BOTH, relations=(("min", "<=", "max"),), refuses=NO_MODIFIERS[1:], checks=("decimal_lattice",),
        spark={"checks": {"decimal_lattice_spark": "decimal_lattice"}}, summary="exact decimals"),
     _m("choice_map", _gm, [_p(_gm, "map", dict, "distincts")], _map_out, {"map": {"smartphone": ["android", "ios"]}, "cols": ["device", "os"]},
        NUMPY, checks=("map_pools",), **MAP_CORRELATED, summary="correlated key/value columns"),

@@ -11,7 +11,7 @@ from functools import reduce
 
 import numpy as np
 
-from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, decimal_type, float_decimals_supported, float_lattice_bounds
+from rand_engine.core._np_core import DATE_DIRECTIVES, _decimal_precision, _parse_date_bound, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
 from rand_engine.validators.catalog import (
     BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
@@ -196,11 +196,12 @@ def _float_lattice(node, method, path, add):
 
 def _decimal_lattice(node, method, path, add, spark=False):
     a = _args(node, method, "min", "max", "scale")
-    if a is None or not 0 <= a["scale"] <= 18 or not all(_finite(a[n]) for n in ("min", "max")):
+    domain = next(p for p in method.params if p.name == "scale")
+    if a is None or not domain.min <= a["scale"] <= domain.max or not all(_finite(a[n]) for n in ("min", "max")):
         return  # another rule's record
     try:
-        decimal_type(a["min"], a["max"], a["scale"])
         low, high, wide = float_lattice_bounds(a["min"], a["max"], a["scale"])
+        _decimal_precision(low, high, a["scale"], a["min"], a["max"])
         if spark and wide:
             raise ValueError(f"the lattice of min ({a['min']}) and max ({a['max']}) at scale={a['scale']} holds {high - low + 1} values, above 2**53")
     except ValueError as error:

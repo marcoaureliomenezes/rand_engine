@@ -42,13 +42,17 @@ def float_lattice_bounds(min: int | float, max: int | float, decimals: int) -> t
   return low, high, width_beyond_double(high - low + 1) or low < -2 ** 63 or high >= 2 ** 63
 
 
-def decimal_type(min: int | float, max: int | float, scale: int) -> tuple[int, int]:
-  """(precision, scale) of a `decimal` column: the digits of the larger lattice integer, at least `scale` and 1; raises ValueError for an empty lattice or a precision above 18."""
-  low, high, _ = float_lattice_bounds(min, max, scale)
+def _decimal_precision(low: int, high: int, scale: int, min: int | float, max: int | float) -> int:
   digits = len(str(abs(low) if abs(low) > abs(high) else abs(high)))
   precision = digits if digits > scale else scale
   if precision > 18: raise ValueError(f"min ({min}) and max ({max}) at scale={scale} need precision {precision}, above 18")
-  return precision, scale
+  return precision
+
+
+def decimal_type(min: int | float, max: int | float, scale: int) -> tuple[int, int]:
+  """(precision, scale) of a `decimal` column: the digits of the larger lattice integer, at least `scale` and 1; raises ValueError for an empty lattice or a precision above 18."""
+  low, high, _ = float_lattice_bounds(min, max, scale)
+  return _decimal_precision(low, high, scale, min, max), scale
 
 
 POISSON_LAM_MAX = 10**6
@@ -73,7 +77,7 @@ def _alias_draw(weights: np.ndarray, size: int, rng: np.random.Generator) -> np.
     prob[s], alias[s] = scaled[s], l
     scaled[l] -= 1 - scaled[s]
     (small if scaled[l] < 1 else large).append(l)
-  x = rng.random(size) * n  # ponytail: the coin x - i has resolution n * 2**-53, nothing is refused above n = 2**23
+  x = rng.random(size) * n  # ponytail: the coin x - i has resolution n * 2**-53, exact enough up to n = 2**23 buckets; draw it as an integer (rng.integers) for larger pools
   i = x.astype(np.int64)
   return np.where(x - i < prob[i], i, alias[i])
 
@@ -163,7 +167,8 @@ def _format_dates(ts: np.ndarray, tokens: list) -> pa.Array | pa.ChunkedArray:
   runs, time, cols = [], False, []
   for t in tokens:
     time = t in ("%H", "%M", "%S") or (time and t not in ("%Y", "%m", "%d"))
-    runs[-1][1].append(t) if runs and runs[-1][0] == time else runs.append((time, [t]))
+    if runs and runs[-1][0] == time: runs[-1][1].append(t)
+    else: runs.append((time, [t]))
   for time, toks in runs:
     key, unit = (ts % 86400, 1) if time else (ts // 86400, 86400)
     lo, hi = int(key.min()), int(key.max())
@@ -303,8 +308,8 @@ class NPCore:
   @classmethod
   def gen_decimal(cls, size: int, min: int | float, max: int | float, scale: int = 2, *, rng: np.random.Generator) -> pa.Array:
     """Exact decimals `k * 10**-scale`, k uniform over the lattice integers between min and max (both ends inclusive), as Arrow `decimal128(precision, scale)`."""
-    precision, _ = decimal_type(min, max, scale)
     low, high, _ = float_lattice_bounds(min, max, scale)
+    precision = _decimal_precision(low, high, scale, min, max)
     return pa.array(rng.integers(low, high, size, dtype=np.int64, endpoint=True)).cast(pa.decimal128(19, 0)).view(pa.decimal128(precision, scale))
 
 
