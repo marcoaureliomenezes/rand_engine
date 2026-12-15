@@ -202,8 +202,9 @@ class TestPyCoreDistinctsMultiMap:
 
 def test_weighted_map_frequencies_are_within_four_sigma_of_their_shares():
     distincts = {"A": [("a", 0.1), ("b", 0.3)], "B": [("c", 0.6), (99, 0)]}
-    category, value = PyCore.gen_distincts_map_prop(10**4, distincts, rng=np.random.default_rng(42))
-    assert pa.array(value).type == pa.string()
+    result = PyCore.gen_distincts_map_prop(10**4, distincts, rng=np.random.default_rng(42))
+    assert result[1].type == pa.string()
+    category, value = _levels(result)
     assert set(category) == {"A", "B"} and 99 not in set(value)
     for pair, share in {("A", "a"): 0.1, ("A", "b"): 0.3, ("B", "c"): 0.6}.items():
         count = sum(1 for row in zip(category, value) if row == pair)
