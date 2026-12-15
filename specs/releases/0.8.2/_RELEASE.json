@@ -1,9 +1,9 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "DEFINITION",
+  "phase": "IMPLEMENTATION",
   "defined": {
-    "ts": "2026-12-08T23:17:05Z"
+    "ts": "2026-12-15T00:40:18Z"
   },
   "implemented": {
     "ts": "2026-12-13T06:17:32Z"
@@ -618,6 +618,14 @@
       "agent": "release.py new",
       "kind": "note",
       "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-15T00:40:18Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-12",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
     }
   ]
 }
