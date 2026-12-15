@@ -6,8 +6,10 @@ Each method is tested in isolation with direct Spark DataFrame manipulation.
 
 Note: PySpark is a test-only dependency.
 """
+import datetime
 import re
 import time
+from decimal import Decimal
 import pytest
 from rand_engine.core._spark_core import SparkCore
 from rand_engine.main.spark_generator import SparkGenerator
@@ -121,6 +123,21 @@ class TestSparkCoreNumeric:
             spark_session.conf.set("spark.sql.session.timeZone", session_tz)
             monkeypatch.undo()
             time.tzset()
+
+    @pytest.mark.parametrize("col", ["a`b", "a b", "a.b"])
+    @pytest.mark.parametrize("method, kwargs, valid", [
+        ("gen_ints_zfilled", {"length": 4}, lambda v: len(v) == 4 and v.isdigit()),
+        ("gen_dates", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: "2020-01-01" <= v < "2021-01-01"),
+        ("gen_date", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.date(2020, 1, 1) <= v < datetime.date(2021, 1, 1)),
+        ("gen_timestamp", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.datetime(2020, 1, 1) <= v < datetime.datetime(2021, 1, 1)),
+        ("gen_decimal", {"min": 1, "max": 9, "scale": 2}, lambda v: Decimal(1) <= v <= Decimal(9)),
+    ])
+    def test_gens_generate_a_column_named_with_a_backtick_a_space_or_a_dot(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs, valid, col):
+        result = getattr(SparkCore, method)(spark_session, spark_functions, empty_spark_df, col, **kwargs)
+        assert col in result.columns
+        values = [r[col] for r in result.collect()]
+        assert len(values) == 100 and all(valid(v) for v in values)
 
     def test_gen_ints_zfill(self, spark_session, spark_functions, small_spark_df):
         """Test zero-filled integer generation."""
