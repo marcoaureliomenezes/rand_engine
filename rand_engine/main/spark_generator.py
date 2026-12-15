@@ -94,7 +94,7 @@ class SparkGenerator:
     generator = cls.__new__(cls)
     generator._setup(spark, F, spec, table_seed(seed, table))
     generator._size = rows
-    generator._fixed = True
+    generator._from_dataset = True
     return generator
 
   def _setup(self, spark, F, metadata, seed):
@@ -110,7 +110,7 @@ class SparkGenerator:
       seed_sequence = np.random.SeedSequence(seed)
       self._key_seed = int(seed_sequence.generate_state(1)[0])
     self._size = None
-    self._fixed = False
+    self._from_dataset = False
 
   def map_methods(self):
     """
@@ -173,7 +173,7 @@ class SparkGenerator:
     >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}  # doctest: +SKIP
     >>> gen = SparkGenerator(spark, F, spec).size(100)  # doctest: +SKIP
     """
-    if self._fixed:
+    if self._from_dataset:
       raise RandEngineError("size() is refused on a from_dataset generator: the dataset's rows decide the row count")
     self._size = size
     return self
