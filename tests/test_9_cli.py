@@ -549,6 +549,27 @@ def test_generate_non_dataset_document_without_rows_exits_1_with_the_records_of_
   assert not (tmp_path / "out").exists()
 
 
+DEFECTIVE_MAPS = [
+  {"v": {"method": "integer", "min": 9, "max": 0}, "id": PK},
+  {"v": {"method": "nope"}},
+  {"v": 5},
+]
+
+
+@pytest.mark.parametrize("doc", DEFECTIVE_MAPS)
+def test_generate_defective_column_map_without_rows_exits_2_like_a_valid_one(doc, tmp_path, capsys):
+  assert generate(tmp_path, doc) == 2
+  assert refusal(capsys)[-1] == "rand-engine: error: a column map needs --rows"
+  assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("doc", DEFECTIVE_MAPS)
+def test_generate_defective_column_map_with_rows_exits_1_with_records(doc, tmp_path, capsys):
+  assert generate(tmp_path, doc, "--rows", "2") == 1
+  assert "rand-engine: error: a column map needs --rows" not in refusal(capsys)
+  assert not (tmp_path / "out").exists()
+
+
 def test_generate_valid_column_map_without_rows_still_exits_2(tmp_path):
   assert generate(tmp_path, COLUMN_MAP) == 2
   assert not (tmp_path / "out").exists()
