@@ -272,13 +272,11 @@ def _weights(node, method, path, add):
         _bad(add, path, "weights", problem[1], problem[0])
 
 
-def _map_rule(node, path, add, pool_problem, keys_one_type=False, map_problem=None):
+def _map_rule(node, path, add, pool_problem, keys_one_type=False):
     pools = node.get("map")
     if not isinstance(pools, dict):
         return
     problems = [("out_of_domain", "must not be empty")] * (not pools) + [p for pool in pools.values() if (p := pool_problem(pool))]
-    if map_problem and (p := map_problem(pools)):
-        problems.append(p)
     if keys_one_type and _mixed(pools):
         problems.append(("out_of_domain", f"categories must hold one type, found {_mixed(pools)}"))
     for code, why in dict.fromkeys(problems):
@@ -299,13 +297,11 @@ def _weighted_pool(pool):
     return _weight_problem([i[1] for i in pool])
 
 
-def _every_pair(pools):
-    pairs = [i[1] for pool in pools.values() if isinstance(pool, list) for i in pool if isinstance(i, (list, tuple)) and len(i) == 2]
-    return pairs and _weight_problem(pairs)
-
-
 def _map_weights(node, method, path, add):
-    _map_rule(node, path, add, _weighted_pool, map_problem=_every_pair)
+    _map_rule(node, path, add, _weighted_pool)
+    items = [i for pool in node["map"].values() if isinstance(pool, list) for i in pool] if isinstance(node.get("map"), dict) else []
+    if items and (problem := _weighted_pool(items)):
+        _bad(add, path, "map", problem[1], problem[0])
 
 
 def _levels(pool):
