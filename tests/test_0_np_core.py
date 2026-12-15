@@ -881,3 +881,33 @@ def test_gen_distincts_prop_injected_rng_golden():
 def test_gen_constant_injected_rng_values():
   assert NPCore.gen_constant(3, "x", rng=np.random.default_rng(42)).to_pylist() == ["x", "x", "x"]
   assert NPCore.gen_constant(3, 7, rng=np.random.default_rng(42)).tolist() == [7, 7, 7]
+
+
+def _native_text_cases():
+  utc = pa.timestamp("s", tz="UTC")
+  return [
+    (pa.array([date(2024, 1, 2), date(1, 1, 1), date(9999, 12, 31), None], pa.date32()),
+     ["2024-01-02", "0001-01-01", "9999-12-31", None]),
+    (pa.array([1704164645, -1, -62135596800, 253402300799, None], utc),
+     ["2024-01-02T03:04:05Z", "1969-12-31T23:59:59Z", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z", None]),
+    (pa.array([Decimal("12"), Decimal("-5"), None], pa.decimal128(10, 0)), ["12", "-5", None]),
+    (pa.array([Decimal("12.30"), Decimal("0.05"), Decimal("-0.05"), Decimal("0"), None], pa.decimal128(10, 2)),
+     ["12.30", "0.05", "-0.05", "0.00", None]),
+    (pa.array([Decimal("0.000000000000000005"), Decimal("-12.5")], pa.decimal128(38, 18)),
+     ["0.000000000000000005", "-12.500000000000000000"]),
+  ]
+
+
+@pytest.mark.parametrize("array,expected", _native_text_cases())
+def test_native_text_forms(array, expected):
+  from rand_engine.core._np_core import native_text
+  out = native_text(array)
+  assert out.type == pa.string()
+  assert out.to_pylist() == expected
+
+
+@pytest.mark.parametrize("array", [pa.array([1, None, 3], pa.int64()), pa.array(["a", None], pa.string()),
+                                   pa.array([1, 2], pa.timestamp("ms", tz="UTC"))])
+def test_native_text_passes_other_types_through(array):
+  from rand_engine.core._np_core import native_text
+  assert native_text(array).equals(array)
