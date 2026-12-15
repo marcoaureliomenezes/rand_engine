@@ -527,6 +527,12 @@ class TestSparkCoreSelection:
         assert result.schema["test_col"].dataType.simpleString() == "string"
         assert {row["test_col"] for row in result.select("test_col").collect()} <= {"a", "b"}
 
+    def test_a_weight_of_1e9_collects_ten_rows(self, spark_session, spark_functions, small_spark_df):
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, small_spark_df, "test_col", distincts={"a": 10**9, "b": 1})
+        values = [row["test_col"] for row in result.select("test_col").collect()]
+        assert len(values) == 10
+        assert set(values) <= {"a", "b"}
+
     def test_gen_booleans_default(self, spark_session, spark_functions, large_spark_df):
         """Test boolean generation with default probability."""
         df = large_spark_df

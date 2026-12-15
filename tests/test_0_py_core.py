@@ -4,6 +4,7 @@ Unit tests for PyCore methods.
 Tests the Python-based generation methods in rand_engine/core/_py_core.py.
 These methods handle complex distinct value generation patterns.
 """
+import tracemalloc
 import pytest
 import numpy as np
 import pyarrow as pa
@@ -278,6 +279,19 @@ class TestPyCoreDistinctsMapProp:
         for cat, val in zip(category, value):
             assert cat == "Status"
             assert val in ["active", "inactive", "suspended"]
+
+
+def test_a_map_weight_of_1e9_draws_without_a_list():
+    tracemalloc.start()
+    try:
+        result = PyCore.gen_distincts_map_prop(rng=np.random.default_rng(42), size=1000, distincts={"A": [("x", 10**9), ("y", 1)]})
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 2**20
+    category, value = _levels(result)
+    assert len(category) == len(value) == 1000
+    assert set(zip(category, value)) <= {("A", "x"), ("A", "y")}
 
 
 class TestPyCoreEdgeCases:
