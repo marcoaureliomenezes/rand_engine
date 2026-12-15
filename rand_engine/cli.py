@@ -9,7 +9,6 @@ from rand_engine import DataGenerator
 from rand_engine.main.data_generator import resolve_size
 from rand_engine.validators.dataset import check_dataset, is_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
-from rand_engine.validators.spec_validator import check
 
 
 class Case(NamedTuple):
@@ -57,7 +56,7 @@ def _generate(args, parser):
     gens = {table: DataGenerator.from_dataset(doc, table, args.seed) for table in doc["tables"]}
   else:
     if args.rows is None:
-      if check(doc, "numpy"):
+      if not (isinstance(doc, dict) and doc and "tables" not in doc):
         raise SpecValidationError(check_dataset(doc, "numpy"))
       parser.error("a column map needs --rows")
     resolve_size(args.rows)
