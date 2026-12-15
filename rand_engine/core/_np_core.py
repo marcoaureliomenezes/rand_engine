@@ -116,27 +116,24 @@ def fixed_text(rows: np.ndarray, max_chunk_bytes: int = 2 ** 31 - 1) -> pa.Array
 
 
 def native_text(array: pa.Array | pa.ChunkedArray) -> pa.Array | pa.ChunkedArray:
-  """date32, timestamp("us", tz="UTC") and decimal128 -> pa.string() in the one text form (`2024-01-02`, `2024-01-02T03:04:05Z`, the exact decimal with its scale digits); nulls stay null.
+  """date32, timestamp("us", tz="UTC") and decimal128 of precision <= 18 and scale >= 0 -> pa.string() in the one text form (`2024-01-02`, `2024-01-02T03:04:05Z`, the exact decimal with its scale digits); nulls stay null.
 
-  Any other type, and a column the form cannot hold exactly (a sub-second instant, a decimal beyond int64 unscaled), is returned as it came; never raises.
+  The type alone decides; any other type is returned as it came. A timestamp batch holding a sub-second value gets six fraction digits; never raises.
   """
   t = array.type
   if pa.types.is_date32(t): return array.cast(pa.string())
   if t == pa.timestamp("us", tz="UTC"):
-    try: text = array.cast(pa.int64()).cast(pa.timestamp("us")).cast(pa.timestamp("s")).cast(pa.string())
-    except pa.ArrowInvalid: return array
-    return pc.binary_join_element_wise(pc.replace_substring(text, " ", "T"), "Z", "")
-  if not pa.types.is_decimal128(t): return array
-  chunks = array.chunks if isinstance(array, pa.ChunkedArray) else [array]
-  parts = [_decimal_text(c) for c in chunks]
-  if any(p is None for p in parts): return array
-  return parts[0] if isinstance(array, pa.Array) else pa.chunked_array(parts, pa.string())
+    us = array.cast(pa.int64())
+    whole = pc.all(pc.equal(pc.multiply(pc.divide(us, 10 ** 6), 10 ** 6), us)).as_py()
+    naive = us.cast(pa.timestamp("us"))
+    return pc.binary_join_element_wise(pc.replace_substring((naive.cast(pa.timestamp("s")) if whole else naive).cast(pa.string()), " ", "T"), "Z", "")
+  if not (pa.types.is_decimal128(t) and t.precision <= 18 and t.scale >= 0): return array
+  if isinstance(array, pa.Array): return _decimal_text(array)
+  return pa.chunked_array([_decimal_text(c) for c in array.chunks], pa.string())
 
 
-def _decimal_text(a: pa.Array) -> pa.Array | None:
-  words = np.frombuffer(a.buffers()[1], "<i8")[2 * a.offset:2 * (a.offset + len(a))].reshape(-1, 2)
-  lo, hi, null = words[:, 0], words[:, 1], np.asarray(a.is_null())
-  if not ((hi == lo >> 63) & (lo != np.iinfo(np.int64).min) | null).all(): return None
+def _decimal_text(a: pa.Array) -> pa.Array:
+  lo, null = np.frombuffer(a.buffers()[1], "<i8")[2 * a.offset:2 * (a.offset + len(a))].reshape(-1, 2)[:, 0], np.asarray(a.is_null())
   scale = a.type.scale
   digits = pc.utf8_lpad(pc.cast(pa.array(np.abs(lo), mask=null), pa.string()), scale + 1, "0")
   sign = pc.if_else(pa.array(lo < 0), "-", "")

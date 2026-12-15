@@ -98,7 +98,7 @@ def _native_as_text(df: PDDataFrame) -> PDDataFrame:
   """Text-file writers: each Arrow-typed column `native_text` renders becomes a string column; the frame is returned untouched when none does."""
   out = df
   for i, (_, column) in enumerate(df.items()):
-    if isinstance(column.dtype, ArrowDtype) and (text := native_text(source := column.array._pa_array)) is not source:
+    if isinstance(column.dtype, ArrowDtype) and (text := native_text(source := column.array.__arrow_array__())) is not source:
       if out is df: out = df.copy(deep=False)
       out.isetitem(i, ArrowExtensionArray(text))
   return out
