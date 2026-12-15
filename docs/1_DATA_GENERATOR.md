@@ -75,6 +75,9 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 | `choice` | `values` (list) | — | — |
 | `weighted_choice` | `weights` (dict) | — | — |
 | `date_text` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — |
+| `date` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — |
+| `timestamp` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — |
+| `decimal` | `min` (number), `max` (number) | `scale` (int, 0 to 18, default `2`) | — |
 | `choice_map` | `map` (dict) | — | `cols` |
 | `weighted_choice_map` | `map` (dict) | — | `cols` |
 | `choice_levels` | `map` (dict) | — | `cols` |

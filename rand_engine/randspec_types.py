@@ -181,6 +181,45 @@ class DateTextSpec(TypedDict):
   anomaly_values: NotRequired[list]
   apply: NotRequired[Any]
 
+class DateSpec(TypedDict):
+  """The `date` column."""
+
+  method: Required[Literal['date']]
+  start: Required[str]
+  end: Required[str]
+  date_format: NotRequired[str]
+  cols: NotRequired[list]
+  null_rate: NotRequired[int | float]
+  anomaly_rate: NotRequired[int | float]
+  anomaly_values: NotRequired[list]
+  apply: NotRequired[Any]
+
+class TimestampSpec(TypedDict):
+  """The `timestamp` column."""
+
+  method: Required[Literal['timestamp']]
+  start: Required[str]
+  end: Required[str]
+  date_format: NotRequired[str]
+  cols: NotRequired[list]
+  null_rate: NotRequired[int | float]
+  anomaly_rate: NotRequired[int | float]
+  anomaly_values: NotRequired[list]
+  apply: NotRequired[Any]
+
+class DecimalSpec(TypedDict):
+  """The `decimal` column."""
+
+  method: Required[Literal['decimal']]
+  min: Required[int | float]
+  max: Required[int | float]
+  scale: NotRequired[int]
+  cols: NotRequired[list]
+  null_rate: NotRequired[int | float]
+  anomaly_rate: NotRequired[int | float]
+  anomaly_values: NotRequired[list]
+  apply: NotRequired[Any]
+
 class ChoiceMapSpec(TypedDict):
   """The `choice_map` column."""
 
@@ -257,7 +296,7 @@ class FkSpec(TypedDict):
   apply: NotRequired[Any]
 
 
-RandSpec = Mapping[Any, IntegerSpec | FloatSpec | NormalSpec | BooleanSpec | DigitStringSpec | EpochSecondsSpec | ExponentialSpec | LognormalSpec | PoissonSpec | ZipfSpec | ConstantSpec | Uuid4Spec | ChoiceSpec | WeightedChoiceSpec | DateTextSpec | ChoiceMapSpec | WeightedChoiceMapSpec | ChoiceLevelsSpec | ComposeSpec | PkSpec | FkSpec]
+RandSpec = Mapping[Any, IntegerSpec | FloatSpec | NormalSpec | BooleanSpec | DigitStringSpec | EpochSecondsSpec | ExponentialSpec | LognormalSpec | PoissonSpec | ZipfSpec | ConstantSpec | Uuid4Spec | ChoiceSpec | WeightedChoiceSpec | DateTextSpec | DateSpec | TimestampSpec | DecimalSpec | ChoiceMapSpec | WeightedChoiceMapSpec | ChoiceLevelsSpec | ComposeSpec | PkSpec | FkSpec]
 
 
 class TableSpec(TypedDict):

@@ -103,6 +103,9 @@
             "choice",
             "weighted_choice",
             "date_text",
+            "date",
+            "timestamp",
+            "decimal",
             "choice_map",
             "weighted_choice_map",
             "choice_levels",
@@ -565,6 +568,107 @@
             "required": [
               "start",
               "end"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "date"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "date_format": {
+                "type": "string"
+              },
+              "apply": {
+                "type": "array",
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "timestamp"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "date_format": {
+                "type": "string"
+              },
+              "apply": {
+                "type": "array",
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "decimal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 18
+              },
+              "apply": {
+                "type": "array",
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "min",
+              "max"
             ]
           }
         },

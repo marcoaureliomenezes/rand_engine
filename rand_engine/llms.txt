@@ -63,6 +63,9 @@ uuid4: uuid strings
 choice: uniform pick from a list; requires values (list)
 weighted_choice: weighted pick from a dict; requires weights (dict)
 date_text: date strings; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+date: UTC days; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+timestamp: UTC instants, whole seconds; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+decimal: exact decimals; requires min (number), max (number); optional scale (int, 0 to 18, default 2)
 choice_map: correlated key/value columns; requires map (dict); requires cols
 weighted_choice_map: weighted correlated pair; requires map (dict); requires cols
 choice_levels: correlated columns, one per level; requires map (dict); requires cols

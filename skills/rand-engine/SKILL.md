@@ -87,6 +87,9 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 | `choice` | `values` (list) | — | — | uniform pick from a list | yes |
 | `weighted_choice` | `weights` (dict) | — | — | weighted pick from a dict | yes |
 | `date_text` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — | date strings | yes |
+| `date` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — | UTC days | refused |
+| `timestamp` | `start` (text), `end` (text) | `date_format` (text, default `%Y-%m-%d`) | — | UTC instants, whole seconds | refused |
+| `decimal` | `min` (number), `max` (number) | `scale` (int, 0 to 18, default `2`) | — | exact decimals | refused |
 | `choice_map` | `map` (dict) | — | `cols` | correlated key/value columns | refused |
 | `weighted_choice_map` | `map` (dict) | — | `cols` | weighted correlated pair | refused |
 | `choice_levels` | `map` (dict) | — | `cols` | correlated columns, one per level | refused |
