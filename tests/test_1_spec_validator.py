@@ -359,6 +359,14 @@ def test_a_wrong_type_weight_gets_one_message_that_names_no_type_the_value_lacks
     assert record["code"] == "wrong_type" and "bool" not in record["message"]
 
 
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+def test_a_reversed_range_gets_one_message_for_integer_float_and_decimal(engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    messages = {m: check({"c": {"method": m, "min": 10, "max": 0}}, engine)[0]["message"] for m in ("integer", "float", "decimal")}
+    assert messages == dict.fromkeys(("integer", "float", "decimal"), "must satisfy min <= max")
+
+
 def test_a_bool_weight_is_named_a_bool():
     (record,) = check({"c": {"method": "weighted_choice", "weights": {"a": True, "b": 1}}}, "numpy")
     assert "bool" in record["message"]

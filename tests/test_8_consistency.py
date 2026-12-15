@@ -478,11 +478,17 @@ def test_a_nullable_fk_read_back_from_parquet_and_csv_has_no_non_null_orphan(see
     assert nulls.tolist() == null_rows(table_seed(1, "orders"), "customer_id", 5000, 0.2).tolist()
 
 
-def test_a_nullable_fk_keeps_the_values_the_same_dataset_gives_without_null_rate():
-  plain = DataGenerator.from_dataset(_customers_orders(), "orders", seed=1).get_df()["customer_id"]
-  nullable = DataGenerator.from_dataset(_nullable_orders(), "orders", seed=1).get_df()["customer_id"]
+@pytest.mark.parametrize("fmt", ["parquet", "csv"])
+def test_a_nullable_fk_keeps_the_values_the_same_dataset_gives_without_null_rate(fmt, tmp_path):
+  def read_back(dataset, name):
+    DataGenerator.from_dataset(dataset, "orders", seed=1).write.format(fmt).save(str(tmp_path / name))
+    path = next(tmp_path.glob(f"{name}*"))
+    return (pd.read_parquet(path) if fmt == "parquet" else pd.read_csv(path, dtype={"customer_id": "Int64"}))["customer_id"]
+
+  plain, nullable = read_back(_customers_orders(), "plain"), read_back(_nullable_orders(), "nullable")
   masked = null_rows(table_seed(1, "orders"), "customer_id", 5000, 0.2)
-  assert str(plain.dtype) == "int64" and str(nullable.dtype) == "Int64"
+  in_memory = DataGenerator.from_dataset(_nullable_orders(), "orders", seed=1).get_df()["customer_id"]
+  assert str(in_memory.dtype) == "Int64"
   assert nullable.isna().to_numpy().tolist() == masked.tolist()
   assert nullable[~masked].tolist() == plain[~masked].tolist()
 

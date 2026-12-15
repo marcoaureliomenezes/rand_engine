@@ -3,10 +3,10 @@ import copy
 import zlib
 
 import pytest
-from numpy.random import SeedSequence
 
 from rand_engine.validators import dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
+from tests.fixtures.f2_seed_oracle import table_seed
 
 ENGINES = ("numpy", "spark")
 PK = {"method": "pk"}
@@ -168,18 +168,13 @@ def test_a_table_named_method_is_a_valid_table():
     assert dataset.compile_table(doc, "method", "numpy") == ({"id": PK}, 2)
 
 
-def oracle(seed, table):
-    sequence = SeedSequence([SeedSequence(seed).entropy, zlib.crc32(table.encode("utf-8"))])
-    return int.from_bytes(sequence.generate_state(4).tobytes(), "little")
-
-
 @pytest.mark.parametrize("seed,table", [(1, "orders"), (7, "customers"), (2 ** 40, "Orders"), (0, "pedidos")])
 def test_table_seed_equals_the_oracle(seed, table):
-    assert dataset.table_seed(seed, table) == oracle(seed, table)
+    assert dataset.table_seed(seed, table) == table_seed(seed, table)
 
 
 def test_table_seed_separates_tables_and_seeds():
-    assert len({oracle(1, "orders"), oracle(1, "customers"), oracle(2, "orders")}) == 3
+    assert len({table_seed(1, "orders"), table_seed(1, "customers"), table_seed(2, "orders")}) == 3
     assert len({dataset.table_seed(1, "orders"), dataset.table_seed(1, "customers"), dataset.table_seed(2, "orders")}) == 3
 
 

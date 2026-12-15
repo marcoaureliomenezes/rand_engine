@@ -203,7 +203,7 @@ def _decimals(size, min, max, scale=2, seed=7):
   return NPCore.gen_decimal(size, min, max, scale, rng=np.random.default_rng(seed))
 
 
-@pytest.mark.parametrize("min, max, precision", [(0, 1000, 6), (-0.05, 0.09, 2)])
+@pytest.mark.parametrize("min, max, precision", [(0, 1000, 6), (-0.05, 0.09, 2), (-1000, 5, 6), (-10**15, 1, 18)])
 def test_gen_decimal_type_is_decimal128_of_the_derived_precision_and_values_are_the_oracle_lattice(min, max, precision):
   result = _decimals(1000, min, max)
   assert isinstance(result, pa.Array) and result.type == pa.decimal128(precision, 2)
@@ -216,10 +216,10 @@ def test_gen_decimal_reaches_both_inclusive_ends_and_no_other_value():
   assert set(_decimals(10**4, 0, 0.03).to_pylist()) == {Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")}
 
 
-def test_gen_decimal_beyond_float64_spacing_keeps_every_hundredth_and_gives_precision_18():
+def test_gen_decimal_beyond_float64_spacing_is_the_oracle_lattice_at_precision_18():
   result = _decimals(10**4, 0, 10**15)
   assert result.type == pa.decimal128(18, 2)
-  assert len({v % 1 for v in result.to_pylist()}) > 8
+  assert result.to_pylist() == oracle.decimal_values(np.random.default_rng(7), 10**4, 0, 10**15, 2)
 
 
 def test_gen_decimal_of_size_zero_keeps_its_type():

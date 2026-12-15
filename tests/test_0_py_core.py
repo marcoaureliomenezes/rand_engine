@@ -400,7 +400,7 @@ def test_gen_complex_distincts_templateless_pattern_repeats_literal():
     assert result.to_pylist() == ["ABC"] * 3
 
 
-_MAP_080 = {
+_MAP_FAMILY_DRAWS = {
     "map": ({"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}, [
         ["desktop", "mobile", "mobile", "mobile", "mobile", "desktop", "desktop", "desktop"],
         ["linux", "android", "android", "ios", "android", "linux", "linux", "windows"]]),
@@ -414,9 +414,9 @@ _MAP_080 = {
 }
 
 
-@pytest.mark.parametrize("name", list(_MAP_080))
-def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
-    distincts, expected = _MAP_080[name]
+@pytest.mark.parametrize("name", list(_MAP_FAMILY_DRAWS))
+def test_map_family_returns_one_arrow_text_column_per_level(name):
+    distincts, expected = _MAP_FAMILY_DRAWS[name]
     result = getattr(PyCore, f"gen_distincts_{name}")(size=8, distincts=distincts, rng=np.random.default_rng(3))
     assert len(result) == len(expected)
     assert all(isinstance(c, (pa.Array, pa.ChunkedArray)) and c.type == pa.string() for c in result)
@@ -427,7 +427,7 @@ def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
     ([1, "a"], ["a", 1, 1, 1, "a", "a", 1, "a"]),
     (["a", None], [None, "a", "a", "a", None, None, "a", None]),
 ], ids=["mixed_int_str", "str_and_none"])
-def test_distincts_map_non_text_level_keeps_object_dtype_and_values_as_080(level, expected):
+def test_distincts_map_non_text_level_keeps_object_dtype_and_values(level, expected):
     spec = {"x": {"method": "choice_map", "cols": ["k", "v"], "map": {"x": level}}}
     df = DataGenerator(spec, seed=3).size(8).get_df()
     assert df["v"].dtype == object
