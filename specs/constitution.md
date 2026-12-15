@@ -20,7 +20,7 @@ Operator rulings of 2026-10-11, confirmed 2026-10-24: "Confirmo todas (Recomenda
 
 - North star, for twelve months from 2026-10-24: rand-engine is the fastest Python generator of related synthetic data on a single node, NumPy and Arrow — a declarative spec becomes pk/fk tables, then files and streams.
 - Speed ("velocidade") is rows per microsecond, the mean of a measured run; speed comes first, then resource efficiency.
-- The NumPy single-node engine comes first; `SparkGenerator` gets nothing new.
+- The NumPy single-node engine comes first; `SparkGenerator` gets nothing new beyond the `date`, `timestamp` and `decimal` columns.
 - No new runtime dependency is added.
 - No new method or key lands without a benchmark row at 1M and 10M rows.
 - Benchmarks run only in CI.
