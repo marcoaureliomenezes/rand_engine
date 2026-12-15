@@ -38,6 +38,22 @@ def test_compare_gates_ab_records_on_their_own_base_times():
   assert compare(records, baseline(records)) == ([("integer", 10)], [("uuid4", 10)])
 
 
+@pytest.mark.parametrize("method, rows, failed", [
+  ("weighted_choice", 10**6, False), ("weighted_choice", 10**7, False),
+  ("weighted_choice_map", 10**6, False), ("weighted_choice_map", 10**7, False),
+  ("integer", 10**6, True), ("integer", 10**7, True), ("choice_map", 10**7, True), ("poisson", 10**6, True),
+])
+def test_a_row_of_the_named_set_passes_at_twice_its_base_and_a_row_outside_it_fails(method, rows, failed):
+  record = {"method": method, "rows": rows, "get_df_s": 2.0, "base_get_df_s": 1.0}
+  assert compare([record], baseline([record])) == ([(method, rows)] if failed else [], [])
+
+
+def test_render_states_the_exempt_set():
+  record = {"method": "weighted_choice", "rows": 10**6, "get_df_s": 2.0, "base_get_df_s": 1.0, "rows_per_us": 0.5}
+  md = speed.render({"commit": "h", "base_commit": "b", "python": "3", "numpy": "2", "runner": "r", "records": [record]}, {}, None)
+  assert "`weighted_choice`, `weighted_choice_map`" in md and "exempt from the base gate until the 1.0.0 tag" in md
+
+
 def test_existing_same_method_regression_limit_remains_1_3():
   assert speed.LIMIT == 1.3
 
