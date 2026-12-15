@@ -513,6 +513,20 @@ class TestSparkCoreSelection:
         # Should have variety
         assert len(set(values)) > 1
     
+    def test_spark_weighted_frequencies_follow_fractional_weights(self, spark_session, spark_functions, large_spark_df):
+        weights = {"a": 0.1, "b": 0.3, "c": 0.0, "d": 0.6}
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, large_spark_df, "test_col", distincts=weights)
+        values = [row["test_col"] for row in result.select("test_col").collect()]
+        n = len(values)
+        assert n >= 1000 and "c" not in values
+        for key, share in weights.items():
+            assert abs(values.count(key) - n * share) <= 4 * (n * share * (1 - share)) ** 0.5
+
+    def test_a_zero_weight_key_of_another_type_does_not_decide_the_column_type(self, spark_session, spark_functions, large_spark_df):
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, large_spark_df, "test_col", distincts={"a": 0.25, "b": 0.75, 7: 0})
+        assert result.schema["test_col"].dataType.simpleString() == "string"
+        assert {row["test_col"] for row in result.select("test_col").collect()} <= {"a", "b"}
+
     def test_gen_booleans_default(self, spark_session, spark_functions, large_spark_df):
         """Test boolean generation with default probability."""
         df = large_spark_df
