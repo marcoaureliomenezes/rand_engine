@@ -538,7 +538,7 @@ def test_a_device_stem_and_an_alphabet_stem_are_refused_with_different_fixes():
   assert name_records("CON")[0]["fix"] != name_records("orders.v2")[0]["fix"]
 
 
-@pytest.mark.parametrize("doc", [[1, 2], None, {}, {"tables": []}])
+@pytest.mark.parametrize("doc", [[1, 2], None, {}, {"tables": []}, {"tables": None}])
 def test_generate_non_dataset_document_without_rows_exits_1_with_the_records_of_check(doc, tmp_path, capsys):
   from rand_engine.validators.dataset import check_dataset
   from rand_engine.validators.exceptions import SpecValidationError
@@ -556,7 +556,7 @@ DEFECTIVE_MAPS = [
 ]
 
 
-@pytest.mark.parametrize("doc", DEFECTIVE_MAPS)
+@pytest.mark.parametrize("doc", [*DEFECTIVE_MAPS, {"tables": {"method": "integer", "min": 1, "max": 1}}])
 def test_generate_defective_column_map_without_rows_exits_2_like_a_valid_one(doc, tmp_path, capsys):
   assert generate(tmp_path, doc) == 2
   assert refusal(capsys)[-1] == "rand-engine: error: a column map needs --rows"

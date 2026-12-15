@@ -280,6 +280,9 @@ def test_overwrite_start_keeps_what_only_looks_like_a_part(tmp_path, decoy):
   DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("overwrite").trigger(0.1).start(str(out))
   assert (out / name).is_symlink() == (kind == "link") and (out / name).is_dir() == (kind == "dir")
   assert outside.read_text() == "outside"
+  assert os.path.lexists(out / name)
+  if kind == "file":
+    assert (out / name).read_text() == "keep"
   assert not old.exists()
 
 
