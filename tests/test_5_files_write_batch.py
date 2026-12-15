@@ -1215,7 +1215,7 @@ def test_sqlite_refuses_out_of_signed_64_bit_integer_before_changing_destination
     assert not path.exists()
 
 
-def test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link_and_leaves_no_backup(tmp_path):
+def test_numfiles_overwrite_onto_a_symlinked_folder_writes_into_its_target(tmp_path):
   real = tmp_path / "real"
   real.mkdir()
   (real / "old.txt").write_text("old")
@@ -1223,6 +1223,51 @@ def test_numfiles_overwrite_onto_a_symlinked_folder_replaces_the_link_and_leaves
   spec = {"id": {"method": "integer", "min": 0, "max": 9}}
   DataGenerator(spec, seed=1).size(10).write.option("numFiles", 2).format("csv").save(str(tmp_path / "out"))
   assert sorted(p.name for p in tmp_path.iterdir()) == ["out", "real"]
-  assert not (tmp_path / "out").is_symlink()
-  assert [p.name for p in real.iterdir()] == ["old.txt"]
-  assert sum(len(pd.read_csv(p)) for p in (tmp_path / "out").iterdir()) == 10
+  assert (tmp_path / "out").is_symlink()
+  assert (real / "old.txt").read_text() == "old"
+  parts = [p for p in real.iterdir() if p.name != "old.txt"]
+  assert len(parts) == 2 and sum(len(pd.read_csv(p)) for p in parts) == 10
+
+
+def _foreign_entries(path, outside):
+  earlier = set(os.listdir(path))
+  (path / "keep.txt").write_text("keep")
+  (path / "part_original.csv").write_text("a\n1\n")
+  (path / "sub").mkdir()
+  (path / "sub" / "inner.csv").write_text("x")
+  (path / "link").symlink_to(outside)
+  (path / "part_01234567-89ab-cdef.parquet").write_bytes(b"other extension")
+  return {p.name: (p.is_symlink(), p.read_bytes() if p.is_file() else None) for p in path.iterdir() if p.name not in earlier}
+
+
+def test_numfiles_overwrite_removes_only_the_owned_parts(tmp_path):
+  outside = tmp_path / "outside.txt"
+  outside.write_text("outside")
+  path = _append_dir(tmp_path, "out")
+  old = set(os.listdir(path))
+  foreign = _foreign_entries(path, outside)
+
+  DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode("overwrite").save(str(path))
+
+  after = {p.name: (p.is_symlink(), p.read_bytes() if p.is_file() else None) for p in path.iterdir()}
+  new = set(after) - set(foreign)
+  assert len(new) == 2 and not new & old
+  assert {k: after[k] for k in foreign} == foreign
+  assert (path / "sub" / "inner.csv").read_text() == "x"
+  assert outside.read_text() == "outside"
+  assert sum(len(pd.read_csv(path / name)) for name in new) == 4
+
+
+def test_numfiles_append_keeps_the_earlier_parts_and_the_foreign_entries(tmp_path):
+  outside = tmp_path / "outside.txt"
+  outside.write_text("outside")
+  path = _append_dir(tmp_path, "out")
+  old = _stats(path)
+  foreign = _foreign_entries(path, outside)
+
+  DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode("append").save(str(path))
+
+  after = {p.name: (p.is_symlink(), p.read_bytes() if p.is_file() else None) for p in path.iterdir()}
+  assert {k: after[k] for k in foreign} == foreign
+  assert {name: (path / name).read_bytes() for name in old} == {name: v[0] for name, v in old.items()}
+  assert len(after) == len(foreign) + 4

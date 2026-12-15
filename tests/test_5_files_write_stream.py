@@ -231,17 +231,39 @@ def test_stream_bare_drive_path_writes_into_drive_folder_not_root(rand_spec_with
   assert glob.glob(ntpath.join(drive, "part-*.csv"))
 
 
-def test_overwrite_start_clears_a_folder_holding_a_subfolder(tmp_path):
+def test_overwrite_start_keeps_a_subfolder_and_removes_the_owned_parts(tmp_path):
   out = tmp_path / "out"
   (out / "sub").mkdir(parents=True)
   (out / "sub" / "inner.txt").write_text("x")
   (out / "a.csv").write_text("x")
-  (out / "z.csv").write_text("x")
+  (out / "keep.txt").write_text("keep")
+  (out / "part_original.csv").write_text("x")
+  (out / "part-01234567-89ab-4def-8123-456789abcdef.json").write_text("other extension")
+  outside = tmp_path / "outside.txt"
+  outside.write_text("outside")
+  (out / "link").symlink_to(outside)
+  owned = [out / f"part-{uuid.uuid4()}.csv" for _ in range(2)]
+  for p in owned:
+    p.write_text("old")
+  foreign = {p.name: (p.is_symlink(), p.read_bytes() if p.is_file() else None) for p in out.iterdir() if p not in owned}
   spec = {"id": {"method": "integer", "min": 0, "max": 9}}
   DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("overwrite").trigger(0.1).start(str(out))
-  names = {p.name for p in out.iterdir()}
-  assert names.isdisjoint({"a.csv", "z.csv", "sub"})
-  assert names and all(len(pd.read_csv(out / n)) == 5 for n in names)
+  after = {p.name: (p.is_symlink(), p.read_bytes() if p.is_file() else None) for p in out.iterdir()}
+  new = set(after) - set(foreign)
+  assert new and not new & {p.name for p in owned}
+  assert all(len(pd.read_csv(out / n)) == 5 for n in new)
+  assert {k: after[k] for k in foreign} == foreign
+  assert (out / "sub" / "inner.txt").read_text() == "x"
+
+
+def test_append_start_keeps_the_earlier_parts(tmp_path):
+  out = tmp_path / "out"
+  out.mkdir()
+  old = out / f"part-{uuid.uuid4()}.csv"
+  old.write_text("old")
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
+  DataGenerator(spec, seed=1).size(5).writeStream.format("csv").option("timeout", 0.3).mode("append").trigger(0.1).start(str(out))
+  assert old.read_text() == "old" and len(os.listdir(out)) > 1
 
 
 @pytest.mark.parametrize("mode", ["ignore", "errorifexists", "apend", "replace", "", None])
