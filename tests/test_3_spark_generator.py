@@ -523,15 +523,28 @@ class TestSparkIntegerWidthRefusedAtConstruction:
     def test_max_2_53_raises_collected_spec_error(self, spark_session, spark_functions):
         from rand_engine.validators.exceptions import SpecValidationError
 
-        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53}}
+        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53, "int_type": "int64"}}
         with pytest.raises(SpecValidationError) as exc_info:
             SparkGenerator(spark_session, spark_functions, metadata)
         assert [(e["code"], e["path"]) for e in exc_info.value.errors] == [("out_of_domain", "value.max")]
 
 
+class TestIntegerDefaultsToInt32:
+    def test_spark_type_follows_int_type(self, spark_session, spark_functions):
+        from pyspark.sql.types import IntegerType, LongType
+
+        metadata = {"a": {"method": "integer", "min": 0, "max": 9}, "b": {"method": "integer", "min": 0, "max": 9, "int_type": "int64"}}
+        schema = SparkGenerator(spark_session, spark_functions, metadata).size(5).get_df().schema
+        assert (schema["a"].dataType, schema["b"].dataType) == (IntegerType(), LongType())
+
+    def test_numpy_stays_int32(self):
+        df = DataGenerator({"a": {"method": "integer", "min": 0, "max": 9}}).size(5).get_df()
+        assert str(df["a"].dtype) == "int32"
+
+
 class TestSparkIntegerWidthExactly2Pow53:
     def test_values_stay_within_bounds(self, spark_session, spark_functions):
-        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53 - 1}}
+        metadata = {"value": {"method": "integer", "min": 0, "max": 2**53 - 1, "int_type": "int64"}}
         df = SparkGenerator(spark_session, spark_functions, metadata).size(200).get_df()
         values = [row["value"] for row in df.collect()]
         assert (len(values), min(values) >= 0, max(values) <= 2**53 - 1) == (200, True, True)

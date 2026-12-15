@@ -90,7 +90,7 @@ AUDIT_CASES = [
     case("au_date_object_bound", {"d": {"method": "date_text", "start": date(2024, 1, 1), "end": "2024-12-31"}},
          "wrong_type", "d", "d.start"),
     case("au_int32_overflow", {"a": {"method": "integer", "min": 0, "max": 5_000_000_000}},
-         "out_of_domain", "a", "a.max", spark=None),
+         "out_of_domain", "a", "a.max", fix="int_type"),
     case("au_iso_datetime_bound", {"u": {"method": "epoch_seconds", "start": "2024-01-01T00:00:00", "end": "2024-12-31"}},
          "out_of_domain", "u", "u.start"),
     case("au_null_rate_inside_kwargs", {"a": {"method": "integer", "kwargs": {"min": 0, "max": 9, "null_rate": 0.1}}},

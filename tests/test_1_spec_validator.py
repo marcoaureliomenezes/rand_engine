@@ -125,6 +125,16 @@ def test_wrong_spec_on_spark_agrees_except_the_named_overlay(case):
         assert verdict in triples(records)
 
 
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+def test_int32_overflow_names_int_type_and_int64_clears_it(engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    node = {"method": "integer", "min": 0, "max": 5_000_000_000}
+    records = check({"a": node}, engine)
+    assert [("a.max" == r["path"], "int_type" in r["fix"]) for r in records] == [(True, True)]
+    assert check({"a": {**node, "int_type": "int64"}}, engine) == []
+
+
 TWO_KEYS = {1: {"method": "integer", "min": 0, "max": "x"}, "1": {"method": "integer", "min": 0, "max": "y"}}
 
 
