@@ -339,13 +339,22 @@ def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(c
   assert (committed_report["commit"], committed_report["base_commit"]) == (TERMINAL_HEAD, TERMINAL_BASE)
 
 
-def test_committed_benchmark_artifact_has_every_inventory_row_at_1m_and_10m(committed_report):
+UNRECORDED = frozenset()  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
+
+
+def inventory():
   sizes = (10**6, 10**7)
-  expected = ({(m, n) for m in speed.SAMPLE_KWARGS for n in sizes}
-              | {(s, sizes[0]) for s in speed.SINKS}
-              | {(m, n) for m in speed.MODIFIERS for n in sizes})
-  records = committed_report["records"]
-  assert sorted(map(speed.key, records)) == sorted(expected)
+  return ({(m, n) for m in speed.SAMPLE_KWARGS for n in sizes}
+          | {(s, sizes[0]) for s in speed.SINKS}
+          | {(m, n) for m in speed.MODIFIERS for n in sizes})
+
+
+def test_committed_benchmark_artifact_has_every_inventory_row_at_1m_and_10m(committed_report):
+  assert sorted(map(speed.key, committed_report["records"])) == sorted(inventory() - UNRECORDED)
+
+
+def test_every_unrecorded_key_is_an_inventory_key():
+  assert UNRECORDED <= inventory()
 
 
 def test_committed_benchmark_artifact_passes_every_repo_decider(committed_report):
