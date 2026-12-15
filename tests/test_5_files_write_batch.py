@@ -1287,3 +1287,62 @@ def test_a_destination_of_the_wrong_shape_is_refused_before_anything_is_written(
   assert regular.read_bytes() == b"keep me"
   assert [p.name for p in folder.iterdir()] == ["inner.txt"]
   assert sorted(os.listdir(tmp_path)) == ["folder.csv", "regular"]
+
+
+def _native_frame(df):
+  import pyarrow as pa
+  from decimal import Decimal
+  return pd.DataFrame({
+    "d": pd.array(pa.array([dt.date(2024, 1, 2), None], pa.date32()), dtype=pd.ArrowDtype(pa.date32())),
+    "t": pd.array(pa.array([1704164645, None], pa.timestamp("s", tz="UTC")), dtype=pd.ArrowDtype(pa.timestamp("s", tz="UTC"))),
+    "n": pd.array(pa.array([Decimal("12.30"), None], pa.decimal128(10, 2)), dtype=pd.ArrowDtype(pa.decimal128(10, 2))),
+  })
+
+
+def _save_native(format_type, path):
+  writer = DataGenerator(PK_SPEC).size(2).transformers([_native_frame]).write.format(format_type)
+  if format_type == "sqlite":
+    writer = writer.option("table", "t")
+  writer.save(str(path))
+
+
+def _only_file(path):
+  return path if path.is_file() else next(p for p in path.iterdir())
+
+
+def test_native_columns_csv_hold_the_text_form_and_empty_for_null(tmp_path):
+  path = tmp_path / "out.csv"
+  _save_native("csv", path)
+  with open(_only_file(path), newline="") as f:
+    assert list(__import__("csv").reader(f)) == [["d", "t", "n"], ["2024-01-02", "2024-01-02T03:04:05Z", "12.30"], ["", "", ""]]
+
+
+def test_native_columns_json_hold_the_text_form_and_null(tmp_path):
+  path = tmp_path / "out.json"
+  _save_native("json", path)
+  assert _only_file(path).read_text() == (
+    '{"d":"2024-01-02","t":"2024-01-02T03:04:05Z","n":"12.30"}\n{"d":null,"t":null,"n":null}\n')
+
+
+def test_native_columns_sqlite_hold_the_text_form_declared_text_and_null(tmp_path):
+  path = tmp_path / "out.sqlite"
+  _save_native("sqlite", path)
+  assert _sqlite_rows(path, "t") == [("2024-01-02", "2024-01-02T03:04:05Z", "12.30"), (None, None, None)]
+  with sqlite3.connect(path) as database:
+    assert [r[2] for r in database.execute('PRAGMA table_info("t")')] == ["TEXT", "TEXT", "TEXT"]
+
+
+def test_native_columns_parquet_keep_the_arrow_type(tmp_path):
+  from decimal import Decimal
+  path = tmp_path / "out.parquet"
+  _save_native("parquet", path)
+  table = pq.read_table(_only_file(path))
+  assert [str(f.type) for f in table.schema] == ["date32[day]", "timestamp[ms, tz=UTC]", "decimal128(10, 2)"]
+  assert table.column("n").to_pylist() == [Decimal("12.30"), None]
+
+
+def test_json_tz_aware_in_pandas_form_is_unchanged(tmp_path):
+  path = tmp_path / "f.json"
+  frame = pd.DataFrame({"utc": pd.to_datetime(["2024-01-01 00:00:00"], utc=True)})
+  FileHandler.to_file("json", lambda: frame, str(path), {})()
+  assert path.read_text() == '{"utc":1704067200000}\n'
