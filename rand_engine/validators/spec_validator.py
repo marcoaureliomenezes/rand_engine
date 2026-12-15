@@ -50,7 +50,7 @@ def _known(method, top):
 
 
 def _label(node, path):
-    return str(node.get("method") or path.rsplit(".", 1)[-1])
+    return str(node.get("method") or path.rsplit(".", 1)[-1] or "dataset")
 
 
 def _unknown(node, method, path, add, top):
@@ -425,7 +425,7 @@ def _method(node, column, add):
     """Return the catalog entry a column names, or None after one record saying why not."""
     where = f"{column}.method"
     if "method" not in node and column == "constraints":
-        add(str(column), "renamed", "a spec-level key was renamed", f"use {RENAMED_KEYS[column]}")
+        add(str(column), "renamed", f"spec-level key {column} was renamed", f"use {RENAMED_KEYS[column]}")
     elif "method" not in node:
         add(where, "missing_method", "a column needs a method", f"add method: one of {', '.join(METHOD_CATALOG)}")
     elif not isinstance(node["method"], str):
@@ -467,7 +467,7 @@ def _frame(column, node, add, streams, names, engine):
             continue
         if first != (column, i):
             where = f"{column}.cols" if named else str(column)
-            add(where, "duplicate_output", "the output name is already produced by an earlier column", "give each output a name no other column has")
+            add(where, "duplicate_output", f"the output name {name!a} is already produced by column {first[0]!a}", "give each output a name no other column has")
 
 
 def _reference(node, method, column, add, parents):

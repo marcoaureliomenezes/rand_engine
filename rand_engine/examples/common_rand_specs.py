@@ -144,24 +144,24 @@ class CommonRandSpecs:
         """
         out: list = []
         if not isinstance(schema, pa.Schema):
-            recorder(out, None)("schema", "not_a_dict", "schema: expected a pyarrow.Schema", "pass a pyarrow.Schema")
+            recorder(out, None)("schema", "not_a_dict", "expected a pyarrow.Schema", "pass a pyarrow.Schema")
         if overrides is None:
             overrides = {}
         if not isinstance(overrides, dict):
-            recorder(out, None)("overrides", "not_a_dict", "overrides: expected a dict of columns", "pass {field: {...}}")
+            recorder(out, None)("overrides", "not_a_dict", "expected a dict of columns", "pass {field: {...}}")
         if out:
             raise SpecValidationError(out)
 
         names = schema.names
         for name, override in overrides.items():
             if not isinstance(override, dict):
-                recorder(out, name)(str(name), "not_a_dict", f"{name}: expected a dict", "write the override as {parameter: ...}")
+                recorder(out, name)(str(name), "not_a_dict", "expected a dict", "write the override as {parameter: ...}")
             elif name not in names:
                 near = get_close_matches(str(name), names, n=1)
-                recorder(out, name)(str(name), "unknown_key", f"{name}: the schema has no field {name}", f"use one of {', '.join(names)}", near[0] if near else None)
+                recorder(out, name)(str(name), "unknown_key", f"the schema has no field {name}", f"use one of {', '.join(names)}", near[0] if near else None)
         for name in sorted({name for name in names if names.count(name) > 1}):
             types = ", ".join(str(field.type) for field in schema if field.name == name)
-            recorder(out, name)(name, "duplicate_output", f"{name}: the schema repeats the field ({types})", "rename or remove each duplicate")
+            recorder(out, name)(name, "duplicate_output", f"the schema repeats the field ({types})", "rename or remove each duplicate")
         copied_overrides = copy.deepcopy(overrides)
         result: Dict[str, Any] = {}
         for field in schema:
@@ -173,7 +173,7 @@ class CommonRandSpecs:
             elif (recipe := cls._schema_recipe(field.type)) is not None:
                 result[field.name] = {**recipe, **override}
             else:
-                recorder(out, field.name)(f"{field.name}.method", "missing_method", f"{field.name}.method: type '{field.type}' has no default recipe", "add method to the override")
+                recorder(out, field.name)(f"{field.name}.method", "missing_method", f"type '{field.type}' has no default recipe", "add method to the override")
         if out:
             raise SpecValidationError(out)
         if out := check(result, "numpy"):
