@@ -1271,3 +1271,21 @@ def test_numfiles_append_keeps_the_earlier_parts_and_the_foreign_entries(tmp_pat
   assert {k: after[k] for k in foreign} == foreign
   assert {name: (path / name).read_bytes() for name in old} == {name: v[0] for name, v in old.items()}
   assert len(after) == len(foreign) + 4
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+def test_a_destination_of_the_wrong_shape_is_refused_before_anything_is_written(tmp_path, mode):
+  regular = tmp_path / "regular"
+  regular.write_bytes(b"keep me")
+  folder = tmp_path / "folder.csv"
+  folder.mkdir()
+  (folder / "inner.txt").write_text("inner")
+
+  with pytest.raises(RandEngineError):
+    DataGenerator(PK_SPEC).size(4).write.format("csv").option("numFiles", 2).mode(mode).save(str(regular))
+  with pytest.raises(RandEngineError):
+    DataGenerator(PK_SPEC).size(4).write.format("csv").mode(mode).save(str(folder))
+
+  assert regular.read_bytes() == b"keep me"
+  assert [p.name for p in folder.iterdir()] == ["inner.txt"]
+  assert sorted(os.listdir(tmp_path)) == ["folder.csv", "regular"]

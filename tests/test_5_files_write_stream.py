@@ -285,3 +285,16 @@ def test_overwrite_and_append_are_accepted_for_every_format(rand_spec_with_kwarg
     .option("timeout", 0.3).trigger(frequency=0.1).start(str(out)))
 
   assert os.listdir(out)
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+def test_a_destination_of_the_wrong_shape_is_refused_before_anything_is_written(tmp_path, mode):
+  regular = tmp_path / "regular"
+  regular.write_bytes(b"keep me")
+  spec = {"id": {"method": "integer", "min": 0, "max": 9}}
+
+  with pytest.raises(RandEngineError):
+    DataGenerator(spec, seed=1).size(2).writeStream.format("csv").mode(mode).option("timeout", 0.3).start(str(regular))
+
+  assert regular.read_bytes() == b"keep me"
+  assert os.listdir(tmp_path) == ["regular"]
