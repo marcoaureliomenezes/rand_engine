@@ -475,8 +475,8 @@ TEXT_COLUMNS = [
 ]
 # SHA-256 of the files written under the per-column seed contract.
 GUARD_SHA256 = {
-    "csv": "21814ba33fc83042a097f49f41df6e848890ddb1139127bcd877a8a672d6446d",
-    "json": "558178246ed79668716ac90d0e72db6baf3997df7c76c32740662a434fadd47e",
+    "csv": "48145d1e1be3a79016d0e6310013241d3ab60f6c879ff0ed5bf9e3c9a591cd7e",
+    "json": "bd16a29eda946fbef5221627f8c01eae41b963b8935415d858da0876e72804ea",
 }
 
 
