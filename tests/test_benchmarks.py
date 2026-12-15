@@ -326,6 +326,36 @@ def test_serve_builds_the_hand_fk_form_when_the_class_has_no_from_dataset(monkey
   assert built == [({"c": {"method": "fk", "parent": speed.PK, "parent_size": 1000}}, 42)]
 
 
+def test_serve_resolves_the_date_text_time_variant_to_its_method_plus_the_override(monkeypatch):
+  built = []
+
+  class Stub:
+    def __init__(self, spec, seed=None): built.append((spec, seed))
+    def size(self, n): return self
+    def get_df(self): return None
+
+  monkeypatch.setattr("rand_engine.main.data_generator.DataGenerator", Stub)
+  assert speed.serve({"row": "date_text_time", "rows": 1000})["s"] >= 0
+  assert built == [({"c": {"method": "date_text", "start": "2020-01-01", "end": "2025-12-31",
+                           "date_format": "%Y-%m-%d %H:%M:%S"}}, 42)]
+
+
+def test_plan_keys_accepts_a_variant_whose_method_is_a_head_key():
+  assert plan_keys(["date_text", "date_text_time"], ["date_text"], ["date_text"]) == (["date_text", "date_text_time"], {})
+
+
+def test_run_times_a_variant_on_the_base_tree_when_base_has_the_method_but_not_the_variant(tmp_path, monkeypatch):
+  log = []
+  monkeypatch.setattr("benchmarks.speed.SINKS", ())
+  monkeypatch.setattr("benchmarks.speed.MODIFIERS", {})
+  report, _ = ab(log, Fake("B", log, keys=("date_text",)), Fake("H", log, keys=("date_text",)), out=tmp_path)
+  v = {"row": "date_text_time", "rows": 10}
+  assert ("B", v) in log
+  assert [r["base_get_df_s"] for r in report["records"] if r["method"] == "date_text_time"] == [1.0]
+  assert speed.compare([{"method": "date_text_time", "rows": 10, "get_df_s": 1.31, "base_get_df_s": 1.0}],
+                       [{"method": "date_text_time", "rows": 10, "get_df_s": 1.0}]) == ([("date_text_time", 10)], [])
+
+
 TERMINAL_HEAD = "7d7f77278a9f86cfd8da395680b31ac7d5bc6211"
 TERMINAL_BASE = "46ce1b1508406b7f071d45f5ad0d7c606106d116"
 
@@ -339,14 +369,15 @@ def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(c
   assert (committed_report["commit"], committed_report["base_commit"]) == (TERMINAL_HEAD, TERMINAL_BASE)
 
 
-UNRECORDED = frozenset()  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
+UNRECORDED = frozenset({("date_text_time", 10**6), ("date_text_time", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
 
 
 def inventory():
   sizes = (10**6, 10**7)
   return ({(m, n) for m in speed.SAMPLE_KWARGS for n in sizes}
           | {(s, sizes[0]) for s in speed.SINKS}
-          | {(m, n) for m in speed.MODIFIERS for n in sizes})
+          | {(m, n) for m in speed.MODIFIERS for n in sizes}
+          | {(v, n) for v in speed.VARIANTS for n in sizes})
 
 
 def test_committed_benchmark_artifact_has_every_inventory_row_at_1m_and_10m(committed_report):
