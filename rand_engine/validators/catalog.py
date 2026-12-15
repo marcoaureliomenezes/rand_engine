@@ -194,7 +194,7 @@ METHOD_CATALOG: dict[str, Method] = dict([
     _m("pk", _gk, [_p(_kp, "style", str, enum=("sequence", "permuted")), _p(_kp, "start", int), _p(_kp, "step", int), _p(_kp, "domain", int), _p(_kp, "key", int),
                    _p(_kp, "format", str)], _key_out, {}, BOTH, kind="key", refuses=(*NO_MODIFIERS, "apply"), checks=("pk_rules",), summary="unique keys"),
     _m("fk", _gfk, [Param("references", str, True, None, "parent"), _p(_gfk, "skew", NUMBER, min=0), _p(_gfk, "born_before", Mapping, fields=BORN_BEFORE)],
-       lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", refuses=NO_MODIFIERS, summary="references to parent keys"),
+       lambda column: _key_out(column["references"]["parent"]), {"references": "customers.id"}, BOTH, kind="key", refuses=NO_MODIFIERS[1:], summary="references to parent keys"),
 ])
 # the parameters of a dataset document and of each of its tables
 TABLE = (Param("rows", int, True, min=1), Param("columns", dict, True))
