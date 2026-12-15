@@ -147,6 +147,9 @@ RIGHT += [
        {"t": {"method": "epoch_seconds", "start": "Jan 01 2020", "end": "Dec 31 2024", "date_format": "%b %d %Y"}}),
     ok("date_text_iso_bounds_under_another_format", {"d": {"method": "date_text", **DATES}}),
     ok("epoch_seconds_iso_bounds_under_another_format", {"d": {"method": "epoch_seconds", **DATES}}),
+    *[ok(f"{method}_repeated_directive_{n}", {"d": {"method": method, "start": "2020-01-01", "end": "2021-01-01", "date_format": fmt}},
+         bug="date-format-directive-rule-misses-repeat-and-empty")
+      for method in ("date_text", "epoch_seconds") for n, fmt in enumerate(("%Y %Y", "%d/%m/%d"))],
     ok("digit_string_length_1", {"z": {"method": "digit_string", "length": 1}}),
     ok("digit_string_length_15", {"z": {"method": "digit_string", "length": 15}}),
     ok("digit_string_length_18", {"z": {"method": "digit_string", "length": 18}}, spark=("out_of_domain", "z", "z.length")),

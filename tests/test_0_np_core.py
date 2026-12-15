@@ -966,3 +966,9 @@ def test_native_text_forms(array, expected):
 def test_native_text_passes_other_types_through(array):
   from rand_engine.core._np_core import native_text
   assert native_text(array).equals(array)
+
+
+@pytest.mark.parametrize("fmt, same", [("%Y %Y", lambda t: t[:4] == t[5:]), ("%d/%m/%d", lambda t: t[:2] == t[6:])])
+def test_gen_dates_renders_a_repeated_directive_with_the_same_value_each_time(fmt, same):
+  out = NPCore.gen_dates(50, "2020-01-01", "2021-01-01", fmt, rng=np.random.default_rng(3)).to_pylist()
+  assert len(set(out)) > 1 and all(same(t) for t in out)
