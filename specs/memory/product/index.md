@@ -47,7 +47,7 @@ command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent ski
 | slug | title | tldr |
 |------|-------|------|
 | `data-generator` | DataGenerator | The pandas generator builds a RandSpec or a dataset table, proves one row per column, seeds each column apart, and returns DataFrames, files or streams. |
-| `generation-methods` | Generation methods | Ten common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only. |
+| `generation-methods` | Generation methods | Thirteen common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only. |
 | `spark-generator` | SparkGenerator | The Spark generator builds ordinary columns natively and stateless pk/fk columns, fk in a dataset table, through the shared indexed key authority. |
 
 ### onboarding
@@ -74,7 +74,7 @@ command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent ski
 
 | slug | title | tldr |
 |------|-------|------|
-| `pk-fk-constraints` | PK/FK key columns | Stateless pk columns and fk references declared in one dataset document give related tables with no orphan on pandas and Spark, without a checkpoint store. |
+| `pk-fk-constraints` | PK/FK key columns | Stateless pk columns and fk references in one dataset document give related tables with no non-null orphan on pandas and Spark, with no key store. |
 
 ### spec
 
@@ -114,8 +114,10 @@ graph TD
 
 ## Known limits
 
-- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the ten common methods and accepts `pk`, and `fk` in a dataset table built with `from_dataset`; it refuses the four correlated methods, the other NumPy-only methods and every column key but `method`, pointing at `DataGenerator`.
-- A seed controls pandas values and keys; each pandas column draws from its own streams keyed by its name, and chunked output equals one call for thirteen named methods, not for `poisson`, `zipf` or the correlated methods. On Spark, ordinary columns remain unseeded and an explicit seed controls only `pk` and `fk`.
+- The `exponential`, `lognormal`, `poisson` and `zipf` distributions, constants, null and anomaly modifiers and transformers run on pandas only. Spark runs the thirteen common methods, `date`, `timestamp` and `decimal` among them, and accepts `pk`, and `fk` in a dataset table built with `from_dataset`; it refuses the four correlated methods, the other NumPy-only methods and every column key but `method`, pointing at `DataGenerator`.
+- A seed controls pandas values and keys; each pandas column draws from its own streams keyed by its name, and chunked output equals one call for seventeen named methods, `poisson`, `date`, `timestamp` and `decimal` among them, not for `zipf` or the correlated methods. On Spark, ordinary columns remain unseeded and an explicit seed controls only `pk` and `fk`.
+- A pandas `fk` may be nullable (`null_rate` in `DataGenerator.from_dataset`); a Spark `fk` is not.
+- A `numFiles` or stream overwrite is not atomic: a killed process, or a failure while the earlier parts are removed, leaves old parts beside the new ones; a raised failure while the parts move in is rolled back.
 - PK/FK relations are stateless: parent and child link through one dataset document, its definitions and rows, seeds and row indexes, including optional event-time eligibility, with no stored keys or database lookup. A table's rows live in the document, so another scale means editing it; an `fk` exists only inside a dataset, and an int-named `pk` column cannot be referenced from JSON.
 - Built-in sinks are CSV, JSON-lines and Parquet files plus an output-only SQLite batch table. Queues, object storage and other databases are reached by forwarding DataFrames or `stream_dict` records.
 - pandas generation runs in one process and holds one frame in memory: the whole size for `get_df`, one row batch at a time per file when `maxRowsPerBatch` is set.

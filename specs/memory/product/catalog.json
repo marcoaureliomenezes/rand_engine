@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T06:25:03Z",
+  "generated_at": "2026-12-15T07:44:13Z",
   "features": [
     {
       "rank": 1,
@@ -14,7 +14,7 @@
         "package",
         "exceptions"
       ],
-      "token_estimate": 963,
+      "token_estimate": 1013,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -73,7 +73,7 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 1280,
+      "token_estimate": 1342,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
@@ -92,8 +92,8 @@
       "slug": "generation-methods",
       "title": "Generation methods",
       "area": "generation",
-      "tldr": "Ten common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only.",
-      "summary": "NPCore and PyCore provide the NumPy generator's method map, keyed by the catalog's method names, and every all-text column they generate is string[pyarrow] with pd.NA nulls; SparkCore supplies native expressions for the ten common methods. Pandas and Spark both call Keys for deterministic pk/fk values, while extra distributions, the four correlated methods, constants and modifiers remain pandas-only.",
+      "tldr": "Thirteen common methods run on pandas and Spark; pk/fk share one indexed authority; distributions, correlated methods, constants and modifiers are pandas-only.",
+      "summary": "NPCore and PyCore provide the NumPy generator's method map, keyed by the catalog's method names, and every all-text column they generate is string[pyarrow] with pd.NA nulls; SparkCore supplies native expressions for the thirteen common methods. One alias sampler, one uniform number per row, draws the weighted and table-sampled methods; date, timestamp and decimal are native Arrow columns. Pandas and Spark both call Keys for deterministic pk/fk values, while extra distributions, the four correlated methods, constants and modifiers remain pandas-only.",
       "path": "specs/memory/product/generation/generation-methods.md",
       "tags": [
         "methods",
@@ -103,10 +103,11 @@
         "distributions",
         "modifiers"
       ],
-      "token_estimate": 1601,
+      "token_estimate": 2160,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
+        "writers-and-streaming",
         "spark-generator",
         "pk-fk-constraints"
       ],
@@ -129,7 +130,7 @@
         "pyspark",
         "generator"
       ],
-      "token_estimate": 968,
+      "token_estimate": 1150,
       "depends_on": [
         "data-generator",
         "pk-fk-constraints",
@@ -156,7 +157,7 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 2033,
+      "token_estimate": 2182,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -196,7 +197,7 @@
         "examples",
         "generate"
       ],
-      "token_estimate": 1100,
+      "token_estimate": 1214,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -220,7 +221,7 @@
       "title": "Writers and streaming",
       "area": "output",
       "tldr": "DataGenerator writes CSV, JSON lines, Parquet or an output-only SQLite table through a Spark-style builder; file streams support the three file formats.",
-      "summary": "The batch writer distributes file output across numFiles with optional row batching, or atomically persists one generated frame to a selected SQLite table. CSV and Parquet use PyArrow, JSON uses pandas, SQLite uses the standard library, and every format accepts only documented options.",
+      "summary": "The batch writer distributes file output across numFiles with optional row batching, or atomically persists one generated frame to a selected SQLite table; the modes are overwrite and append only, and a folder overwrite removes only the part files the writers own. CSV and Parquet use PyArrow, JSON uses pandas, SQLite uses the standard library, every format accepts only documented options, and the text formats write date, timestamp and decimal columns in one text form.",
       "path": "specs/memory/product/output/writers-and-streaming.md",
       "tags": [
         "writers",
@@ -231,7 +232,7 @@
         "parquet",
         "sqlite"
       ],
-      "token_estimate": 1115,
+      "token_estimate": 1646,
       "depends_on": [
         "data-generator"
       ],
@@ -285,7 +286,7 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 933,
+      "token_estimate": 976,
       "depends_on": [
         "pk-fk-constraints",
         "documentation"
@@ -303,7 +304,7 @@
       "slug": "pk-fk-constraints",
       "title": "PK/FK key columns",
       "area": "relations",
-      "tldr": "Stateless pk columns and fk references declared in one dataset document give related tables with no orphan on pandas and Spark, without a checkpoint store.",
+      "tldr": "Stateless pk columns and fk references in one dataset document give related tables with no non-null orphan on pandas and Spark, with no key store.",
       "summary": "A pk is a sequence or deterministic permutation of row indexes; an fk exists only in a table of a dataset document, names its parent as references 'table.column', and the dataset compiler resolves it to the parent pk column and the parent table's rows before any row exists. Each table is seeded from the dataset seed and its name; batch parts, stream microbatches and Spark partitions use source row indexes, so keys remain consistent without shared state.",
       "path": "specs/memory/product/relations/pk-fk-constraints.md",
       "tags": [
@@ -314,7 +315,7 @@
         "fk",
         "dataset"
       ],
-      "token_estimate": 968,
+      "token_estimate": 1045,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
@@ -343,7 +344,7 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 2210,
+      "token_estimate": 2341,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",
