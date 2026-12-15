@@ -72,8 +72,6 @@ class FileBatchWriter(FileWriter):
 
 
   def _commit_parts(self, staging: Path, destination: Path, extension: str, append: bool) -> None:
-    if append and destination.exists() and not destination.is_dir():
-      raise RandEngineError(f"append destination '{destination}' is not a directory")
     owned = [] if append else self._owned_parts(destination, extension)
     destination.mkdir(exist_ok=True)
     moved = []
@@ -312,6 +310,13 @@ class FileBatchWriter(FileWriter):
     Writes one file at ``path`` by default; with the ``numFiles`` option, a directory of
     that many part files. ``mode("append")`` adds the rows to what is already there.
 
+    A ``numFiles`` overwrite writes the new parts into the folder, then removes the regular files it
+    owned before (``part_<8 hex>-<4 hex>-<4 hex>.<ext>``); a foreign file, a subfolder, a link and a
+    part of another extension stay, and a symlinked folder is written into. A part that fails to move
+    in removes the parts already moved and raises, leaving the folder as it was. A process killed
+    after the move, or a failure while the earlier parts are removed, leaves old parts beside the new
+    ones. A single-file overwrite is atomic.
+
     Parameters
     ----------
     path : str
@@ -324,7 +329,9 @@ class FileBatchWriter(FileWriter):
         If the format is not ``"csv"``, ``"json"``, ``"parquet"`` or ``"sqlite"``, an option is not documented for it, or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
         For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, an append whose schema differs from the table, or a write that fails.
         For SQLite: a column label that is not a unique NUL-free string, an integer outside signed 64 bits, a value of a type SQLite cannot store, or an append that does not create its database file (for example ``:memory:``).
-        If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, a ``numFiles`` destination is not a directory, or a zip output does not hold exactly one file.
+        If ``mode`` is not ``"overwrite"`` or ``"append"``.
+        If the destination has the wrong shape, checked before anything is written: ``numFiles`` onto a regular file, or a single-file save onto a folder.
+        If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, or a zip output does not hold exactly one file.
         If, with ``maxRowsPerBatch``, two batches of one output differ in schema (within a file or across its ``numFiles`` parts), or a json batch's column mixes types (its schema is indeterminate).
 
     Examples
@@ -362,6 +369,7 @@ class FileBatchWriter(FileWriter):
       self.write_format, lambda: None, str(destination), write_options, ("numFiles",)
     )
 
+    self._refuse_wrong_shape(destination, num_files > 1)
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.", suffix=".staging", dir=parent))
     try:

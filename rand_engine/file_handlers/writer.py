@@ -1,7 +1,5 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
-import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Callable
 
@@ -35,12 +33,11 @@ class FileWriter:
 
 
   @staticmethod
-  def _remove(path: str) -> None:
-    """Delete a file, a link or a folder tree; a link is unlinked, never followed."""
-    if os.path.isdir(path) and not os.path.islink(path):
-      shutil.rmtree(path)
-    else:
-      os.remove(path)
+  def _refuse_wrong_shape(destination, folder: bool) -> None:
+    """Raise ``RandEngineError`` when ``destination`` exists and is a folder where a file is wanted or a file where a folder is wanted; touches nothing."""
+    destination = Path(destination)
+    if destination.exists() and destination.is_dir() != folder:
+      raise RandEngineError(f"destination '{destination}' is {'a folder, not a file' if not folder else 'a file, not a folder'}")
 
 
   @staticmethod

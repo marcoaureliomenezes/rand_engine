@@ -81,6 +81,7 @@ class FileStreamWriter(FileWriter):
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
         If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
+        If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
 
     Examples
@@ -105,6 +106,7 @@ class FileStreamWriter(FileWriter):
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
     write = self.__writer(dataframe, file_gen, write_options)
+    self._refuse_wrong_shape(path, True)
     os.makedirs(path, exist_ok=True)
     if self.write_mode == "overwrite":
       for owned in self._owned_parts(path, ext):
