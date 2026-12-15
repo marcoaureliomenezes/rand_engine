@@ -71,6 +71,12 @@ def decimal_draw(seed: int, key, n: int, low, high, scale: int) -> list[Decimal]
   return decimal_values(streams(seed, key)[0], n, low, high, scale)
 
 
+def table_seed(seed: int, table: str) -> int:
+  """The seed a dataset gives one table: the 128 bits of `SeedSequence([entropy(seed), crc32(table)])`, little-endian."""
+  mixed = np.random.SeedSequence([np.random.SeedSequence(seed).entropy, zlib.crc32(table.encode())])
+  return int.from_bytes(mixed.generate_state(4).tobytes(), "little")
+
+
 def null_rows(seed: int, key, n: int, rate: float) -> np.ndarray:
   """Which of the n rows a `null_rate` blanks: the key's null-mask stream, apart from the values stream."""
   return streams(seed, key)[1].random(n) < rate

@@ -2,10 +2,12 @@ import subprocess
 import sys
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from rand_engine.core._keys import Keys
 from rand_engine.main.data_generator import DataGenerator
+from tests.fixtures.f2_seed_oracle import null_rows, table_seed
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
 PK = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
@@ -452,6 +454,42 @@ def test_dataset_fks_read_back_from_parquet_have_no_orphan(seed, tmp_path):
   assert customers["customer_id"].tolist() == list(range(1, 1001))
   assert len(orders) == 5000
   assert set(orders["customer_id"]) <= set(range(1, 1001))
+
+
+def _nullable_orders(rate=0.2):
+  dataset = _customers_orders()
+  dataset["tables"]["orders"]["columns"]["customer_id"]["null_rate"] = rate
+  return dataset
+
+
+@pytest.mark.parametrize("fmt", ["parquet", "csv"])
+@pytest.mark.parametrize("seed", [1, None])
+def test_a_nullable_fk_read_back_from_parquet_and_csv_has_no_non_null_orphan(seed, fmt, tmp_path):
+  dataset = _nullable_orders()
+  for table in ("customers", "orders"):
+    DataGenerator.from_dataset(dataset, table, seed=seed).write.format(fmt).save(str(tmp_path / table))
+  read = pd.read_parquet if fmt == "parquet" else lambda path: pd.read_csv(path, dtype={"customer_id": "Int64"})
+  customers, orders = (read(next(tmp_path.glob(f"{table}*"))) for table in ("customers", "orders"))
+  assert len(orders) == 5000
+  nulls = orders["customer_id"].isna().to_numpy()
+  assert nulls.any()
+  assert orders["customer_id"][~nulls].isin(customers["customer_id"]).all()
+  if seed == 1:
+    assert nulls.tolist() == null_rows(table_seed(1, "orders"), "customer_id", 5000, 0.2).tolist()
+
+
+def test_a_nullable_fk_keeps_the_values_the_same_dataset_gives_without_null_rate():
+  plain = DataGenerator.from_dataset(_customers_orders(), "orders", seed=1).get_df()["customer_id"]
+  nullable = DataGenerator.from_dataset(_nullable_orders(), "orders", seed=1).get_df()["customer_id"]
+  masked = null_rows(table_seed(1, "orders"), "customer_id", 5000, 0.2)
+  assert str(plain.dtype) == "int64" and str(nullable.dtype) == "Int64"
+  assert nullable.isna().to_numpy().tolist() == masked.tolist()
+  assert nullable[~masked].tolist() == plain[~masked].tolist()
+
+
+def test_nullable_fk_head_is_pinned_by_seed():
+  head = DataGenerator.from_dataset(_nullable_orders(), "orders", seed=5).get_df()["customer_id"].head(8)
+  assert [None if v is pd.NA else int(v) for v in head] == [None, None, 839, None, 227, None, 45, None]
 
 
 def test_two_tables_share_no_draws_and_keep_equal_pk_values():
