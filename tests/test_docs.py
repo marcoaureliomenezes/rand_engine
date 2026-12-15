@@ -1393,6 +1393,46 @@ def test_generator_derives_the_table_and_dataset_nodes_and_types_from_the_catalo
   assert {n.target.id: ast.unparse(n.annotation) for n in body if isinstance(n, ast.AnnAssign)} == annotations
 
 
+def _copy_with(tmp_path, module: str, old: str, new: str) -> Path:
+  """A generator copy whose `rand_engine/validators/<module>.py` has `old` replaced by `new`, already run; returns the copy's root."""
+  script = _generator_copy(tmp_path)
+  path = tmp_path / "rand_engine" / "validators" / module
+  text = path.read_text(encoding="utf-8")
+  assert text.count(old) == 1
+  path.write_text(text.replace(old, new), encoding="utf-8")
+  written = _run_generator(script)
+  assert written.returncode == 0, written.stderr
+  return tmp_path
+
+
+def test_schema_name_rule_follows_the_librarys_alphabet(tmp_path):
+  """With the hyphen removed from the library's table-name alphabet, the regenerated schema refuses `order-items` and still accepts `orders_1`."""
+  root = _copy_with(tmp_path, "dataset.py", "[A-Za-z0-9_-]", "[A-Za-z0-9_]")
+  validator = jsonschema.Draft202012Validator(json.loads((root / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8")))
+  assert validator.is_valid({"tables": {"orders_1": _table()}})
+  assert not validator.is_valid({"tables": {"order-items": _table()}})
+
+
+def test_optional_table_columns_flip_the_schema_required_and_the_typed_dict_together(tmp_path):
+  """With `columns` optional in `TABLE`, the schema requires only `rows` and `TableSpec.columns` is `NotRequired`; the type is still `RandSpec`."""
+  root = _copy_with(tmp_path, "catalog.py", 'Param("rows", int, True, min=1), Param("columns", dict, True))', 'Param("rows", int, True, min=1), Param("columns", dict, False))')
+  node = json.loads((root / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8"))["then"]["properties"]["tables"]["additionalProperties"]
+  assert node["required"] == ["rows"]
+  tree = ast.parse((root / "rand_engine" / "randspec_types.py").read_text(encoding="utf-8"))
+  body = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "TableSpec").body
+  assert {n.target.id: ast.unparse(n.annotation) for n in body if isinstance(n, ast.AnnAssign)} == {
+    "rows": "Required[int]", "columns": "NotRequired[RandSpec]"}
+
+
+def test_schema_refuses_an_fk_in_a_plain_column_map_as_check_does():
+  """A column map holding an fk is refused by `check` and by the schema."""
+  from rand_engine.validators.spec_validator import check
+
+  plain = {"id": _PK, "a": {"method": "fk", "references": "x.y"}}
+  assert check(plain, "numpy") != []
+  assert not jsonschema.Draft202012Validator(_schema()).is_valid(plain)
+
+
 def test_schema_fk_has_references_skew_and_born_before_and_no_parent():
   """The fk branch names `references` (text), `skew` and `born_before`, and neither `parent` nor `parent_size`."""
   branch = next(b for b in _column_schema(_schema())["allOf"] if b["if"]["properties"]["method"]["const"] == "fk")
