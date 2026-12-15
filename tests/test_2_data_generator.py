@@ -772,6 +772,11 @@ def test_cannot_generate_from_the_first_level_draw_names_born_before_and_the_cor
   assert len(DataGenerator.from_dataset(corrected, "child", seed=1).get_df()) == 10
 
 
+def test_cannot_generate_from_a_first_level_draw_nobody_named_has_no_fix():
+  record = _construction_refusal({"c": {"method": "choice", "values": [(1, 2)]}})
+  assert (record["code"], record["path"], record["fix"]) == ("cannot_generate", "c", None)
+
+
 def _records(error):
   return [(e["code"], e["path"]) for e in error.value.errors]
 VALID_SPEC = {"v": {"method": "constant", "value": 1}}
