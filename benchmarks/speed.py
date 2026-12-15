@@ -49,6 +49,7 @@ SAMPLE_KWARGS = {
   "pk": {k: v for k, v in PK.items() if k != "method"},
   "fk": {"parent": PK, "parent_size": 1000},
 }
+VARIANTS = {"date_text_time": {"method": "date_text", "date_format": "%Y-%m-%d %H:%M:%S"}}  # a row timed as its method plus overrides
 # CommonRandSpecs.customers, copied so both trees write one spec
 SINK_SPEC = {
   "customer_id": {"method": "uuid4"},
@@ -80,8 +81,12 @@ def timed(fn):
   return elapsed
 
 
-def column(method, modifier=None):
-  col = {"method": method, **SAMPLE_KWARGS[method]}
+def method_of(row): return VARIANTS.get(row, {}).get("method", row)
+
+
+def column(row, modifier=None):
+  method = method_of(row)
+  col = {"method": method, **SAMPLE_KWARGS[method], **VARIANTS.get(row, {})}
   if method in COLS: col["cols"] = COLS[method]
   if modifier: col.update({k: v for k, v in MODIFIERS[modifier].items() if k != "method"})
   return col
@@ -117,7 +122,7 @@ def serve(req):
   if row == "fk": gen, col = fk_row(DataGenerator, rows)
   else: col = column(row, req.get("modifier")); gen = DataGenerator({"c": col}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
-  core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[row]
+  core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[col["method"]]
   core_s = statistics.median(timed(lambda: core(rows, **call_args(col))) for _ in range(RUNS))
   tracemalloc.start(); gen.get_df(); peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
   return {"core_s": core_s, "peak_mib": peak / 2**20}
@@ -238,7 +243,7 @@ def plan_keys(sample_keys, head_keys, base_keys):
   if missing: sys.exit(f"SAMPLE_KWARGS lacks map_methods keys: {missing}")
   absent = {} if base_keys is None else {**{k: "deleted in head" for k in base_keys if k not in head_keys},
                                          **{k: "added in head" for k in head_keys if k not in base_keys}}
-  return [k for k in sample_keys if k in head_keys], absent
+  return [k for k in sample_keys if method_of(k) in head_keys], absent
 
 
 def render(report, absent, error):
@@ -280,8 +285,8 @@ Each side of a row is judged by its quickest sample: runner noise only adds time
 
   if head.keys is None: sys.exit(3 if head.returncode == 3 else f"head worker failed: {head.reason()}")
   if error is None and base.keys is None: error = base.reason()
-  methods, absent = plan_keys(list(SAMPLE_KWARGS), head.keys, None if error else base.keys)
-  def shared(row): return error is None and (row in SINKS or row in base.keys)
+  methods, absent = plan_keys([*SAMPLE_KWARGS, *VARIANTS], head.keys, None if error else base.keys)
+  def shared(row): return error is None and (row in SINKS or method_of(row) in base.keys)
   rows = sorted([(m, n) for n in sizes for m in methods] + [(s, sizes[0]) for s in SINKS], key=lambda rn: not shared(rn[0]))
   requests = [{"row": row, "rows": n} for row, n in rows]
   requests.extend(
