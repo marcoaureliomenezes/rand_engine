@@ -69,7 +69,7 @@ class FileStreamWriter(FileWriter):
 
     Each pass writes ``size`` rows to ``path/part-<uuid>.<ext>`` and sleeps ``trigger``
     seconds. The ``timeout`` option (default 20 seconds) ends the loop after the pass that
-    crosses it. Blocks for that duration; in ``overwrite`` mode it clears ``path`` first.
+    crosses it. Blocks for that duration; in ``overwrite`` mode it first removes the ``part-<uuid>.<ext>`` files already in ``path``.
 
     Parameters
     ----------
@@ -107,9 +107,8 @@ class FileStreamWriter(FileWriter):
     write = self.__writer(dataframe, file_gen, write_options)
     os.makedirs(path, exist_ok=True)
     if self.write_mode == "overwrite":
-      if os.path.exists(path):
-        for f in os.listdir(path):
-          self._remove(os.path.join(path, f))
+      for owned in self._owned_parts(path, ext):
+        owned.unlink()
     start_time = time.time()
     while True:
       write()
