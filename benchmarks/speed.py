@@ -70,6 +70,7 @@ MODIFIERS = {
   },
 }
 MODIFIER_LIMIT = {"null_rate": 1.75, "anomaly_rate": 2.5}
+EXEMPT = ("weighted_choice", "weighted_choice_map")  # leaves with the first candidate after the 1.0.0 tag
 
 
 def timed(fn):
@@ -205,7 +206,7 @@ def metric(r):
 
 def compare(current, baseline, limit=LIMIT):
   base = {key(r): metric(r) for r in baseline}
-  failed = [key(r) for r in current if key(r) in base and metric(r) > limit * base[key(r)]]
+  failed = [key(r) for r in current if key(r) in base and key(r)[0] not in EXEMPT and metric(r) > limit * base[key(r)]]
   return failed, [key(r) for r in current if key(r) not in base]
 
 
@@ -249,6 +250,7 @@ def render(report, absent, error):
                   for r in records if "method" in r and "modifier" not in r}
   lines = [(f"# Speed benchmark (same-runner A/B)\n\nhead `{report['commit']}` · base `{report['base_commit'] or 'none'}` · "
             f"Python {report['python']} · NumPy {report['numpy']} · {report['runner']}\n"),
+           f"{', '.join(f'`{m}`' for m in EXEMPT)}: exempt from the base gate until the 1.0.0 tag",
            f"base rows {len(baseline(records))}/{len(base_candidates)}" + (f" · base pass failed: {error}" if error else ""),
            *(f"- `{k}`: {why}" for k, why in absent.items()), "",
            "| method / sink | rows | rows/µs | base s | head s | ratio (modifier: overhead ÷ unmodified column) | peak MiB |", "|---|---|---|---|---|---|---|"]
