@@ -31,9 +31,9 @@ print(len(df), "rows,", int(df["amount"].isna().sum()), "null amounts")
 ```
 ```text
    order_id  amount    status         day
-0         1  115.43  refunded  2024-02-01
+0         1  115.43      paid  2024-02-01
 1         2  112.55      paid  2024-10-07
-2         3  155.24      paid  2024-08-04
+2         3  155.24  refunded  2024-08-04
 1000000 rows, 49750 null amounts
 ```
 
