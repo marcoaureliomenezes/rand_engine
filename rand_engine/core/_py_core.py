@@ -3,7 +3,7 @@ from typing import Dict, List, Any
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
-from rand_engine.core._np_core import NPCore, pool_draw
+from rand_engine.core._np_core import NPCore, _alias_draw, pool_draw
 
 def _as_text(a):
   if isinstance(a, (pa.Array, pa.ChunkedArray, pa.Scalar)): return a
@@ -14,8 +14,8 @@ def _as_text(a):
   return pa.array(a.astype(str), pa.string())
 
 
-def _level_columns(rows, size, rng):
-  idx = rng.integers(0, len(rows), size)
+def _level_columns(rows, size, rng, weights=None):
+  idx = rng.integers(0, len(rows), size) if weights is None else _alias_draw(weights, size, rng)
   cols = []
   for pool in zip(*rows):
     if all(isinstance(x, str) for x in pool): cols.append(pool_draw(pool, idx))
@@ -57,13 +57,10 @@ class PyCore:
 
   @classmethod
   def gen_distincts_map_prop(cls, size: int, distincts: Dict[str, List[Any]], *, rng: np.random.Generator) -> list:
-    """Draws (category, value) rows, each value repeated by its weight; returns one column per level."""
-    return _level_columns([
-      (category, value)
-      for category, value_weight_pairs in distincts.items()
-      for value, weight in value_weight_pairs
-      for _ in range(weight)
-    ], size, rng)
+    """Draws (category, value) rows by weight, a zero weight leaving the pool; returns one column per level."""
+    pairs = [((category, value), weight) for category, value_weight_pairs in distincts.items() for value, weight in value_weight_pairs if weight > 0]
+    rows, weights = zip(*pairs)
+    return _level_columns(rows, size, rng, np.array(weights, dtype=float))
 
 
 
