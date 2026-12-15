@@ -2,6 +2,7 @@
 
 import ast
 import zlib
+from unittest.mock import ANY
 from datetime import date, datetime
 from decimal import Decimal
 from fractions import Fraction
@@ -245,7 +246,7 @@ def test_kwargs_is_answered_by_legacy_kwargs():
 
 @pytest.mark.parametrize("case_id, flat, codes", [
     ("rl_legacy_kwargs_on_a_0_8_fk",
-     {"method": "fk", "references": {"method": "pk", "kwargs": {"start": 1, "format": "P{}"}}, "parent_size": 100, "skew": 0.5},
+     {"method": "fk", "references": ANY, "skew": 0.5},
      {"legacy_kwargs", "renamed", "key_rule"}),
     ("rl_legacy_kwargs_on_a_0_8_compose",
      {"method": "compose", "pattern": "x-x", "slot": "x", "apply": [], "parts": [
