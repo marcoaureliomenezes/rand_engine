@@ -70,9 +70,9 @@ the column; `refused` means use `DataGenerator`.
 | `choice` | yes |
 | `weighted_choice` | yes |
 | `date_text` | yes |
-| `date` | refused |
-| `timestamp` | refused |
-| `decimal` | refused |
+| `date` | yes |
+| `timestamp` | yes |
+| `decimal` | yes |
 | `choice_map` | refused |
 | `weighted_choice_map` | refused |
 | `choice_levels` | refused |
