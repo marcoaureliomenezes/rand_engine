@@ -97,54 +97,6 @@
       ]
     },
     {
-      "id": "fractional-weights-alias-sampler",
-      "title": "Fractional weights for distincts_prop on the alias sampler",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-3 (gaps). Operator answer (verbatim): \"Pesos fracion\u00e1rios (Recomendado)\". Outcome: distincts_prop accepts fractional weights and samples through the existing alias sampler; today gen_distincts_prop expands a Python list of sum(weights) items (a weight of 10**9 builds a 10**9-item list). The alias switch changes seeded values, so it rides the 0.9.0 seed change (seed-per-column). gen_distincts_prop is operator code: its SPEC Origin names it for the operator's by-name approval (invariant 12). Lands with a 1M/10M benchmark row and seeded goldens (ADR 0003).",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Quais lacunas entram na 0.9.0? S\u00f3 o que quebraria depois PRECISA entrar antes da 1.0. Fora desta pergunta: tempo de evento ordenado, correla\u00e7\u00e3o num\u00e9rica, chave composta e pares N:N \u00fanicos entram depois da 1.0 sem quebrar ningu\u00e9m. Inferir spec de um DataFrame real fere a exclus\u00e3o de privacidade. Seed no Spark \u00e9 vetado pelo ADR 0003, e valores iguais entre vers\u00f5es do NumPy dependem do NumPy.\" A \"Pesos fracion\u00e1rios (Recomendado), Data e hora nativas (Recomendado), fk que aceita nulo (Recomendado), Decimal / dinheiro (Recomendado)\"",
-      "relates": [
-        "seed-per-column",
-        "randspec-catalog-validation"
-      ]
-    },
-    {
-      "id": "native-datetime-output",
-      "title": "Native date and time output",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-3 (gaps). Operator answer (verbatim): \"Data e hora nativas (Recomendado)\". Outcome: a date/time column has a native date/time output; today dates returns text, and whether a text form stays, under which name, is the rename table's (randspec-rename-table). If gen_dates is touched, its SPEC Origin names it for the operator's by-name approval (invariant 12). Lands with a 1M/10M benchmark row and seeded goldens (ADR 0003).",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Quais lacunas entram na 0.9.0? S\u00f3 o que quebraria depois PRECISA entrar antes da 1.0. Fora desta pergunta: tempo de evento ordenado, correla\u00e7\u00e3o num\u00e9rica, chave composta e pares N:N \u00fanicos entram depois da 1.0 sem quebrar ningu\u00e9m. Inferir spec de um DataFrame real fere a exclus\u00e3o de privacidade. Seed no Spark \u00e9 vetado pelo ADR 0003, e valores iguais entre vers\u00f5es do NumPy dependem do NumPy.\" A \"Pesos fracion\u00e1rios (Recomendado), Data e hora nativas (Recomendado), fk que aceita nulo (Recomendado), Decimal / dinheiro (Recomendado)\"",
-      "relates": [
-        "randspec-rename-table",
-        "randspec-catalog-validation",
-        "text-perf-follow-ups"
-      ]
-    },
-    {
-      "id": "nullable-fk",
-      "title": "fk that accepts nulls (null_rate on fk)",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-3 (gaps). Operator answer (verbatim): \"fk que aceita nulo (Recomendado)\". Outcome: an fk column accepts null_rate, so a child row may have no parent. Lands with a 1M/10M benchmark row and seeded goldens (ADR 0003).",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Quais lacunas entram na 0.9.0? S\u00f3 o que quebraria depois PRECISA entrar antes da 1.0. Fora desta pergunta: tempo de evento ordenado, correla\u00e7\u00e3o num\u00e9rica, chave composta e pares N:N \u00fanicos entram depois da 1.0 sem quebrar ningu\u00e9m. Inferir spec de um DataFrame real fere a exclus\u00e3o de privacidade. Seed no Spark \u00e9 vetado pelo ADR 0003, e valores iguais entre vers\u00f5es do NumPy dependem do NumPy.\" A \"Pesos fracion\u00e1rios (Recomendado), Data e hora nativas (Recomendado), fk que aceita nulo (Recomendado), Decimal / dinheiro (Recomendado)\"",
-      "relates": [
-        "dataset-spec-fk-references",
-        "randspec-catalog-validation"
-      ]
-    },
-    {
-      "id": "decimal-money-columns",
-      "title": "Decimal / money columns as Arrow decimal128",
-      "opened": "2026-10-31",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-3 (gaps). Operator answer (verbatim): \"Decimal / dinheiro (Recomendado)\". Outcome: a decimal/money column generated as Arrow decimal128. Lands with a 1M/10M benchmark row and seeded goldens (ADR 0003).",
-      "provenance": "operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract (summary: \"Confirmo tudo (Recomendado)\"): Q \"Quais lacunas entram na 0.9.0? S\u00f3 o que quebraria depois PRECISA entrar antes da 1.0. Fora desta pergunta: tempo de evento ordenado, correla\u00e7\u00e3o num\u00e9rica, chave composta e pares N:N \u00fanicos entram depois da 1.0 sem quebrar ningu\u00e9m. Inferir spec de um DataFrame real fere a exclus\u00e3o de privacidade. Seed no Spark \u00e9 vetado pelo ADR 0003, e valores iguais entre vers\u00f5es do NumPy dependem do NumPy.\" A \"Pesos fracion\u00e1rios (Recomendado), Data e hora nativas (Recomendado), fk que aceita nulo (Recomendado), Decimal / dinheiro (Recomendado)\"",
-      "relates": [
-        "randspec-catalog-validation"
-      ]
-    },
-    {
       "id": "quality-rubric-nine",
       "title": "The 9/10 rubric: 15 measured dimensions, two read-only judges, 1.0 only with every dimension >= 9",
       "opened": "2026-10-31",
@@ -154,17 +106,6 @@
       "relates": [
         "release-1-0",
         "adoption-measured"
-      ]
-    },
-    {
-      "id": "dates-time-directives-perf",
-      "title": "dates with time directives: performance, re-judged after native-datetime-output",
-      "opened": "2026-11-11",
-      "status": "idea",
-      "description": "Horizon: 0.9.0, re-judged after native-datetime-output (0.9.0 rc-3). Carried from text-perf-follow-ups item (1), which exited delivered in 0.8.2 for items (2) and (3): dates with time directives is only ~1.2x faster than 0.8.0 (7.71 s -> 6.28 s at 10M rows, measured in 0.8.1 J3.T6) against ~25x for date-only, because each time field runs per-row digit loops; candidate: a two-digit pair table per field, as int_zfilled already does; 0.8.1 AC1.3 covered date-only only. 2026-10-31 note: a native date/time column needs no per-field digit loop; a change to gen_dates needs its by-name approval (invariant 12).",
-      "provenance": "operator ruling on the main thread's rc-4 intake drain, 2026-11-11 (AskUserQuestion, verbatim): \"Ratify as proposed (Recommended)\"; the intake ruling record: \"Entry 10 is written as a backlog entry for 0.9.0\"; source intake report .dadaia/reports/rand-engine/0.8.2-rc4-intake.md, drain proposal row 10 (verbatim): \"text-perf-follow-ups item (1) is carried: dates with time directives, re-judged after native-datetime-output, with a by-name approval for gen_dates.\"; intake rows 136 (rc-4 closure, SPEC \"Out of scope\"); evidence .dadaia/reports/rand-engine/2026-11-11T135627Z-dd-sw-engineer-sr-rc5-as-is-review.md",
-      "relates": [
-        "native-datetime-output"
       ]
     }
   ]
