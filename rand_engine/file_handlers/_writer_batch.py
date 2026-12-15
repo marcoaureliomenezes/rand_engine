@@ -71,18 +71,11 @@ class FileBatchWriter(FileWriter):
       remaining -= batch_size
 
 
-  @staticmethod
-  def _part_path(staging: Path, extension: str) -> Path:
-    while True:
-      path = staging / f"part_{str(uuid.uuid4())[:18]}.{extension}"
-      if not path.exists():
-        return path
-
-
-  @staticmethod
-  def _add_parts(staging: Path, destination: Path) -> None:
-    if not destination.is_dir():
+  def _commit_parts(self, staging: Path, destination: Path, extension: str, append: bool) -> None:
+    if append and destination.exists() and not destination.is_dir():
       raise RandEngineError(f"append destination '{destination}' is not a directory")
+    owned = [] if append else self._owned_parts(destination, extension)
+    destination.mkdir(exist_ok=True)
     moved = []
     try:
       for part in staging.iterdir():
@@ -92,23 +85,8 @@ class FileBatchWriter(FileWriter):
       for path in moved:
         path.unlink(missing_ok=True)
       raise
-
-
-  @staticmethod
-  def _commit_directory(staging: Path, destination: Path) -> None:
-    backup = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.previous")
-    moved_old = False
-    try:
-      if destination.exists():
-        os.rename(destination, backup)
-        moved_old = True
-      os.rename(staging, destination)
-    except Exception:
-      if moved_old and backup.exists() and not destination.exists():
-        os.rename(backup, destination)
-      raise
-    if moved_old:
-      FileWriter._remove(str(backup))
+    for path in owned:
+      path.unlink()
 
 
   @staticmethod
@@ -305,7 +283,7 @@ class FileBatchWriter(FileWriter):
     single = len(file_sizes) == 1
     stable_schema = None
     for file_size in file_sizes:
-      file_path = staging / f"output.{extension}" if single else self._part_path(staging, extension)
+      file_path = staging / f"output.{extension}" if single else staging / f"part_{str(uuid.uuid4())[:18]}.{extension}"
       # One spec evaluation per final file; a row-less file reuses the previous file's schema.
       catalog_def, batch = self.file_def() if file_size or stable_schema is None else (None, None)
       if not file_size:
@@ -386,7 +364,6 @@ class FileBatchWriter(FileWriter):
 
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.", suffix=".staging", dir=parent))
-    committed = False
     try:
       append = self.write_mode == "append"
       append_from = destination if num_files == 1 and append and destination.exists() else None
@@ -402,14 +379,7 @@ class FileBatchWriter(FileWriter):
 
       if num_files == 1:
         os.replace(staging / f"output.{extension}", destination)
-        committed = True
-      elif append and destination.exists():
-        self._add_parts(staging, destination)
-        committed = True
       else:
-        self._commit_directory(staging, destination)
-        committed = True
+        self._commit_parts(staging, destination, extension, append)
     finally:
-      if staging.exists() and (not committed or num_files == 1 or append):
-        shutil.rmtree(staging)
-
+      shutil.rmtree(staging)

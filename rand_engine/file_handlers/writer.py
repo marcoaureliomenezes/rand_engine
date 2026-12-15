@@ -1,6 +1,8 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
 import os
+import re
 import shutil
+from pathlib import Path
 from typing import Any, Callable
 
 from rand_engine.validators.exceptions import RandEngineError
@@ -39,6 +41,16 @@ class FileWriter:
       shutil.rmtree(path)
     else:
       os.remove(path)
+
+
+  @staticmethod
+  def _owned_parts(folder, extension: str) -> list:
+    """Return the regular files of ``folder`` the writers own: ``part[_-]<uuid>.<extension>``; a link, a folder or any other name is not owned."""
+    folder = Path(folder)
+    if not folder.is_dir():
+      return []
+    pattern = re.compile(rf"part[_-][0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}(-[0-9a-f]{{4}}-[0-9a-f]{{12}})?\.{re.escape(extension)}")
+    return [p for p in folder.iterdir() if pattern.fullmatch(p.name) and not p.is_symlink() and p.is_file()]
 
 
   def mode(self, write_mode: str) -> Callable:
