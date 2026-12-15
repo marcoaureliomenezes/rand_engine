@@ -4,6 +4,7 @@ import math
 import re
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from typing import List, Any, Dict
 from datetime import datetime as dt, timedelta
@@ -103,6 +104,35 @@ def fixed_text(rows: np.ndarray, max_chunk_bytes: int = 2 ** 31 - 1) -> pa.Array
             for r in (rows[i:i + step] for i in range(0, n, step))]
   if not chunks: return pa.array([], pa.string())
   return chunks[0] if len(chunks) == 1 else pa.chunked_array(chunks, pa.string())
+
+
+def native_text(array: pa.Array | pa.ChunkedArray) -> pa.Array | pa.ChunkedArray:
+  """date32, timestamp("us", tz="UTC") and decimal128 -> pa.string() in the one text form (`2024-01-02`, `2024-01-02T03:04:05Z`, the exact decimal with its scale digits); nulls stay null.
+
+  Any other type, and a column the form cannot hold exactly (a sub-second instant, a decimal beyond int64 unscaled), is returned as it came; never raises.
+  """
+  t = array.type
+  if pa.types.is_date32(t): return array.cast(pa.string())
+  if t == pa.timestamp("us", tz="UTC"):
+    try: text = array.cast(pa.timestamp("s", tz="UTC")).cast(pa.timestamp("s")).cast(pa.string())
+    except pa.ArrowInvalid: return array
+    return pc.binary_join_element_wise(pc.replace_substring(text, " ", "T"), "Z", "")
+  if not pa.types.is_decimal128(t): return array
+  chunks = array.chunks if isinstance(array, pa.ChunkedArray) else [array]
+  parts = [_decimal_text(c) for c in chunks]
+  if any(p is None for p in parts): return array
+  return parts[0] if isinstance(array, pa.Array) else pa.chunked_array(parts, pa.string())
+
+
+def _decimal_text(a: pa.Array) -> pa.Array | None:
+  words = np.frombuffer(a.buffers()[1], "<i8")[2 * a.offset:2 * (a.offset + len(a))].reshape(-1, 2)
+  lo, hi, null = words[:, 0], words[:, 1], np.asarray(a.is_null())
+  if not ((hi == lo >> 63) & (lo != np.iinfo(np.int64).min) | null).all(): return None
+  scale = a.type.scale
+  digits = pc.utf8_lpad(pc.cast(pa.array(np.abs(lo), mask=null), pa.string()), scale + 1, "0")
+  sign = pc.if_else(pa.array(lo < 0), "-", "")
+  if scale == 0: return pc.binary_join_element_wise(sign, digits, "")
+  return pc.binary_join_element_wise(sign, pc.utf8_slice_codeunits(digits, 0, -scale), ".", pc.utf8_slice_codeunits(digits, -scale), "")
 
 
 def _render(ts: np.ndarray, tokens: list) -> np.ndarray:
