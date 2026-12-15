@@ -1,4 +1,5 @@
 import itertools
+import uuid
 import pandas as pd
 from rand_engine.core._np_core import DATE_DIRECTIVES, DATE_SPLIT, _parse_date_bound, epoch_seconds, decimal_type, float_lattice_bounds, width_beyond_double
 
@@ -69,18 +70,17 @@ class SparkCore:
   @staticmethod
   def gen_distincts(spark, F, df, col_name, distincts=[], weights=None):
     values = distincts if distincts else []
-    prefix = "__rand_engine_pool"
-    while any(c.startswith(prefix) for c in [*df.columns, col_name]): prefix += "_"
-    idx, u = f"{prefix}_i", f"{prefix}_u"
-    pool = spark.createDataFrame(pd.DataFrame({idx: range(len(values)), prefix: spark_pool_column(values)}))
+    token = uuid.uuid4().hex
+    idx, u, val = f"_{token}_i", f"_{token}_u", f"_{token}_v"
+    pool = spark.createDataFrame(pd.DataFrame({idx: range(len(values)), val: spark_pool_column(values)}))
     if weights is None: df_result = df.withColumn(idx, (F.rand() * len(values)).cast("int"))
     else:
       cum = list(itertools.accumulate(float(w) for w in weights))
       df_result = df.withColumn(u, F.rand()).withColumn(
         idx, F.size(F.filter(F.array(*[F.lit(c / cum[-1]) for c in cum]), lambda t: t <= F.col(u))))
     return (
-      df_result.alias("a").join(F.broadcast(pool).alias("b"), on=idx, how="left")
-      .select("a.*", F.col(f"b.{prefix}").alias(col_name)).drop(idx, u))
+      df_result.join(F.broadcast(pool), on=idx, how="left")
+      .withColumn(col_name, F.col(val)).drop(idx, u, val))
 
   @staticmethod
   def gen_distincts_prop(spark, F, df, col_name, distincts={}):
