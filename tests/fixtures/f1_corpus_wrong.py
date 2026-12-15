@@ -434,7 +434,7 @@ INT_RANGE_CASES = [
         (0, 128, "int8", "max", "same"), (-129, 0, "int8", "min", "same"), (0, 256, "uint8", "max", "same"),
         (-1, 5, "uint8", "min", "same"), (0, 65536, "uint16", "max", "same"), (0, 2**63, "int64", "max", "same"),
         (-2**63 - 1, 0, "int64", "min", "same"), (0, 2**64, "uint64", "max", "same"),
-        (0, 2**31, None, "max", None), (-2**31 - 1, 0, None, "min", None), (0, 2**63, None, "max", "same"),  # Spark's default is int64
+        (0, 2**31, None, "max", "same"), (-2**31 - 1, 0, None, "min", "same"), (0, 2**63, None, "max", "same"),
     ])
 ]
 
