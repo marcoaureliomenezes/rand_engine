@@ -369,7 +369,9 @@ def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(c
   assert (committed_report["commit"], committed_report["base_commit"]) == (TERMINAL_HEAD, TERMINAL_BASE)
 
 
-UNRECORDED = frozenset({("date_text_time", 10**6), ("date_text_time", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
+UNRECORDED = frozenset({("date_text_time", 10**6), ("date_text_time", 10**7),
+                        ("date", 10**6), ("date", 10**7), ("timestamp", 10**6), ("timestamp", 10**7),
+                        ("decimal", 10**6), ("decimal", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
 
 
 def inventory():
