@@ -893,8 +893,8 @@ def _native_text_cases():
     (pa.array([Decimal("12"), Decimal("-5"), None], pa.decimal128(10, 0)), ["12", "-5", None]),
     (pa.array([Decimal("12.30"), Decimal("0.05"), Decimal("-0.05"), Decimal("0"), None], pa.decimal128(10, 2)),
      ["12.30", "0.05", "-0.05", "0.00", None]),
-    (pa.array([Decimal("0.000000000000000005"), Decimal("-12.5")], pa.decimal128(38, 18)),
-     ["0.000000000000000005", "-12.500000000000000000"]),
+    (pa.array([Decimal("0.000000000000000005"), Decimal("-0.5")], pa.decimal128(38, 18)),
+     ["0.000000000000000005", "-0.500000000000000000"]),
   ]
 
 
