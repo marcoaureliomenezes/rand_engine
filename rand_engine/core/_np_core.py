@@ -114,7 +114,7 @@ def native_text(array: pa.Array | pa.ChunkedArray) -> pa.Array | pa.ChunkedArray
   t = array.type
   if pa.types.is_date32(t): return array.cast(pa.string())
   if t == pa.timestamp("us", tz="UTC"):
-    try: text = array.cast(pa.timestamp("s", tz="UTC")).cast(pa.timestamp("s")).cast(pa.string())
+    try: text = array.cast(pa.int64()).cast(pa.timestamp("us")).cast(pa.timestamp("s")).cast(pa.string())
     except pa.ArrowInvalid: return array
     return pc.binary_join_element_wise(pc.replace_substring(text, " ", "T"), "Z", "")
   if not pa.types.is_decimal128(t): return array
