@@ -105,15 +105,15 @@ def fixed_text(rows: np.ndarray, max_chunk_bytes: int = 2 ** 31 - 1) -> pa.Array
   return chunks[0] if len(chunks) == 1 else pa.chunked_array(chunks, pa.string())
 
 
-def _render(u: np.ndarray, tokens: list, time: bool) -> np.ndarray:
-  if time: fields = {"%H": u // 3600, "%M": u // 60 % 60, "%S": u % 60}
-  else:
-    d = u.astype("datetime64[D]")
-    y, m = d.astype("datetime64[Y]"), d.astype("datetime64[M]")
-    fields = {"%Y": y.astype(np.int64) + 1970, "%m": (m - y).astype(np.int64) + 1, "%d": (d - m).astype(np.int64) + 1}
+def _render(ts: np.ndarray, tokens: list) -> np.ndarray:
+  s = ts.astype("datetime64[s]")
+  y, m, d = (s.astype(f"datetime64[{u}]") for u in "YMD")
+  sec = (s - d).astype(np.int64)
+  fields = {"%Y": y.astype(np.int64) + 1970, "%m": (m - y).astype(np.int64) + 1, "%d": (d - m).astype(np.int64) + 1,
+            "%H": sec // 3600, "%M": sec // 60 % 60, "%S": sec % 60}
   lits = {t: np.frombuffer(t.encode(), np.uint8) for t in tokens if t not in fields}
   widths = [(4 if t == "%Y" else 2) if t in fields else len(lits[t]) for t in tokens]
-  buf, c = np.empty((len(u), sum(widths)), np.uint8), 0
+  buf, c = np.empty((len(ts), sum(widths)), np.uint8), 0
   for t, w in zip(tokens, widths):
     if t in fields:
       for k in range(w): buf[:, c + k] = fields[t] // 10 ** (w - 1 - k) % 10 + 48
@@ -129,13 +129,13 @@ def _format_dates(ts: np.ndarray, tokens: list) -> pa.Array | pa.ChunkedArray:
     time = t in ("%H", "%M", "%S") or (t not in ("%Y", "%m", "%d") and bool(runs) and runs[-1][0])
     if runs and runs[-1][0] == time: runs[-1][1].append(t)
     else: runs.append((time, [t]))
-  day, sod = np.divmod(ts, 86400)
   cols = []
   for time, toks in runs:
-    key = sod if time else day
+    key, unit = (ts % 86400, 1) if time else (ts // 86400, 86400)
     lo, hi = int(key.min()), int(key.max())
-    if hi - lo + 1 <= len(ts): cols.append(_render(np.arange(lo, hi + 1, dtype=np.int64), toks, time)[key - lo])
-    else: cols.append(_render(key, toks, time))
+    keys = np.arange(lo, hi + 1, dtype=np.int64) if hi - lo + 1 <= len(ts) else key
+    table = _render(keys * unit, toks)
+    cols.append(table if keys is key else np.take(table, key - lo, axis=0))
   return fixed_text(cols[0] if len(cols) == 1 else np.concatenate(cols, axis=1))
 
 
