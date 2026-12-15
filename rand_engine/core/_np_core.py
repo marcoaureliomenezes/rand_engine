@@ -124,12 +124,10 @@ def _render(ts: np.ndarray, tokens: list) -> np.ndarray:
 
 def _format_dates(ts: np.ndarray, tokens: list) -> pa.Array | pa.ChunkedArray:
   """Render each run of directives once per distinct day (or second of day) and gather; format every row when distinct keys outnumber rows."""
-  runs = []
+  runs, time, cols = [], False, []
   for t in tokens:
-    time = t in ("%H", "%M", "%S") or (t not in ("%Y", "%m", "%d") and bool(runs) and runs[-1][0])
-    if runs and runs[-1][0] == time: runs[-1][1].append(t)
-    else: runs.append((time, [t]))
-  cols = []
+    time = t in ("%H", "%M", "%S") or (time and t not in ("%Y", "%m", "%d"))
+    runs[-1][1].append(t) if runs and runs[-1][0] == time else runs.append((time, [t]))
   for time, toks in runs:
     key, unit = (ts % 86400, 1) if time else (ts // 86400, 86400)
     lo, hi = int(key.min()), int(key.max())
