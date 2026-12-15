@@ -281,7 +281,8 @@ class NPCore:
 
   @classmethod
   def gen_distincts_prop(cls, size: int, distincts: Dict[str, int], *, rng: np.random.Generator) -> pa.Array | pa.ChunkedArray | np.ndarray:
-    return pool_draw(list(distincts), _alias_draw(np.array(list(distincts.values()), dtype=float), size, rng))
+    drawable = {k: w for k, w in distincts.items() if w > 0}
+    return pool_draw(list(drawable), _alias_draw(np.array(list(drawable.values()), dtype=float), size, rng))
   
 
   @classmethod

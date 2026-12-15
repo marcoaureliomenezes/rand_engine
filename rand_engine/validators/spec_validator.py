@@ -249,7 +249,7 @@ def _is_weight(w):
 
 def _weight_problem(weights):
     if not all(map(_is_weight, weights)):
-        return "wrong_type", "every weight must be an int or a float, not a bool"
+        return "wrong_type", "every weight must be an int or a float" + ", not a bool" * any(isinstance(w, bool) for w in weights)
     if not all(map(_finite, weights)):
         return "out_of_domain", "every weight must be finite as a float"
     if any(w < 0 for w in weights):
@@ -272,11 +272,13 @@ def _weights(node, method, path, add):
         _bad(add, path, "weights", problem[1], problem[0])
 
 
-def _map_rule(node, path, add, pool_problem, keys_one_type=False):
+def _map_rule(node, path, add, pool_problem, keys_one_type=False, map_problem=None):
     pools = node.get("map")
     if not isinstance(pools, dict):
         return
     problems = [("out_of_domain", "must not be empty")] * (not pools) + [p for pool in pools.values() if (p := pool_problem(pool))]
+    if map_problem and (p := map_problem(pools)):
+        problems.append(p)
     if keys_one_type and _mixed(pools):
         problems.append(("out_of_domain", f"categories must hold one type, found {_mixed(pools)}"))
     for code, why in dict.fromkeys(problems):
@@ -297,8 +299,13 @@ def _weighted_pool(pool):
     return _weight_problem([i[1] for i in pool])
 
 
+def _every_pair(pools):
+    pairs = [i[1] for pool in pools.values() if isinstance(pool, list) for i in pool if isinstance(i, (list, tuple)) and len(i) == 2]
+    return pairs and _weight_problem(pairs)
+
+
 def _map_weights(node, method, path, add):
-    _map_rule(node, path, add, _weighted_pool)
+    _map_rule(node, path, add, _weighted_pool, map_problem=_every_pair)
 
 
 def _levels(pool):
