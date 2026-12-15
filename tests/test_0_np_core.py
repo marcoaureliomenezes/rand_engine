@@ -459,13 +459,22 @@ def test_gen_ints_and_zfilled_reach_the_inclusive_max():
   ("%d·%m·%Y", "01·01·2024", "31·12·2024"),
   ("%Y-%m-%d", "1900-01-01", "1960-12-31"),
   ("%Y-%m-%d %H:%M:%S", "1969-12-31 23:00:00", "1970-01-01 01:00:00"),
+  ("%Y-%m-%d %H:%M:%S", "1901-01-01", "2300-12-31"),
+  ("%Y-%m-%d %H:%M:%S", "1969-12-31", "1970-01-02"),
+  ("%H:%M", "1901-01-01", "2300-12-31"),
+  ("%H:%M", "1969-12-31", "1970-01-02"),
+  ("%d/%m/%Y %H", "1901-01-01", "2300-12-31"),
+  ("%d/%m/%Y %H", "1969-12-31", "1970-01-02"),
+  ("%Y%m%d%H%M%S", "1901-01-01", "2300-12-31"),
+  ("%Y%m%d%H%M%S", "1969-12-31", "1970-01-02"),
 ])
-def test_gen_dates_equals_per_row_utc_strftime(fmt, start, end):
-  """gen_dates equals the per-row UTC strftime of its unix timestamps, for each documented date_format."""
+@pytest.mark.parametrize("size", [10**4, 50])
+def test_gen_dates_equals_per_row_utc_strftime(fmt, start, end, size):
+  """gen_dates equals the per-row UTC strftime of its unix timestamps, for each documented date_format and a size below the distinct count."""
   from datetime import datetime, timedelta, timezone
-  ts = NPCore.gen_unix_timestamps(10**4, start, end, fmt, rng=np.random.default_rng(7))
+  ts = NPCore.gen_unix_timestamps(size, start, end, fmt, rng=np.random.default_rng(7))
   expected = [(datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=int(t))).strftime(fmt) for t in ts]
-  assert NPCore.gen_dates(10**4, start, end, fmt, rng=np.random.default_rng(7)).to_pylist() == expected
+  assert NPCore.gen_dates(size, start, end, fmt, rng=np.random.default_rng(7)).to_pylist() == expected
 
 
 def test_gen_dates_zero_rows_returns_empty():
