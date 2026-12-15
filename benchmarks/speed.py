@@ -72,8 +72,10 @@ MODIFIERS = {
     "anomaly_rate": 0.1,
     "anomaly_values": [-1],
   },
+  "fk_null_rate": {"method": "fk", "null_rate": 0.1},
 }
 MODIFIER_LIMIT = {"null_rate": 1.75, "anomaly_rate": 2.5}
+MODIFIER_LIMIT["fk_null_rate"] = MODIFIER_LIMIT["null_rate"]
 EXEMPT = ("weighted_choice", "weighted_choice_map")  # leaves with the first candidate after the 1.0.0 tag
 
 
@@ -87,11 +89,15 @@ def timed(fn):
 def method_of(row): return VARIANTS.get(row, {}).get("method", row)
 
 
+def fields(modifier):
+  return {k: v for k, v in MODIFIERS.get(modifier, {}).items() if k != "method"}
+
+
 def column(row, modifier=None):
   method = method_of(row)
   col = {"method": method, **SAMPLE_KWARGS[method], **VARIANTS.get(row, {})}
   if method in COLS: col["cols"] = COLS[method]
-  if modifier: col.update({k: v for k, v in MODIFIERS[modifier].items() if k != "method"})
+  col.update(fields(modifier))
   return col
 
 
@@ -100,15 +106,15 @@ def drain_stream(gen, rows):
   for _ in itertools.islice(gen.stream_dict(), rows): pass
 
 
-def fk_row(DataGenerator, rows):
+def fk_row(DataGenerator, rows, modifier=None):
   """The fk row's (generator, column): one 1000-row parent, `rows` child rows, built the way this tree accepts."""
   # ponytail: the hand branch lives only while a compared base tree lacks from_dataset; delete it once the base tree has it
   if not hasattr(DataGenerator, "from_dataset"):
-    col = column("fk")
+    col = column("fk", modifier)
     return DataGenerator({"c": col}, seed=42).size(rows), col
   from rand_engine.validators.dataset import compile_table
   doc = {"tables": {"p": {"rows": SAMPLE_KWARGS["fk"]["parent_size"], "columns": {"k": PK}},
-                    "c": {"rows": rows, "columns": {"c": {"method": "fk", "references": "p.k"}}}}}
+                    "c": {"rows": rows, "columns": {"c": {"method": "fk", "references": "p.k", **fields(modifier)}}}}}
   return DataGenerator.from_dataset(doc, "c", seed=42), compile_table(doc, "c", "numpy")[0]["c"]
 
 
@@ -122,7 +128,7 @@ def serve(req):
     with tempfile.TemporaryDirectory() as d:
       fn = (lambda: drain_stream(gen, rows)) if row == "stream_dict" else (lambda: gen.write.format(row).save(f"{d}/{row}"))
       return {"s": timed(fn)}
-  if row == "fk": gen, col = fk_row(DataGenerator, rows)
+  if row == "fk": gen, col = fk_row(DataGenerator, rows, req.get("modifier"))
   else: col = column(row, req.get("modifier")); gen = DataGenerator({"c": col}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
   core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[col["method"]]
@@ -296,6 +302,7 @@ Each side of a row is judged by its quickest sample: runner noise only adds time
     {"row": config["method"], "rows": n, "modifier": name}
     for n in sizes
     for name, config in MODIFIERS.items()
+    if config["method"] in methods
   )
   records = []
   for i, req in enumerate(requests):  # head-only rows last: both workers share one call history while shared rows time
