@@ -105,21 +105,38 @@ def fixed_text(rows: np.ndarray, max_chunk_bytes: int = 2 ** 31 - 1) -> pa.Array
   return chunks[0] if len(chunks) == 1 else pa.chunked_array(chunks, pa.string())
 
 
-def _format_dates(ts: np.ndarray, tokens: list) -> pa.Array | pa.ChunkedArray:
-  s = ts.astype("datetime64[s]")
-  y, m, d = (s.astype(f"datetime64[{u}]") for u in "YMD")
-  sec = (s - d).astype(np.int64)
-  fields = {"%Y": y.astype(np.int64) + 1970, "%m": (m - y).astype(np.int64) + 1, "%d": (d - m).astype(np.int64) + 1,
-            "%H": sec // 3600, "%M": sec // 60 % 60, "%S": sec % 60}
+def _render(u: np.ndarray, tokens: list, time: bool) -> np.ndarray:
+  if time: fields = {"%H": u // 3600, "%M": u // 60 % 60, "%S": u % 60}
+  else:
+    d = u.astype("datetime64[D]")
+    y, m = d.astype("datetime64[Y]"), d.astype("datetime64[M]")
+    fields = {"%Y": y.astype(np.int64) + 1970, "%m": (m - y).astype(np.int64) + 1, "%d": (d - m).astype(np.int64) + 1}
   lits = {t: np.frombuffer(t.encode(), np.uint8) for t in tokens if t not in fields}
   widths = [(4 if t == "%Y" else 2) if t in fields else len(lits[t]) for t in tokens]
-  buf, c = np.empty((len(ts), sum(widths)), np.uint8), 0
+  buf, c = np.empty((len(u), sum(widths)), np.uint8), 0
   for t, w in zip(tokens, widths):
     if t in fields:
       for k in range(w): buf[:, c + k] = fields[t] // 10 ** (w - 1 - k) % 10 + 48
     else: buf[:, c:c + w] = lits[t]
     c += w
-  return fixed_text(buf)
+  return buf
+
+
+def _format_dates(ts: np.ndarray, tokens: list) -> pa.Array | pa.ChunkedArray:
+  """Render each run of directives once per distinct day (or second of day) and gather; format every row when distinct keys outnumber rows."""
+  runs = []
+  for t in tokens:
+    time = t in ("%H", "%M", "%S") or (t not in ("%Y", "%m", "%d") and bool(runs) and runs[-1][0])
+    if runs and runs[-1][0] == time: runs[-1][1].append(t)
+    else: runs.append((time, [t]))
+  day, sod = np.divmod(ts, 86400)
+  cols = []
+  for time, toks in runs:
+    key = sod if time else day
+    lo, hi = int(key.min()), int(key.max())
+    if hi - lo + 1 <= len(ts): cols.append(_render(np.arange(lo, hi + 1, dtype=np.int64), toks, time)[key - lo])
+    else: cols.append(_render(key, toks, time))
+  return fixed_text(cols[0] if len(cols) == 1 else np.concatenate(cols, axis=1))
 
 
 def pool_draw(pool: list, idx: np.ndarray) -> pa.Array | pa.ChunkedArray | np.ndarray:
@@ -242,10 +259,6 @@ class NPCore:
     ts = cls.gen_unix_timestamps(size, start, end, date_format, rng=rng)
     tokens = [{"%f": "000000"}.get(t, t) for t in DATE_SPLIT.split(date_format) if t]
     if size == 0: return pa.array([], pa.string())
-    if not any(t in ("%H", "%M", "%S") for t in tokens):
-      day = ts // 86400
-      lo, hi = int(day.min()), int(day.max())
-      if hi - lo + 1 <= size: return _format_dates(np.arange(lo, hi + 1, dtype=np.int64) * 86400, tokens).take(pa.array(day - lo))
     return _format_dates(ts, tokens)
 
 if __name__ == "__main__":
