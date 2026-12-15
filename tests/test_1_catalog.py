@@ -45,13 +45,14 @@ SPARK_METHODS = {
     "weighted_choice", "date_text", "pk", "fk", "date", "timestamp", "decimal",
 }
 
-# the as-is Spark differences: int_type default and refusal, the width bound, the length bound, the pool probe
+# the as-is Spark differences: int_type default and refusal, the width bound, the length bound, the pool probe, the decimal lattice width
 # (`checks` maps the Spark check to the NumPy check it replaces, None when it replaces none)
 SPARK_OVERLAY = {
     "integer": {"defaults": {"int_type": "int64"}, "refuse": {"int_type": ("uint64",)}, "limits": {"width": 2 ** 53}},
     "digit_string": {"limits": {"length": 15}},
     "choice": {"checks": {"pool": "pool_one_type"}},
     "weighted_choice": {"checks": {"pool": None}},
+    "decimal": {"checks": {"decimal_lattice_spark": "decimal_lattice"}},
 }
 
 
