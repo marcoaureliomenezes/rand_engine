@@ -127,6 +127,23 @@ def test_get_started_escapes_path_characters_the_console_cannot_encode(tmp_path,
   assert console.buffer.getvalue() == (str(out / "test-data-example.py").replace("日本", r"\u65e5\u672c") + "\n").encode("cp1252")
 
 
+def test_generate_escapes_path_characters_the_console_cannot_encode(tmp_path, monkeypatch):
+  out = tmp_path / "ds_日本"
+  try:
+    out.mkdir()
+  except OSError:
+    pytest.skip("the filesystem cannot hold a CJK directory name")
+  console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", newline="\n")
+  monkeypatch.setattr(sys, "stdout", console)
+  spec = tmp_path / "spec.json"
+  spec.write_text(json.dumps({"tables": {"customers": {"rows": 2, "columns": {"id": {"method": "pk"}}}, "orders": {"rows": 2, "columns": {"id": {"method": "pk"}}}}}))
+  assert run(["generate", str(spec), "--out", str(out), "--format", "csv"]) == 0
+  console.flush()
+  assert sorted(p.name for p in out.iterdir()) == ["customers.csv", "orders.csv"]
+  expected = "".join(str(out / f"{t}.csv").replace("日本", r"\u65e5\u672c") + "\n" for t in ("customers", "orders"))
+  assert console.buffer.getvalue() == expected.encode("cp1252")
+
+
 def test_get_started_twice_yields_identical_bytes(tmp_path):
   run(["get-started", "kafka", "--out", str(tmp_path / "a")])
   run(["get-started", "kafka", "--out", str(tmp_path / "b")])
