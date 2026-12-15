@@ -363,6 +363,13 @@ def test_gen_distincts_prop_distribution():
     assert abs(actual_ratio - expected_ratio) < 0.05
 
 
+def test_gen_distincts_prop_types_the_column_by_the_values_it_can_draw():
+  result = NPCore.gen_distincts_prop(3, {1: 3, "a": 0}, rng=np.random.default_rng(1))
+  assert _values(result) == [1, 1, 1]
+  df = DataGenerator({"c": {"method": "weighted_choice", "weights": {1: 3, "a": 0}}}, seed=1).size(3).get_df()
+  assert df["c"].tolist() == [1, 1, 1]
+
+
 @pytest.mark.parametrize("distincts", [
     {"X": 1},
     {"A": 50, "B": 50},

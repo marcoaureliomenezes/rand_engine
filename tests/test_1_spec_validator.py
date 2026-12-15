@@ -1,7 +1,6 @@
 """The engine `check(spec, engine)` over the conformance corpus."""
 
 import ast
-import inspect
 import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
@@ -16,7 +15,6 @@ from rand_engine import DataGenerator, SparkGenerator
 from rand_engine.validators.catalog import METHOD_CATALOG
 from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
-from rand_engine.validators import spec_validator
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
 from tests.fixtures.f1_corpus_right import RIGHT
 from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, NATIVE_CASES, RULE_CASES, WRONG
@@ -132,7 +130,7 @@ def test_int32_overflow_names_int_type_and_int64_clears_it(engine):
         pyspark_or_skip()
     node = {"method": "integer", "min": 0, "max": 5_000_000_000}
     records = check({"a": node}, engine)
-    assert [("a.max" == r["path"], "int_type" in r["fix"]) for r in records] == [(True, True)]
+    assert [(r["path"], "int_type" in r["fix"]) for r in records] == [("a.max", True)]
     assert check({"a": {**node, "int_type": "int64"}}, engine) == []
 
 
@@ -332,9 +330,38 @@ def test_a_nullable_fk_is_accepted_on_numpy_and_refused_on_spark_while_the_anoma
         assert twin["code"] == "unknown_param" and twin["spark"] == "same"
 
 
-def test_the_refusal_rule_names_no_method():
-    source = inspect.getsource(spec_validator._excluded)
-    assert not [m for m in METHOD_CATALOG if f'"{m}"' in source or f"'{m}'" in source]
+REFUSED = {
+    "date": ("anomaly_rate", "anomaly_values"), "timestamp": ("anomaly_rate", "anomaly_values"), "decimal": ("anomaly_rate", "anomaly_values"),
+    "choice_map": ("null_rate", "anomaly_rate", "anomaly_values"), "weighted_choice_map": ("null_rate", "anomaly_rate", "anomaly_values"),
+    "choice_levels": ("null_rate", "anomaly_rate", "anomaly_values"), "compose": ("null_rate", "anomaly_rate", "anomaly_values"),
+    "pk": ("null_rate", "anomaly_rate", "anomaly_values", "apply"), "fk": ("anomaly_rate", "anomaly_values"),
+}
+
+
+@pytest.mark.parametrize("method, key", [(m, k) for m, keys in REFUSED.items() for k in keys])
+def test_the_refusal_rule_names_no_method(method, key):
+    base = next(c for c in RIGHT if len(c["spec"]) == 1 and next(iter(c["spec"].values()))["method"] == method)
+    node = next(iter(base["spec"].values()))
+    spec = {"c": {**node, key: [str] if key == "apply" else [1] if key == "anomaly_values" else 0.1}}
+    for engine in METHOD_CATALOG[method].engines:
+        if engine == "spark":
+            pyspark_or_skip()
+        assert ("unknown_param", "c", f"c.{key}") in triples(check(spec, engine, base["parents"]))
+
+
+def test_the_refused_pairs_table_is_the_catalogs():
+    assert REFUSED == {m: x.refuses for m, x in METHOD_CATALOG.items() if x.refuses}
+
+
+@pytest.mark.parametrize("weights", [{"a": "2", "b": 1}, {"a": None, "b": 1}, {"a": [1], "b": 1}])
+def test_a_wrong_type_weight_gets_one_message_that_names_no_type_the_value_lacks(weights):
+    (record,) = check({"c": {"method": "weighted_choice", "weights": weights}}, "numpy")
+    assert record["code"] == "wrong_type" and "bool" not in record["message"]
+
+
+def test_a_bool_weight_is_named_a_bool():
+    (record,) = check({"c": {"method": "weighted_choice", "weights": {"a": True, "b": 1}}}, "numpy")
+    assert "bool" in record["message"]
 
 
 GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate" and not c["parents"]]

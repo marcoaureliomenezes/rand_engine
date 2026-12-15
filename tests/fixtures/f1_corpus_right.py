@@ -207,7 +207,7 @@ RIGHT += [
     for i, weights in enumerate(SPARK_REFUSED_WEIGHTS)
 ]
 
-# D78.1: fractional weights validate on both engines, for `weighted_choice` and the pairs of `weighted_choice_map`; Spark's pool is the keys of positive weight
+# fractional weights validate on both engines, for `weighted_choice` and the pairs of `weighted_choice_map`; Spark's pool is the keys of positive weight
 FRACTIONAL_WEIGHTS = [{"a": 0.25, "b": 0.75}, {"a": 1, "b": 0.5}, {"a": 0, "b": 2.5}]
 RIGHT += [
     ok(f"fractional_weights_{i}", {"c": {"method": "weighted_choice", "weights": weights}}) for i, weights in enumerate(FRACTIONAL_WEIGHTS)
@@ -216,6 +216,9 @@ RIGHT += [
        {"c": {"method": "weighted_choice_map", "map": {"x": [["y", weights["a"]], ["z", weights["b"]]]}, "cols": ["x", "k"]}}, spark=no_spark("c"))
     for i, weights in enumerate(FRACTIONAL_WEIGHTS)
 ] + [
+    ok("weights_map_pairs_summing_finitely",
+       {"c": {"method": "weighted_choice_map", "map": {"A": [["x", 1e300], ["z", 1]], "B": [["y", 1e300]]}, "cols": ["x", "k"]}},
+       spark=no_spark("c")),
     ok("fractional_weights_spark_pool_of_three_types_refused",
        {"c": {"method": "weighted_choice", "weights": {1: 0.5, 2.5: 0.5, "x": 0.5}}}, spark=("out_of_domain", "c", "c.weights")),
     ok("weights_domain_spark_pool_ignores_a_zero_weight_key",

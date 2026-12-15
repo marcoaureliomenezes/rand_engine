@@ -548,7 +548,7 @@ SUGGESTION_CASES = [
     case("dm_pk_param", {"c": {"method": "pk", "strat": 1}}, "unknown_param", "c", "c.strat", did_you_mean="start"),
 ]
 
-# D78.1: a weight is a finite int or float, not a bool, not negative, one positive, a finite float64 sum; one rule for `weights` and the map pairs
+# a weight is a finite int or float, not a bool, not negative, one positive, a finite float64 sum; one rule for `weights` and the map pairs
 NAN, INF = float("nan"), float("inf")
 BAD_WEIGHTS = [
     ("bool", {"a": True, "b": 1}, "wrong_type"), ("text", {"a": "1", "b": 1}, "wrong_type"),
@@ -563,6 +563,9 @@ WEIGHT_CASES = [
 ] + [
     case(f"weights_domain_map_{name}", {"c": {**WCM, "map": {"x": [[k, w] for k, w in weights.items()]}}}, code, "c", "c.map", spark=no_spark("c"))
     for name, weights, code in BAD_WEIGHTS
+] + [
+    case("weights_domain_map_sum_beyond_float64_over_every_pair",
+         {"c": {**WCM, "map": {"A": [["x", 1e308], ["z", 1]], "B": [["y", 1e308]]}}}, "out_of_domain", "c", "c.map", spark=no_spark("c")),
 ]
 
 # pools of two types that NumPy refuses and Spark cannot write into one column either
