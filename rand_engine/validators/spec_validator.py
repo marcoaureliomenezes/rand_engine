@@ -193,14 +193,21 @@ def _float_lattice(node, method, path, add):
         _bad(add, path, "max", str(error))
 
 
-def _decimal_lattice(node, method, path, add):
+def _decimal_lattice(node, method, path, add, spark=False):
     a = _args(node, method, "min", "max", "scale")
     if a is None or not 0 <= a["scale"] <= 18 or not all(_finite(a[n]) for n in ("min", "max")):
         return  # another rule's record
     try:
         decimal_type(a["min"], a["max"], a["scale"])
+        low, high, wide = float_lattice_bounds(a["min"], a["max"], a["scale"])
+        if spark and wide:
+            raise ValueError(f"the lattice of min ({a['min']}) and max ({a['max']}) at scale={a['scale']} holds {high - low + 1} values, above 2**53")
     except ValueError as error:
         _bad(add, path, "max", str(error))
+
+
+def _decimal_lattice_spark(node, method, path, add):
+    _decimal_lattice(node, method, path, add, spark=True)
 
 
 def _date_bounds(node, method, path, add):
@@ -404,7 +411,7 @@ def _spark_pool_problem(pool):
 
 
 CHECKS = {f.__name__[1:]: f for f in (
-    _int_type_range, _float_lattice, _decimal_lattice, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
+    _int_type_range, _float_lattice, _decimal_lattice, _decimal_lattice_spark, _date_bounds, _date_directives, _pool_one_type, _weights, _map_pools, _map_weights, _map_levels,
     _compose_rules, _pk_rules, _pool,
 )}
 
