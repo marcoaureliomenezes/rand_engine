@@ -1255,14 +1255,14 @@ def _expressible(row) -> bool:
     param.enum is not None and value not in param.enum)
 
 
-def test_schema_accepts_every_valid_json_corpus_spec():
-  """The schema accepts each right row whose spec is JSON data."""
+def test_schema_accepts_a_right_json_corpus_spec_exactly_when_it_needs_no_parent_table():
+  """The schema accepts each right row whose spec is JSON data and holds no fk, and refuses the rows that need their `parents`."""
   from tests.fixtures.f1_corpus_right import RIGHT
 
   rows = _json_rows(RIGHT)
   assert len(rows) >= 73
   validator = jsonschema.Draft202012Validator(_schema())
-  assert [row["id"] for row in rows if not validator.is_valid(row["spec"])] == []
+  assert [row["id"] for row in rows if validator.is_valid(row["spec"]) != (not row["parents"])] == []
 
 
 def test_schema_refuses_every_wrong_json_corpus_spec_whose_code_it_can_express():
