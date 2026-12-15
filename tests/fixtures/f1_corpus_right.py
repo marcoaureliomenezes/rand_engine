@@ -213,3 +213,23 @@ RIGHT += [
     ok("weights_domain_spark_pool_ignores_a_zero_weight_key",
        {"c": {"method": "weighted_choice", "weights": {1: 0.5, 2: 0.5, "x": 0}}}),
 ]
+
+# the right rows of epoch_seconds again for `date` and `timestamp`, then `decimal` and `null_rate` on the three; NumPy only
+RIGHT += [
+    ok(f"{r['id']}_{method}", {name: {**body, "method": method} for name, body in r["spec"].items()}, spark=no_spark(next(iter(r["spec"]))))
+    for r in RIGHT
+    if all(body.get("method") == "epoch_seconds" for body in r["spec"].values())
+    for method in ("date", "timestamp")
+] + [
+    ok("decimal", {"d": {"method": "decimal", "min": 0, "max": 1000, "scale": 2}}, spark=no_spark("d")),
+    ok("decimal_default_scale", {"d": {"method": "decimal", "min": -0.05, "max": 0.09}}, spark=no_spark("d")),
+    ok("decimal_scale_0", {"d": {"method": "decimal", "min": 0, "max": 10**18 - 1, "scale": 0}}, spark=no_spark("d")),
+    ok("decimal_scale_18", {"d": {"method": "decimal", "min": 0, "max": 0.5, "scale": 18}}, spark=no_spark("d")),
+    ok("decimal_precision_18", {"d": {"method": "decimal", "min": 0, "max": 10**15, "scale": 2}}, spark=no_spark("d")),
+    ok("decimal_point_interval", {"d": {"method": "decimal", "min": 1.25, "max": 1.25, "scale": 2}}, spark=no_spark("d")),
+] + [
+    ok(f"{method}_null_rate", {"d": {**body, "null_rate": 0.2}}, spark=no_spark("d"))
+    for method, body in [("date", {"method": "date", "start": "2020-01-01", "end": "2021-01-01"}),
+                         ("timestamp", {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"}),
+                         ("decimal", {"method": "decimal", "min": 0, "max": 9})]
+]

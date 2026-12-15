@@ -17,7 +17,7 @@ from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
 from tests.fixtures.f1_corpus_right import RIGHT
-from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, RULE_CASES, WRONG
+from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, NATIVE_CASES, RULE_CASES, WRONG
 
 LEDGER_BUGS = {
     "validator-accepts-aware-date-bounds", "validator-warnings-raised-as-errors",
@@ -67,6 +67,7 @@ def test_codes_are_the_eighteen_members():
 def test_corpus_holds_the_probe_specs_and_the_ledger_repros():
     assert len(FIXTURE_CASES) == 14
     assert len(AUDIT_CASES) == 20
+    assert len(NATIVE_CASES) == 29
     ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
     assert ledger == LEDGER_BUGS
     assert all(c["bug"] for c in LEDGER_CASES)
@@ -91,6 +92,8 @@ RECORD_COUNTS = {
     "exponential_decimals_text": 2, "lognormal_mean_text": 3, "lognormal_std_text": 3, "lognormal_decimals_text": 3,
     "anomaly_rate_above_one": 2, "dm_param_beside_a_non_string_name": 2, "three_defects_wrong_type": 3,
     "three_defects_missing_param": 3, "three_defects_renamed": 3,
+    "lg_aware_date_bounds_date": 2, "lg_aware_date_bounds_timestamp": 2, "date_takes_no_anomaly_rate": 2,
+    "timestamp_takes_no_anomaly_rate": 2, "decimal_takes_no_anomaly_rate": 2,
 }
 
 

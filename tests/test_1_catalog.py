@@ -18,7 +18,7 @@ SKIP = {"cls", "size", "rng"}
 NAMES = {
     "integer", "float", "normal", "boolean", "digit_string", "epoch_seconds", "exponential", "lognormal",
     "poisson", "zipf", "constant", "uuid4", "choice", "weighted_choice", "date_text", "choice_map",
-    "weighted_choice_map", "choice_levels", "compose", "pk", "fk",
+    "weighted_choice_map", "choice_levels", "compose", "pk", "fk", "date", "timestamp", "decimal",
 }
 
 GEN = {
@@ -28,6 +28,7 @@ GEN = {
     "uuid4": "gen_uuid4", "choice": "gen_distincts", "weighted_choice": "gen_distincts_prop",
     "date_text": "gen_dates", "choice_map": "gen_distincts_map", "weighted_choice_map": "gen_distincts_map_prop",
     "choice_levels": "gen_distincts_multi_map", "compose": "gen_complex_distincts", "pk": "gen_pk", "fk": "gen_fk",
+    "date": "gen_date", "timestamp": "gen_timestamp", "decimal": "gen_decimal",
 }
 
 # the only parameters whose gen_* argument name differs from the flat name
@@ -67,7 +68,7 @@ def _gen_params(method):
     return {n: p for n, p in sig.parameters.items() if n not in SKIP}
 
 
-def test_catalog_holds_exactly_the_twenty_one_methods():
+def test_catalog_holds_exactly_the_twenty_four_methods():
     assert set(METHOD_CATALOG) == NAMES
 
 
@@ -135,7 +136,29 @@ def test_optional_parameters_of_the_ordinary_methods_have_their_signature_defaul
         ("date_text", "date_format"): "%Y-%m-%d", ("exponential", "scale"): 1.0, ("exponential", "decimals"): 2,
         ("lognormal", "mean"): 0.0, ("lognormal", "std"): 1.0, ("lognormal", "decimals"): 2,
         ("poisson", "mean"): 1.0, ("zipf", "exponent"): 2.0, ("compose", "pattern"): "x.x.x-x", ("compose", "slot"): "x",
+        ("date", "date_format"): "%Y-%m-%d", ("timestamp", "date_format"): "%Y-%m-%d", ("decimal", "scale"): 2,
     }
+
+
+def test_date_timestamp_and_decimal_hold_exactly_their_parameters_and_run_on_numpy_only():
+    shape = lambda name: {p.name: (p.type, p.required) for p in METHOD_CATALOG[name].params}
+    dates = {"start": (str, True), "end": (str, True), "date_format": (str, False)}
+    assert shape("date") == shape("timestamp") == dates
+    assert shape("decimal") == {"min": ((int, float), True), "max": ((int, float), True), "scale": (int, False)}
+    for name in ("date", "timestamp", "decimal"):
+        assert METHOD_CATALOG[name].engines == ("numpy",)
+        assert METHOD_CATALOG[name].refuses == ("anomaly_rate", "anomaly_values")
+    assert METHOD_CATALOG["date"].checks == METHOD_CATALOG["timestamp"].checks == ("date_bounds",)
+
+
+def test_out_of_date_timestamp_and_decimal_is_their_arrow_type():
+    out = lambda column: METHOD_CATALOG[column["method"]].out(column)
+    assert out({"method": "date", "start": "2020-01-01", "end": "2021-01-01"}) == (pa.date32(),)
+    assert out({"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"}) == (pa.timestamp("us", tz="UTC"),)
+    assert out({"method": "decimal", "min": 0, "max": 1000}) == (pa.decimal128(6, 2),)
+    assert out({"method": "decimal", "min": -0.05, "max": 0.09}) == (pa.decimal128(2, 2),)
+    assert out({"method": "decimal", "min": 0, "max": 10**15}) == (pa.decimal128(18, 2),)
+    assert out({"method": "decimal", "min": 0, "max": 5, "scale": 18}) == (pa.decimal128(18, 18),)
 
 
 def test_spark_overlay_holds_only_the_listed_differences():

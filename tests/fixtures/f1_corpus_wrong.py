@@ -576,3 +576,34 @@ SPARK_MIXED_CASES = [
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
          + SPARK_INFERENCE_CASES + NAME_CASES + PK_CASES + FK_CASES + HAND_FORM_CASES + MAP_CASES + INT_RANGE_CASES + DATE_CASES
          + WEIGHT_CASES + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES)
+
+# every row of epoch_seconds' date bounds again for `date` and `timestamp`: the same code and path, NumPy only; then `decimal` and the refused modifiers
+DEC = {"method": "decimal", "min": 0, "max": 1}
+BODIES = {"date": {"method": "date", "start": "2020-01-01", "end": "2021-01-01"},
+          "timestamp": {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"}, "decimal": DEC}
+NATIVE_CASES = [
+    case(f"{c['id']}_{method}", {name: {**body, "method": method} for name, body in c["spec"].items()}, c["code"], c["column"], c["path"],
+         spark=no_spark(c["column"]))
+    for c in WRONG
+    if isinstance(c["spec"], dict) and c["spec"] and all(isinstance(b, dict) and b.get("method") == "epoch_seconds" for b in c["spec"].values())
+    for method in ("date", "timestamp")
+] + [
+    case(f"decimal_scale_{label}", {"c": {**DEC, "scale": scale}}, code, "c", "c.scale", spark=no_spark("c"))
+    for label, scale, code in [("19", 19, "out_of_domain"), ("minus_1", -1, "out_of_domain"),
+                               ("fraction", 1.5, "wrong_type"), ("bool", True, "wrong_type")]
+] + [
+    case("decimal_precision_20", {"c": {"method": "decimal", "min": 0, "max": 10**17, "scale": 2}}, "out_of_domain", "c", "c.max",
+         spark=no_spark("c")),
+    case("decimal_lattice_empty", {"c": {"method": "decimal", "min": 0.001, "max": 0.009, "scale": 2}}, "out_of_domain", "c", "c.max",
+         spark=no_spark("c")),
+    case("decimal_min_above_max", {"c": {"method": "decimal", "min": 10, "max": 0}}, "out_of_domain", "c", "c.max", spark=no_spark("c")),
+] + [
+    case(f"{method}_takes_no_anomaly_rate", {"c": {**body, "anomaly_rate": 0.5, "anomaly_values": [99]}}, "unknown_param", "c",
+         "c.anomaly_rate", spark=no_spark("c"))
+    for method, body in BODIES.items()
+] + [
+    case(f"{method}_takes_no_anomaly_values", {"c": {**body, "anomaly_values": [99]}}, "unknown_param", "c", "c.anomaly_values",
+         spark=no_spark("c"))
+    for method, body in BODIES.items()
+]
+WRONG += NATIVE_CASES
