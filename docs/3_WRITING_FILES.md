@@ -44,7 +44,7 @@ assert len(os.listdir("out/clients_json")) == 4
 
 - A column holding mixed types (e.g. ints and strings in one object column) raises
   `RandEngineError` naming the column for `csv` and `parquet`.
-- Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
+- Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column except `decimal`: a `decimal` column reads back as `Decimal` objects (dtype `object`) with the default read, and as `decimal128(p, scale)[pyarrow]` with `pd.read_parquet(..., dtype_backend="pyarrow")`. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
 - A `date`, `timestamp` or `decimal` column the library generates is written by `csv`, `json` and `sqlite` in one text form: `2024-01-02` for a date, `2024-01-02T03:04:05Z` for a timestamp (whole seconds, UTC), and `12.30` for a decimal with `scale` 2 (`17` at `scale` 0). A timestamp batch that holds a sub-second value gets six fraction digits for every row of that batch (`2024-01-02T03:04:05.000000Z`); a batch is one `maxRowsPerBatch` chunk, or the whole file without it. Any other type, a decimal of precision above 18 included, is written as it is. A null is an empty CSV field, JSON `null` and SQLite `NULL`. `parquet` keeps the native types.
 - Three refusals, each a `RandEngineError` raised before anything is written or deleted:
   - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
@@ -74,13 +74,13 @@ Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spa
   the `size` rows. The batch writer stages every new file beside the destination, then moves the
   parts in.
 - `mode("overwrite")` (the default) removes the regular files the folder owned before, after the new
-  parts are in: the `part_<8 hex>-<4 hex>-<4 hex>.<ext>` files of the same extension. A foreign file,
+  parts are in: the `part_<8 hex>-<4 hex>-<4 hex>.<ext>` and `part-<uuid>.<ext>` files of the same extension, whichever writer wrote them. A foreign file,
   a subfolder, a link and a part of another extension stay. A symlinked folder is written into only while its target is on the same filesystem as the staging folder beside the link; on another filesystem the first move raises `OSError` and the target keeps what it held.
 - `mode("append")` adds the new parts and removes nothing.
 - A single-file overwrite replaces the file in one step.
 - A part that fails to move in removes the parts already moved, then raises, so the folder holds what
-  it held before; a destination that did not exist is left as an empty folder. Two cases are not atomic (stated from the batch writer's code): a process killed
-  after the parts are moved in and before the old ones are removed leaves old and new parts side by
+  it held before; a destination that did not exist is left as an empty folder. Two cases are not atomic: a process killed
+  while the parts are moved in, or before the old ones are removed, leaves old and new parts side by
   side, and can leave a hidden `.<name>.<random>.staging` folder beside the destination; a failure
   raised while the old parts are removed leaves them beside the new ones.
 - A final file has one schema: with `maxRowsPerBatch` every batch of a file must produce the same

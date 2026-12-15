@@ -141,7 +141,7 @@ else:
 
 Writers change in 1.0 too. `mode()` accepts only `"overwrite"` and `"append"`: 0.8 stored any value
 without checking it, and SQLite alone refused a wrong one. An overwrite of a `numFiles` folder now
-removes only the part files the folder owned, where 0.8 replaced the whole folder; other entries
+removes only the part files the folder owned, where 0.8 swapped in a new folder for a `numFiles` overwrite and removed every entry of a stream folder in place; other entries
 stay. A part that fails to move in leaves the folder as it was.
 
 The seed contract changes once in 1.0. Each column draws from its own random streams, keyed by
@@ -161,7 +161,7 @@ Chunked generation is invariant for these methods: `integer`, `digit_string`, `f
 `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `date`, `timestamp`, `decimal`, `exponential`, `lognormal`,
 `constant` and `uuid4`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
 of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
-and files written with `maxRowsPerBatch` read back equal to `get_df`. The guarantee does not cover
+and files written with `maxRowsPerBatch` read back equal to `get_df` in values. The guarantee does not cover
 `poisson`, `zipf`, `choice_map`, `weighted_choice_map`, `choice_levels` or `compose`.
 
 ### fk: the dataset form
@@ -218,7 +218,7 @@ rand-engine generate columns.json --out DIR
 rand-engine: error: a column map needs --rows
 ```
 
-A column map without `--rows` exits 2 whether or not it holds a defect, a map with a column named `tables` included. A non-empty object without a `tables` key is read as a column map, so a dataset whose key is misspelled gets the `--rows` message. A document that is not a column map, such as a dataset with a defect or a JSON list, exits 1 with its records.
+A column map without `--rows` exits 2 whether or not it holds a defect; a column named `tables` in it exits 2 when its object holds a `method`, and a `tables` object without one exits 1 with its records. A non-empty object without a `tables` key is read as a column map, so a dataset whose key is misspelled gets the `--rows` message. A document that is not a column map, such as a dataset with a defect or a JSON list, exits 1 with its records.
 
 ### Error codes
 

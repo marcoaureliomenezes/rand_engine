@@ -117,7 +117,7 @@ engines, naming the supported set. A repeated directive is accepted and each occ
 
 A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails validation, naming the column.
 
-`date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of its larger bound at that `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
+`date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of its larger bound at that `scale`, and never less than `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, `max` 0.05 at `scale` 2 gives `decimal128(2, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
 
 CSV, JSON lines, SQLite and `stream_dict` write one text form for them: `2024-01-02` for a `date`, `2024-01-02T03:04:05Z` for a `timestamp`, and `12.30` for a `decimal` at `scale` 2. Parquet keeps the native types.
 
@@ -194,12 +194,11 @@ for bad in ({"method": "float", "min": 0, "max": 1, "decimals": 309},
 
 ### Null and anomaly rates
 
-Any single-column NumPy-engine method may carry `null_rate` (share of rows set to null) and `anomaly_rate` (share
+Each NumPy method except `pk`, `fk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` may carry `null_rate` (share of rows set to null), and, except on `date`, `timestamp` and `decimal`, `anomaly_rate` (share
 replaced by a draw from `anomaly_values`, a non-empty list of scalars required when the rate is
 above 0). Both are in [0, 1]; anomalies apply first, then nulls. Anomaly values that the column's dtype
 cannot keep are refused at construction (`SpecValidationError`) for a column with no embedded transformers;
-at generation, after the embedded and global transformers, they raise `RandEngineError` for any column. `pk`, `fk` and the multi-column methods
-(`choice_map`, `weighted_choice_map`, `choice_levels`, `compose`) refuse them, and so does SparkGenerator.
+at generation, after the embedded and global transformers, they raise `RandEngineError` for any column. `date`, `timestamp` and `decimal` take `null_rate` and refuse the anomaly keys. `pk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` refuse both keys, and `fk` refuses the anomaly keys and takes `null_rate` only in `DataGenerator.from_dataset`. SparkGenerator refuses both keys.
 
 ```python
 spec = {

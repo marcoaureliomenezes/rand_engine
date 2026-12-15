@@ -108,7 +108,7 @@ of naive `datetime64` values in the session time zone: a UTC instant of `03:04:0
 
 A Spark `decimal` draws on the 2**53 carrier, so its lattice may hold at most 2**53 values:
 `(max − min) × 10**scale + 1` ≤ 2**53. At `scale` 0 a span of 2**53 − 1 is accepted and 2**53 is
-refused; at `scale` 2 a `max` of `90071992547409` is accepted and `90071992547410` is refused. A
+refused; at `scale` 2 with `min` 0, a `max` of `90071992547409` is accepted and `90071992547410` is refused. A
 span past the limit gets `out_of_domain` at `<column>.max`, with the message `the lattice of min
 (…) and max (…) at scale=… holds … values, above 2**53` and the fix `change max`. A narrow range
 keeps full precision: `min` 9999999999999998 and `max` 9999999999999999 at `scale` 2 give
