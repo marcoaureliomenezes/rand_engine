@@ -504,6 +504,52 @@ def test_generate_column_map_stem_refused_by_the_name_rule(name, tmp_path, capsy
   assert not (tmp_path / "out").exists()
 
 
+def name_records(stem):
+  from rand_engine.validators.dataset import check_dataset
+  doc = {"tables": {stem: {"rows": 1, "columns": {"id": PK}}}}
+  return [r for r in check_dataset(doc, "numpy") if r["path"] == f"tables.{stem}"]
+
+
+@pytest.mark.parametrize("name", ["CON.json", "con.json", "orders.v2.json"])
+def test_generate_column_map_stem_prints_the_record_the_dataset_check_gives_that_table_name(name, tmp_path, capsys):
+  from rand_engine.validators.exceptions import SpecValidationError
+  spec = write_doc(tmp_path, COLUMN_MAP, name)
+  assert run(["generate", str(spec), "--out", str(tmp_path / "out"), "--rows", "2"]) == 1
+  records = name_records(spec.stem)
+  assert len(records) == 1
+  assert refusal(capsys) == str(SpecValidationError(records)).splitlines()
+  assert not (tmp_path / "out").exists()
+
+
+def test_a_device_stem_and_an_alphabet_stem_are_refused_with_different_fixes():
+  assert name_records("CON")[0]["fix"] != name_records("orders.v2")[0]["fix"]
+
+
+@pytest.mark.parametrize("doc", [[1, 2], None, {}, {"tables": []}])
+def test_generate_non_dataset_document_without_rows_exits_1_with_the_records_of_check(doc, tmp_path, capsys):
+  from rand_engine.validators.dataset import check_dataset
+  from rand_engine.validators.exceptions import SpecValidationError
+  assert generate(tmp_path, doc) == 1
+  records = check_dataset(doc, "numpy")
+  assert records
+  assert refusal(capsys) == str(SpecValidationError(records)).splitlines()
+  assert not (tmp_path / "out").exists()
+
+
+def test_generate_valid_column_map_without_rows_still_exits_2(tmp_path):
+  assert generate(tmp_path, COLUMN_MAP) == 2
+  assert not (tmp_path / "out").exists()
+
+
+def test_generate_file_of_invalid_utf8_bytes_exits_1_with_one_error_line(tmp_path, capsys):
+  bad = tmp_path / "bad.json"
+  bad.write_bytes(b'{"tables": \xff\xfe}')
+  assert run(["generate", str(bad), "--out", str(tmp_path / "out")]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error:")
+  assert not (tmp_path / "out").exists()
+
+
 def test_generate_refused_dataset_exits_1_writes_no_file_and_prints_one_line_per_record(tmp_path, capsys):
   from rand_engine import DataGenerator
   from rand_engine.validators.exceptions import SpecValidationError
