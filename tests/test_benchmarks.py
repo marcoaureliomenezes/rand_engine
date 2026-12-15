@@ -71,8 +71,9 @@ def test_modifier_benchmark_inventory_is_literal():
       "anomaly_rate": 0.1,
       "anomaly_values": [-1],
     },
+    "fk_null_rate": {"method": "fk", "null_rate": 0.1},
   }
-  assert getattr(speed, "MODIFIER_LIMIT", None) == {"null_rate": 1.75, "anomaly_rate": 2.5}
+  assert getattr(speed, "MODIFIER_LIMIT", None) == {"null_rate": 1.75, "anomaly_rate": 2.5, "fk_null_rate": 1.75}
 
 
 def mod_records(null_s, anomaly_s):
@@ -88,6 +89,28 @@ def test_modifier_overhead_passes_at_its_limit_times_the_unmodified_column_and_f
   assert speed.compare_modifiers(mod_records(5.5, 7.0)) == []
   assert speed.compare_modifiers(mod_records(5.501, 7.0)) == [("null_rate", 10**4)]
   assert speed.compare_modifiers(mod_records(5.5, 7.001)) == [("anomaly_rate", 10**4)]
+
+
+@pytest.mark.parametrize("null_s, flagged", [(5.5, []), (5.501, [("fk_null_rate", 10**4)])])
+def test_a_nullable_fk_is_flagged_only_over_its_limit_times_the_unmodified_fk(null_s, flagged):
+  records = [{"method": "fk", "rows": 10**4, "get_df_s": 2.0},
+             {"modifier": "fk_null_rate", "method": "fk", "rows": 10**4, "get_df_s": null_s}]
+  assert speed.compare_modifiers(records) == flagged
+
+
+def test_serve_gives_the_fk_row_its_modifier_fields_on_the_fk_column(monkeypatch):
+  built = []
+
+  class Stub:
+    @classmethod
+    def from_dataset(cls, doc, table, seed=None):
+      built.append((doc["tables"]["c"]["columns"]["c"], seed))
+      return cls()
+    def get_df(self): return None
+
+  monkeypatch.setattr("rand_engine.main.data_generator.DataGenerator", Stub)
+  assert speed.serve({"row": "fk", "rows": 1000, "modifier": "fk_null_rate"})["s"] >= 0
+  assert built == [({"method": "fk", "references": "p.k", "null_rate": 0.1}, 42)]
 
 
 def test_official_run_exits_non_zero_naming_the_modifier_over_the_unmodified_column(tmp_path):
@@ -371,7 +394,8 @@ def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(c
 
 UNRECORDED = frozenset({("date_text_time", 10**6), ("date_text_time", 10**7),
                         ("date", 10**6), ("date", 10**7), ("timestamp", 10**6), ("timestamp", 10**7),
-                        ("decimal", 10**6), ("decimal", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
+                        ("decimal", 10**6), ("decimal", 10**7),
+                        ("fk_null_rate", 10**6), ("fk_null_rate", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
 
 
 def inventory():
