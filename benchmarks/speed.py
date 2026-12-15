@@ -90,7 +90,7 @@ def method_of(row): return VARIANTS.get(row, {}).get("method", row)
 
 
 def fields(modifier):
-  return {k: v for k, v in MODIFIERS.get(modifier, {}).items() if k != "method"}
+  return {k: v for k, v in (MODIFIERS[modifier] if modifier else {}).items() if k != "method"}
 
 
 def column(row, modifier=None):
@@ -110,7 +110,7 @@ def fk_row(DataGenerator, rows, modifier=None):
   """The fk row's (generator, column): one 1000-row parent, `rows` child rows, built the way this tree accepts."""
   # ponytail: the hand branch lives only while a compared base tree lacks from_dataset; delete it once the base tree has it
   if not hasattr(DataGenerator, "from_dataset"):
-    col = column("fk", modifier)
+    col = column("fk")
     return DataGenerator({"c": col}, seed=42).size(rows), col
   from rand_engine.validators.dataset import compile_table
   doc = {"tables": {"p": {"rows": SAMPLE_KWARGS["fk"]["parent_size"], "columns": {"k": PK}},
