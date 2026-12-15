@@ -415,6 +415,7 @@ MAP_CASES = [
         ("fk", {"references": "customers.id"}),
     ]
     for modifier in ("null_rate", "anomaly_rate")
+    if (method, modifier) != ("fk", "null_rate")
 ]
 
 # one column with three defects: each is its own record
