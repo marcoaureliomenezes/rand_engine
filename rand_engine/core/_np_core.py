@@ -282,6 +282,19 @@ class NPCore:
   
 
   @classmethod
+  def gen_date(cls, size: int, start: str, end: str, date_format: str = "%Y-%m-%d", *, rng: np.random.Generator) -> pa.Array:
+    """The `gen_unix_timestamps` draw as UTC days since 1970-01-01, an Arrow `date32` view of the day numbers."""
+    days = cls.gen_unix_timestamps(size, start, end, date_format, rng=rng) // 86400
+    return pa.array(days.astype(np.int32)).view(pa.date32())
+
+
+  @classmethod
+  def gen_timestamp(cls, size: int, start: str, end: str, date_format: str = "%Y-%m-%d", *, rng: np.random.Generator) -> pa.Array:
+    """The `gen_unix_timestamps` draw as whole-second UTC instants, an Arrow `timestamp[us, tz=UTC]` view of the microseconds."""
+    return pa.array(cls.gen_unix_timestamps(size, start, end, date_format, rng=rng) * 10**6).view(pa.timestamp("us", tz="UTC"))
+
+
+  @classmethod
   def gen_dates(cls, size: int, start: str, end: str, date_format: str = "%Y-%m-%d", *, rng: np.random.Generator) -> pa.Array | pa.ChunkedArray:
     """Random UTC timestamps between start and end, formatted by date_format, as Arrow text (pa.string())."""
     ts = cls.gen_unix_timestamps(size, start, end, date_format, rng=rng)

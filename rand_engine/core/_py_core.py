@@ -81,6 +81,8 @@ METHODS = {
   "uuid4": NPCore.gen_uuid4,
   "boolean": NPCore.gen_booleans,
   "date_text": NPCore.gen_dates,
+  "date": NPCore.gen_date,
+  "timestamp": NPCore.gen_timestamp,
   "choice_map": PyCore.gen_distincts_map,
   "choice_levels": PyCore.gen_distincts_multi_map,
   "weighted_choice_map": PyCore.gen_distincts_map_prop,

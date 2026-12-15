@@ -169,6 +169,10 @@ METHOD_CATALOG: dict[str, Method] = dict([
        {"weights": {"mobile": 70, "desktop": 30}}, BOTH, spark={"checks": {"pool": None}}, checks=("weights",), summary="weighted pick from a dict"),
     _m("date_text", _gdt, [_p(_gdt, "start", str), _p(_gdt, "end", str), _p(_gdt, "date_format", str)],
        _fixed(pa.string()), {"start": "1970-01-01", "end": "2023-01-01"}, BOTH, checks=("date_directives", "date_bounds"), summary="date strings"),
+    *(_m(name, gen, [_p(gen, "start", str), _p(gen, "end", str), _p(gen, "date_format", str)], _fixed(arrow), {"start": "1970-01-01", "end": "2023-01-01"},
+         NUMPY, refuses=NO_MODIFIERS[1:], checks=("date_bounds",), summary=summary)
+      for name, gen, arrow, summary in [("date", NPCore.gen_date, pa.date32(), "UTC days"),
+                                         ("timestamp", NPCore.gen_timestamp, pa.timestamp("us", tz="UTC"), "UTC instants, whole seconds")]),
     _m("choice_map", _gm, [_p(_gm, "map", dict, "distincts")], _map_out, {"map": {"smartphone": ["android", "ios"]}, "cols": ["device", "os"]},
        NUMPY, checks=("map_pools",), **MAP_CORRELATED, summary="correlated key/value columns"),
     _m("weighted_choice_map", _gmw, [_p(_gmw, "map", dict, "distincts")], _weighted_map_out,
