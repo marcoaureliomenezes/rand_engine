@@ -2,6 +2,7 @@
 import calendar
 import time
 import zlib
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 import numpy as np
 import pyarrow as pa
 from rand_engine.core._py_core import METHODS
@@ -18,6 +19,9 @@ CHUNK_INVARIANT = {
   "weighted_choice": {"weights": {"gold": 10, "silver": 30, "bronze": 60}},
   "epoch_seconds": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
   "date_text": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "date": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "timestamp": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "decimal": {"min": 0, "max": 10**6, "scale": 2},
   "exponential": {"scale": 1.0, "decimals": 2},
   "lognormal": {"mean": 0.0, "std": 1.0, "decimals": 2},
   "constant": {"value": "fixed"},
@@ -53,6 +57,18 @@ def epoch_draw(seed: int, key, n: int, start: str, end: str) -> np.ndarray:
   """The n epoch seconds of an `epoch_seconds` column with `%Y-%m-%d` bounds: uniform integers on [start, end) from the key's values stream."""
   lo, hi = (calendar.timegm(time.strptime(day, "%Y-%m-%d")) for day in (start, end))
   return streams(seed, key)[0].integers(lo, hi, n, dtype=np.int64)
+
+
+def decimal_values(rng: np.random.Generator, n: int, low, high, scale: int) -> list[Decimal]:
+  """The n values of a `decimal` column: lattice integers k between the bounds' shortest decimal texts scaled by 10**scale (low rounded up, high down),
+  drawn inclusive of both ends by `rng.integers(k_low, k_high, n, dtype=int64, endpoint=True)`, each value `k * 10**-scale` as a Decimal."""
+  k_low, k_high = (int(Decimal(str(x)).scaleb(scale).to_integral_value(r)) for x, r in ((low, ROUND_CEILING), (high, ROUND_FLOOR)))
+  return [Decimal(int(k)).scaleb(-scale) for k in rng.integers(k_low, k_high, n, dtype=np.int64, endpoint=True)]
+
+
+def decimal_draw(seed: int, key, n: int, low, high, scale: int) -> list[Decimal]:
+  """The `decimal_values` of the key's values stream."""
+  return decimal_values(streams(seed, key)[0], n, low, high, scale)
 
 
 def null_rows(seed: int, key, n: int, rate: float) -> np.ndarray:

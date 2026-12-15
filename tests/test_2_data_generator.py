@@ -584,6 +584,9 @@ GOLDEN_SHA256 = {
   "choice_levels": "6893a18e8c5a87f41acb03b2aed49f5ee0b2bbfaa3ed0ed87e52a22330be60bf",
   "weighted_choice_map": "43cd6da0cc5435a6d4461f9a7ba71bcc6979b0cb21351418ad92143444e99b4c",
   "compose": "fe22a4b0de1de76063f4e1c8d07fd6b2662fffd158c5f1303373615245c3236c",
+  "date": "59b84bdd683f070af6da592de115ab2a27c6870a04a3eb5c5a24863fc61b5b23",
+  "timestamp": "6714267cfa92642fd91d367b250cab16aed17994a65af6098737b5b5ebdb767d",
+  "decimal": "b9f7408855a568a57b165b1675da4d730df5f348deb587151dda54bfdfabaf7b",
 }
 
 
@@ -599,7 +602,7 @@ def test_golden_seeded_output(method):
   import json
   from benchmarks.speed import column
   df = DataGenerator({"c": column(method)}, seed=42).size(10**3).get_df()
-  assert hashlib.sha256(json.dumps(df.to_dict("list")).encode()).hexdigest() == GOLDEN_SHA256[method]
+  assert hashlib.sha256(json.dumps(df.to_dict("list"), default=str).encode()).hexdigest() == GOLDEN_SHA256[method]
 
 
 def test_golden_multi_column_draw_order():
@@ -903,3 +906,16 @@ def test_date_and_timestamp_columns_have_arrow_dtypes_and_null_rate_gives_pd_na(
     assert mask.any() and nulled.isna().tolist() == mask.tolist()
     assert all(v is pd.NA for v in nulled[mask])
     assert [v for v, m in zip(pa.array(nulled).cast(unit).to_pylist(), mask) if not m] == [v for v, m in zip(expected, mask) if not m]
+
+
+@pytest.mark.parametrize("seed", [1, 42])
+def test_decimal_column_is_decimal128_on_the_oracle_lattice_and_null_rate_gives_pd_na(seed):
+  spec = {"c": {"method": "decimal", "min": 0, "max": 1000, "scale": 2}}
+  df = DataGenerator(spec, seed=seed).size(10**4).get_df()
+  assert df["c"].dtype == pd.ArrowDtype(pa.decimal128(6, 2))
+  expected = oracle.decimal_draw(seed, "c", 10**4, 0, 1000, 2)
+  assert df["c"].tolist() == expected
+  nulled = DataGenerator({"c": {**spec["c"], "null_rate": 0.2}}, seed=seed).size(10**4).get_df()["c"]
+  mask = oracle.null_rows(seed, "c", 10**4, 0.2)
+  assert mask.any() and nulled.isna().tolist() == mask.tolist() and all(v is pd.NA for v in nulled[mask])
+  assert [v for v, m in zip(nulled, mask) if not m] == [v for v, m in zip(expected, mask) if not m]

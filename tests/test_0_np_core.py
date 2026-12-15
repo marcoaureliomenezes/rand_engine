@@ -17,6 +17,7 @@ from rand_engine.validators.exceptions import ColumnGenerationError
 RNG = np.random.default_rng(0)
 from tests.conftest import natural_datetime_unit
 from tests.fixtures.f1_data_generator_specs_right import default_size
+from tests.fixtures import f2_seed_oracle as oracle
 from tests.fixtures.f2_seed_oracle import alias_oracle
 
 
@@ -196,6 +197,34 @@ def test_gen_date_and_gen_timestamp_are_the_arrow_form_of_the_epoch_seconds_draw
 def test_gen_date_and_gen_timestamp_of_size_zero_keep_their_type(gen, type):
   result = getattr(NPCore, gen)(0, "2020-01-01", "2021-01-01", rng=np.random.default_rng(0))
   assert len(result) == 0 and result.type == type
+
+
+def _decimals(size, min, max, scale=2, seed=7):
+  return NPCore.gen_decimal(size, min, max, scale, rng=np.random.default_rng(seed))
+
+
+@pytest.mark.parametrize("min, max, precision", [(0, 1000, 6), (-0.05, 0.09, 2)])
+def test_gen_decimal_type_is_decimal128_of_the_derived_precision_and_values_are_the_oracle_lattice(min, max, precision):
+  result = _decimals(1000, min, max)
+  assert isinstance(result, pa.Array) and result.type == pa.decimal128(precision, 2)
+  values = result.to_pylist()
+  assert values == oracle.decimal_values(np.random.default_rng(7), 1000, min, max, 2)
+  assert all(isinstance(v, Decimal) and v.as_tuple().exponent == -2 and Decimal(str(min)) <= v <= Decimal(str(max)) for v in values)
+
+
+def test_gen_decimal_reaches_both_inclusive_ends_and_no_other_value():
+  assert set(_decimals(10**4, 0, 0.03).to_pylist()) == {Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")}
+
+
+def test_gen_decimal_beyond_float64_spacing_keeps_every_hundredth_and_gives_precision_18():
+  result = _decimals(10**4, 0, 10**15)
+  assert result.type == pa.decimal128(18, 2)
+  assert len({v % 1 for v in result.to_pylist()}) > 8
+
+
+def test_gen_decimal_of_size_zero_keeps_its_type():
+  result = _decimals(0, 0, 1000)
+  assert len(result) == 0 and result.type == pa.decimal128(6, 2)
 
 
 def test_gen_dates(default_size):
