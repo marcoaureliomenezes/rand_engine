@@ -769,7 +769,7 @@ def test_cannot_generate_from_the_first_level_draw_names_born_before_and_the_cor
   assert "born_before" in str(record["fix"]) and "anomaly_values" not in str(record["fix"])
   corrected = copy.deepcopy(FK_NO_PARENT_AT_ROW_0)
   corrected["tables"]["child"]["columns"]["parent_id"]["born_before"]["parent_start"] = 0
-  assert len(DataGenerator.from_dataset(corrected, "child", seed=1).size(3).get_df()) == 3
+  assert len(DataGenerator.from_dataset(corrected, "child", seed=1).get_df()) == 10
 
 
 def _records(error):
