@@ -245,6 +245,53 @@ def test_spark_date_bounds_generate_within_the_numpy_bounds(spark_session, spark
     assert all(low <= v < high for v in expected) and all(low <= v < high for v in actual)
 
 
+@pytest.fixture
+def session_time_zone(spark_session):
+    """The shared Spark session, its time zone restored to the value found on entry."""
+    before = spark_session.conf.get("spark.sql.session.timeZone")
+    yield spark_session
+    spark_session.conf.set("spark.sql.session.timeZone", before)
+
+
+@pytest.mark.parametrize("zone", ["UTC", "America/Sao_Paulo"])
+@pytest.mark.parametrize("start,end,low_sec,high_sec", [
+    ("2020-01-01", "2020-03-01", 1577836800, 1583020800),
+    ("1969-12-01", "1970-01-10", -2678400, 777600),
+])
+def test_spark_date_and_timestamp_types_and_ranges_hold_under_two_session_time_zones(session_time_zone, spark_functions, zone, start, end, low_sec, high_sec):
+    """`date` is DateType and `timestamp` TimestampType; read as epoch seconds and day numbers, every value lies in [start, end) whatever the session zone."""
+    from pyspark.sql.types import DateType, TimestampType
+    session_time_zone.conf.set("spark.sql.session.timeZone", zone)
+    spec = {"d": {"method": "date", "start": start, "end": end}, "t": {"method": "timestamp", "start": start, "end": end}}
+
+    df = SparkGenerator(session_time_zone, spark_functions, spec).size(2000).get_df()
+    rows = df.selectExpr("unix_date(d) as day", "cast(t as long) as sec").collect()
+
+    assert [type(f.dataType) for f in df.schema.fields] == [DateType, TimestampType]
+    assert all(low_sec // 86400 <= r["day"] < high_sec // 86400 for r in rows)
+    assert all(low_sec <= r["sec"] < high_sec for r in rows)
+    assert len({r["day"] for r in rows}) > 1 and len({r["sec"] for r in rows}) > 1
+
+
+@pytest.mark.parametrize("min_,max_,scale,precision,low,high", [
+    (-5, 5, 0, 1, -5, 5),
+    (-0.02, 0.03, 2, 2, -2, 3),
+    (-1.25, 3.5, 2, 3, -125, 350),
+])
+def test_spark_decimal_type_and_values_lie_on_the_lattice(spark_session, spark_functions, min_, max_, scale, precision, low, high):
+    """`decimal` is DecimalType(precision, scale); every value times 10**scale is an integer within the lattice bounds, and a small lattice reaches both ends."""
+    from pyspark.sql.types import DecimalType
+    spec = {"d": {"method": "decimal", "min": min_, "max": max_, "scale": scale}}
+
+    df = SparkGenerator(spark_session, spark_functions, spec).size(3000).get_df()
+    ks = [r["d"] * 10 ** scale for r in df.collect()]
+
+    assert df.schema["d"].dataType == DecimalType(precision, scale)
+    assert all(k == k.to_integral_value() and low <= k <= high for k in ks)
+    if high - low < 10:
+        assert {int(k) for k in ks} == set(range(low, high + 1))
+
+
 class TestSparkGeneratorDifferentSizes:
     """Test SparkGenerator with different dataset sizes."""
     
