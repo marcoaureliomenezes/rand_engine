@@ -1,6 +1,6 @@
 # SPEC — Release: 0.8.2, candidate 12 (the gaps before 1.0: weights, native dates and decimals, nullable fk, the writer contract)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-13
@@ -290,11 +290,13 @@ Every other fk assert keeps its line; a nullable fk adds partitions, never a `dr
 | A Spark lattice wider than 2**53 loses exactness in `rand()` | refused on Spark (AC80.1) |
 | `setuptools-ghsa-xmj3-open-on-master` (CRITICAL) stays open on the default branch | closes at the 1.0.0 promote |
 
-## 6. Asked of the operator at approval
+## 6. Operator rulings at approval
 
-1. The SPEC and the PLAN; the question states that ruling 30's question named a wrong cause and factor for `gen_dates` (a per-row loop, about 14 times; measured: full-width vectorised arithmetic, about 6 times at 1M rows, D82.1), and that its approval by name stands (B26).
-2. The "Asserts this candidate changes" table.
-3. The revised Direction line; its ADR (the 0003 amendment) is accepted at closure.
-4. Whether the `weighted_choice_map` rows join the named set of the base comparison (B23, D78.4).
+2026-12-15T00:37Z (2026-12-14 local), one call, three answers (verbatim; grill record `.dadaia/reports/rand-engine/2026-12-13T202226Z-main-thread-grill-rc12-gaps.md`, rulings 36-38). Approved at wt-rc HEAD `0af8fd6` (SPEC `b494b8d`; PLAN and job files `0af8fd6`).
 
-Asked in the same call, not part of this candidate's approval: whether `RandSpecs.from_schema` maps an Arrow date, timestamp and decimal128 to `date`, `timestamp` and `decimal` in a later candidate before 1.0 (B25).
+1. Ruling 36, the SPEC and the PLAN, with the asserts table (item 2 below), the Direction line (item 3) and the correction of ruling 30's cause and factor (B26; the approval by name of ruling 30 stands): "rc-12 (as lacunas antes da 1.0): aprova o SPEC e o PLAN? São 11 requisitos em 14 jobs e 78 tarefas: pesos fracionários num amostrador único; métodos novos `date`, `timestamp` e `decimal` (pandas, Parquet e Spark); fk que aceita nulo (só no DataGenerator); `date_text` com hora mais rápido; writers só com os modos `overwrite` e `append`, e overwrite apagando só o que o writer escreveu; lock em pandas 3; `integer` int32 nos dois motores; mensagens e textos de correção. A aprovação também ordena: (a) as 24 linhas da tabela de asserts que mudam (os valores com seed de `weighted_choice`, `weighted_choice_map`, `poisson` e `zipf` mudam uma vez; os testes dos writers passam a exigir que arquivos alheios fiquem); (b) a linha Direction da constituição: SparkGenerator não ganha nada novo além das colunas `date`, `timestamp` e `decimal`; (c) sobrescrever uma pasta deixa de ser atômico: uma falha durante a troca é revertida, mas um processo morto no meio pode deixar partes antigas ao lado das novas (documentado). Correção minha: na pergunta 30 eu disse que `gen_dates` era lento por um laço por linha e ~14x; o medido é aritmética vetorizada e ~6x em 1 M de linhas." → "Aprovar SPEC e PLAN (Recommended)".
+2. The "Asserts this candidate changes" table: approved by ruling 36 (a); the approval is the order for exactly its 24 rows.
+3. The revised Direction line: approved by ruling 36 (b); its ADR (the 0003 amendment) is accepted at closure.
+4. Ruling 37, the `weighted_choice_map` rows (B23, D78.4): "Benchmark, linha `weighted_choice_map`: com o amostrador único (sua decisão 35), o gerador mediu 22,0 → 34,2 ms por 1 M de linhas (1,55x; em 10 M, 326 → 382 ms, 1,17x), acima do limite de 1,3x contra a 0.8.1. Sua decisão 33 tirou só `weighted_choice` dessa comparação. As linhas de `weighted_choice_map` também saem da comparação com a 0.8.1 até existir a tag 1.0.0?" → "Sair, como weighted_choice (Recommended)". The named set of the base comparison holds the `weighted_choice` and `weighted_choice_map` rows at 1M and 10M.
+
+Not part of this candidate's approval, ruling 38 (B25): "`RandSpecs.from_schema` (fora do rc-12): hoje uma coluna Arrow de data ou de timestamp sem fuso vira `date_text` (texto), e decimal128 ou timestamp com fuso são recusados. Com `date`, `timestamp` e `decimal` existindo, mapear para eles muda o tipo que `from_schema` devolve; depois da 1.0 isso seria quebra. Mapeio os tipos Arrow para os métodos nativos antes da 1.0, numa candidata seguinte?" → "Mapear antes da 1.0 (Recommended)"; an operator demand for the next candidate's SPEC `Origin`.
