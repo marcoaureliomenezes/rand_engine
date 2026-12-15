@@ -218,6 +218,8 @@ rand-engine generate columns.json --out DIR
 rand-engine: error: a column map needs --rows
 ```
 
+A column map without `--rows` exits 2 whether or not it holds a defect, a map with a column named `tables` included. A non-empty object without a `tables` key is read as a column map, so a dataset whose key is misspelled gets the `--rows` message. A document that is not a column map, such as a dataset with a defect or a JSON list, exits 1 with its records.
+
 ### Error codes
 
 1.0 has 18 error codes, each listed with its triggers in `docs/errors.md`. Three cases:

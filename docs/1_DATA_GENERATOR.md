@@ -89,7 +89,7 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
 methods require `cols`; the global optional modifiers are documented separately below.
 
-A weight is a finite `int` or `float`, never negative and never a `bool`; at least one weight must be above 0, and their sum must be finite. Weights are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`, and a weight of 0 is never drawn. This rule holds for `weighted_choice` and for the `(value, weight)` pairs of `weighted_choice_map`. A `bool` or text weight is refused as `wrong_type`; a negative or non-finite weight, all weights at 0, or a sum past the float range is refused as `out_of_domain`.
+A weight is a finite `int` or `float`, never negative and never a `bool`; at least one weight must be above 0, and their sum must be finite. Weights are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`, and a weight of 0 is never drawn: its value is not in the pool on any engine, so the column's type comes from the values that can be drawn. This rule holds for `weighted_choice` and for the `(value, weight)` pairs of `weighted_choice_map`, where each key needs a weight above 0 and the sum is judged over every pair of the map. A `bool` or text weight is refused as `wrong_type`; a negative or non-finite weight, all weights at 0, or a sum past the float range is refused as `out_of_domain`.
 
 The `pk` and `fk` parameters are explained on the [keys page](4_CONSTRAINTS.md).
 
@@ -113,7 +113,7 @@ print(grammar["$schema"])
 `date_text` and `epoch_seconds` parse `start` and `end` with `date_format`. A `date_text` value is a
 string drawn at whole-second resolution in UTC; its `date_format` may use only the directives
 `%Y %m %d %H %M %S %f` (`%f` renders `000000`). Any other directive fails validation on both
-engines, naming the supported set. A bound that does not parse under `date_format` is read as `%Y-%m-%d`.
+engines, naming the supported set. A repeated directive is accepted and each occurrence renders the same value (`%Y %Y` gives `2020 2020`); an empty `date_format` gives the empty text for every row, and a format with no directive gives that literal, on both engines. A bound must parse under `date_format` or as `%Y-%m-%d`; one that parses neither way fails validation with `out_of_domain`, naming the column.
 
 A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails validation, naming the column.
 

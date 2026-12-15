@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`.
+- `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`, and one that parses neither way is refused at validation.
 - `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
 - A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.
 - A spec `DataGenerator` validates now generates: it generates one row of every column at construction, on a private generator that never touches your seed, and refuses a column that cannot generate with `SpecValidationError` naming the column, the method and the engine's error. A callable spec is validated at every evaluation.
@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On pandas 3, a `None` in a `SparkGenerator` text pool is written as null, not the text `'NaN'`.
 - An unsupported write format, for example `write.format("xml")`, raises `RandEngineError` (`unsupported write format '<format>'`) on `save` and `start`, before anything is written, instead of a raw `KeyError`.
 - A SQLite `save` in `overwrite` mode onto an existing file that is not a SQLite database, or onto a directory, raises `RandEngineError` (`sqlite write failed: <reason>`), as `append` does, and leaves the destination as it was, instead of a raw `sqlite3.DatabaseError` or `sqlite3.OperationalError`.
+- An empty `date_format` on `DataGenerator` gives the empty text for every row; 0.8.1 raised a raw `ZeroDivisionError` from the text builder.
+- A zero-weight value no longer sets the type of a `weighted_choice` or `weighted_choice_map` column: the type comes from the values that can be drawn, where 0.8.1 took it from every value.
 
 ### Changed
 

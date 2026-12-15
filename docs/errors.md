@@ -96,7 +96,7 @@ table is judged by the same rules as a flat column, at `tables.<table>.columns.<
 - `legacy_kwargs`: a column still wraps its parameters in `kwargs`; the fix writes it flat.
 - `missing_param`: a required parameter is absent (`integer` with no `max`, an `fk` with no `references`). A dataset with no `tables`, or a table with no `rows` or no `columns`, is refused the same way.
 - `wrong_type`: a value has the wrong type (`min` given as text, a weight that is a `bool` or text); a column name is neither text nor an integer (`1.5`). In a dataset, a table's `rows` is text or a bool, `tables` is not a dict, or a `references` is not text.
-- `out_of_domain`: a value lies outside its domain (`max` below `min`, a negative or non-finite weight, all weights at 0, a weight sum past the float range, a pool holding two types, an `integer` range past its `int_type` (its fix names `int_type`)). In a dataset, `rows` below 1, or a table name with a character outside letters, digits, `_` and `-`, or a Windows device name.
+- `out_of_domain`: a value lies outside its domain (`max` below `min`, a negative or non-finite weight, all weights at 0 (for `weighted_choice_map`, all weights of one key), a weight sum past the float range (for `weighted_choice_map`, the sum over every pair of the map), a pool holding two types, an `integer` range past its `int_type` (its fix names `int_type`)). In a dataset, `rows` below 1, or a table name with a character outside letters, digits, `_` and `-`, or a Windows device name.
 - `cols_required`: a method with named outputs, such as `choice_map`, has no `cols`.
 - `cols_count`: `cols` has a different length than the outputs the method produces.
 - `duplicate_output`: two outputs of one column, or a column and an earlier column, produce one name (`cols: ["k", "k"]`). In a dataset, two table names are equal ignoring case (`orders` and `Orders`). `RandSpecs.from_schema` refuses a schema that repeats a field name.
@@ -124,7 +124,7 @@ list of allowed values, and that no other key is accepted. A JSON document canno
 
 - a rule between two keys: `anomaly_rate` needs `anomaly_values`;
 - a rule about a nested column: a `compose` part cannot be `pk`;
-- a check on the contents of a value: the weight rule of the [DataGenerator guide](1_DATA_GENERATOR.md) (finite, not negative, not a `bool`, at least one above 0); the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
+- a check on the contents of a value: the weight rule of the [DataGenerator guide](1_DATA_GENERATOR.md) (finite, not negative, not a `bool`, at least one above 0); a weight of 0 is not in the pool on any engine, so the column type comes from the values that can be drawn; the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
 - a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
 - the key rules, duplicate output names and `cannot_generate` named above.
 
