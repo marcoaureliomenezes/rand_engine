@@ -54,7 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On pandas 3, a `None` in a `SparkGenerator` text pool is written as null, not the text `'NaN'`.
 - An unsupported write format, for example `write.format("xml")`, raises `RandEngineError` (`unsupported write format '<format>'`) on `save` and `start`, before anything is written, instead of a raw `KeyError`.
 - A SQLite `save` in `overwrite` mode onto an existing file that is not a SQLite database, or onto a directory, raises `RandEngineError` (`sqlite write failed: <reason>`), as `append` does, and leaves the destination as it was, instead of a raw `sqlite3.DatabaseError` or `sqlite3.OperationalError`.
-- An empty `date_format` on `DataGenerator` gives the empty text for every row; 0.8.1 raised a raw `ZeroDivisionError` from the text builder.
+- A repeated directive in `dates` (`date_text` in 1.0), such as `%Y %Y`, generates on both engines; 0.8.1 raised a regex error (`redefinition of group name`) at generation.
+- An empty `date_format` gives the empty text for every row on both engines; 0.8.1 raised at generation (`ZeroDivisionError` on `DataGenerator`, `ValueError` on `SparkGenerator`).
+- A `date_format` with no directive gives that literal on `SparkGenerator` too; 0.8.1 raised `ValueError` there, because it parsed the bounds with the format alone.
+- A `distincts` or `distincts_prop` column named like a column the frame already holds (for example `id`) generates on `SparkGenerator`; 0.8.1 raised `AnalysisException` (`AMBIGUOUS_REFERENCE`).
+- A backtick or a dot in a `SparkGenerator` column name generates for every method 0.8.1 has on Spark; 0.8.1 raised `AnalysisException` for `int_zfilled`, `distincts`, `distincts_prop` and `dates`.
 - A zero-weight value no longer sets the type of a `weighted_choice` or `weighted_choice_map` column: the type comes from the values that can be drawn, where 0.8.1 took it from every value.
 
 ### Changed
