@@ -35,20 +35,23 @@ class SparkCore:
   
 
   @staticmethod
-  def gen_ints(spark, F, df, col_name, min=0, max=10, int_type="long"):
+  def _int_draw(F, min, max, int_type="long"):
     if int_type not in SparkCore._INTEGER_DOMAINS:
       raise ValueError(f"unsupported Spark integer type: {int_type!r}")
     type_min, type_max, spark_type = SparkCore._INTEGER_DOMAINS[int_type]
     if min > max: raise ValueError(f"min ({min}) must be <= max ({max})")
     if min < type_min or max > type_max: raise ValueError(f"bounds must fit the logical {int_type} domain")
     if width_beyond_double(max - min + 1): raise ValueError(f"width ({max - min + 1}) must be <= 2**53")
-    return df.withColumn(col_name, (F.lit(min) + F.floor(F.rand() * (max - min + 1))).cast(spark_type))
+    return (F.lit(min) + F.floor(F.rand() * (max - min + 1))).cast(spark_type)
+
+  @staticmethod
+  def gen_ints(spark, F, df, col_name, min=0, max=10, int_type="long"):
+    return df.withColumn(col_name, SparkCore._int_draw(F, min, max, int_type))
 
   @staticmethod
   def gen_ints_zfilled(spark, F, df, col_name, length=10):
     max_value = 10 ** length - 1
-    df = SparkCore.gen_ints(spark, F, df, col_name, min=0, max=max_value)
-    return df.withColumn(col_name, F.lpad(F.col(col_name).cast("string"), length, "0"))
+    return df.withColumn(col_name, F.lpad(SparkCore._int_draw(F, 0, max_value).cast("string"), length, "0"))
 
   @staticmethod
   def gen_floats(spark, F, df, col_name, min=0.0, max=10.0, decimals=2):
@@ -88,6 +91,11 @@ class SparkCore:
 
 
   @staticmethod
+  def _unix_draw(F, start, end, date_format):
+    timestamp_start, timestamp_end = epoch_seconds(_parse_date_bound(start, date_format), _parse_date_bound(end, date_format))
+    return SparkCore._int_draw(F, timestamp_start, timestamp_end - 1)
+
+  @staticmethod
   def gen_unix_timestamps(
     spark, F, df, col_name, 
     start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
@@ -99,38 +107,33 @@ class SparkCore:
     
     Note: Unified API parameter name matches NPCore.gen_unix_timestamps().
     """
-    timestamp_start, timestamp_end = epoch_seconds(_parse_date_bound(start, date_format), _parse_date_bound(end, date_format))
-    df = SparkCore.gen_ints(spark, F, df, col_name, min=timestamp_start, max=timestamp_end - 1)
-    return df
+    return df.withColumn(col_name, SparkCore._unix_draw(F, start, end, date_format))
 
 
   @staticmethod
   def gen_date(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
     """The `gen_unix_timestamps` draw as a `DateType` column: the UTC day of each drawn second, whatever the session time zone."""
-    df = SparkCore.gen_unix_timestamps(spark, F, df, col_name, start=start, end=end, date_format=date_format)
-    return df.withColumn(col_name, F.expr(f"date_from_unix_date(cast(floor(`{col_name}` / 86400) as int))"))
+    days = F.floor(SparkCore._unix_draw(F, start, end, date_format) / 86400).cast("int")
+    return df.withColumn(col_name, F.date_from_unix_date(days))
 
   @staticmethod
   def gen_timestamp(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
     """The `gen_unix_timestamps` draw as a `TimestampType` column: the instant of each drawn whole second."""
-    df = SparkCore.gen_unix_timestamps(spark, F, df, col_name, start=start, end=end, date_format=date_format)
-    return df.withColumn(col_name, F.expr(f"timestamp_seconds(`{col_name}`)"))
+    return df.withColumn(col_name, F.timestamp_seconds(SparkCore._unix_draw(F, start, end, date_format)))
 
   @staticmethod
   def gen_decimal(spark, F, df, col_name, min, max, scale=2):
     """Exact decimals `k * 10**-scale`, k uniform over the lattice integers between min and max (both inclusive), as `DecimalType(precision, scale)`; raises ValueError for an empty lattice, a precision above 18 or a lattice wider than 2**53."""
     precision, _ = decimal_type(min, max, scale)
     low, high, _ = float_lattice_bounds(min, max, scale)
-    df = SparkCore.gen_ints(spark, F, df, col_name, min=low, max=high)
     unit = "1" if scale == 0 else f"0.{'0' * (scale - 1)}1"
-    return df.withColumn(col_name, F.expr(f"cast(cast(`{col_name}` as decimal({precision},0)) * {unit}BD as decimal({precision},{scale}))"))
+    lattice = SparkCore._int_draw(F, low, high).cast(f"decimal({precision},0)") * F.expr(f"{unit}BD")
+    return df.withColumn(col_name, lattice.cast(f"decimal({precision},{scale})"))
 
   @staticmethod
   def gen_dates(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
-
-    df = SparkCore.gen_unix_timestamps(spark, F, df, col_name, start=start, end=end, date_format=date_format)
     # NTZ cast to string is TZ-free: "yyyy-MM-dd HH:mm:ss" (whole seconds, years up to 9999), padded for %f
-    utc_wall_clock = F.expr("TIMESTAMP_NTZ'1970-01-01 00:00:00'") + F.col(col_name) * F.expr("INTERVAL 1 SECOND")
+    utc_wall_clock = F.expr("TIMESTAMP_NTZ'1970-01-01 00:00:00'") + SparkCore._unix_draw(F, start, end, date_format) * F.expr("INTERVAL 1 SECOND")
     iso = F.concat(utc_wall_clock.cast("string"), F.lit(".000000"))
     span = dict(zip(DATE_DIRECTIVES, [(1, 4), (6, 2), (9, 2), (12, 2), (15, 2), (18, 2), (21, 6)]))
     tokens = [t for t in DATE_SPLIT.split(date_format) if t]
