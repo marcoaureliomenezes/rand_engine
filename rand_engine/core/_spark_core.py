@@ -1,6 +1,6 @@
 import itertools
 import pandas as pd
-from rand_engine.core._np_core import DATE_DIRECTIVES, DATE_SPLIT, _parse_date_bound, epoch_seconds, float_lattice_bounds, width_beyond_double
+from rand_engine.core._np_core import DATE_DIRECTIVES, DATE_SPLIT, _parse_date_bound, epoch_seconds, decimal_type, float_lattice_bounds, width_beyond_double
 
 
 def spark_pool_column(values):
@@ -103,6 +103,27 @@ class SparkCore:
     df = SparkCore.gen_ints(spark, F, df, col_name, min=timestamp_start, max=timestamp_end - 1)
     return df
 
+
+  @staticmethod
+  def gen_date(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
+    """The `gen_unix_timestamps` draw as a `DateType` column: the UTC day of each drawn second, whatever the session time zone."""
+    df = SparkCore.gen_unix_timestamps(spark, F, df, col_name, start=start, end=end, date_format=date_format)
+    return df.withColumn(col_name, F.expr(f"date_from_unix_date(cast(floor(`{col_name}` / 86400) as int))"))
+
+  @staticmethod
+  def gen_timestamp(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
+    """The `gen_unix_timestamps` draw as a `TimestampType` column: the instant of each drawn whole second."""
+    df = SparkCore.gen_unix_timestamps(spark, F, df, col_name, start=start, end=end, date_format=date_format)
+    return df.withColumn(col_name, F.expr(f"timestamp_seconds(`{col_name}`)"))
+
+  @staticmethod
+  def gen_decimal(spark, F, df, col_name, min, max, scale=2):
+    """Exact decimals `k * 10**-scale`, k uniform over the lattice integers between min and max (both inclusive), as `DecimalType(precision, scale)`; raises ValueError for an empty lattice, a precision above 18 or a lattice wider than 2**53."""
+    precision, _ = decimal_type(min, max, scale)
+    low, high, _ = float_lattice_bounds(min, max, scale)
+    df = SparkCore.gen_ints(spark, F, df, col_name, min=low, max=high)
+    unit = "1" if scale == 0 else f"0.{'0' * (scale - 1)}1"
+    return df.withColumn(col_name, F.expr(f"cast(cast(`{col_name}` as decimal({precision},0)) * {unit}BD as decimal({precision},{scale}))"))
 
   @staticmethod
   def gen_dates(spark, F, df, col_name, start="1970-01-01", end="2023-01-01", date_format="%Y-%m-%d"):
