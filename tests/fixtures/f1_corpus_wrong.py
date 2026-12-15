@@ -89,8 +89,6 @@ AUDIT_CASES = [
          "unknown_param", "c", "c.values"),
     case("au_date_object_bound", {"d": {"method": "date_text", "start": date(2024, 1, 1), "end": "2024-12-31"}},
          "wrong_type", "d", "d.start"),
-    in_dataset("au_null_rate_on_fk", {"o": {**FK, "null_rate": 0.1}},
-         "unknown_param", "o", "o.null_rate"),
     case("au_int32_overflow", {"a": {"method": "integer", "min": 0, "max": 5_000_000_000}},
          "out_of_domain", "a", "a.max", spark=None),
     case("au_iso_datetime_bound", {"u": {"method": "epoch_seconds", "start": "2024-01-01T00:00:00", "end": "2024-12-31"}},

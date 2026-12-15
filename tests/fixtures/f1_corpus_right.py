@@ -109,6 +109,7 @@ RIGHT = [
        spark=("out_of_domain", "z", "z.length")),
     ok("anomaly_values_dtype", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0.1, "anomaly_values": ["x"]}},
        spark=no_modifier("a", "anomaly_rate"), bug="anomaly-values-dtype-validates-then-raises", net="cannot_generate"),
+    referencing("au_null_rate_on_fk", {"o": {"method": "fk", "references": REF, "null_rate": 0.1}}, spark=no_modifier("o", "null_rate")),
     referencing("apply_on_fk", {"id": PK, "o": {"method": "fk", "references": REF, "apply": [str]}}, spark=no_modifier("o", "apply")),
     referencing("fk_born_before_any_mapping",
                 {"o": {"method": "fk", "references": REF, "born_before": MappingProxyType(BORN)}}, rows=100),

@@ -1,6 +1,7 @@
 """The engine `check(spec, engine)` over the conformance corpus."""
 
 import ast
+import inspect
 import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
@@ -15,6 +16,7 @@ from rand_engine import DataGenerator, SparkGenerator
 from rand_engine.validators.catalog import METHOD_CATALOG
 from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine.validators import spec_validator
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
 from tests.fixtures.f1_corpus_right import RIGHT
 from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, NATIVE_CASES, RULE_CASES, WRONG
@@ -66,7 +68,7 @@ def test_codes_are_the_eighteen_members():
 
 def test_corpus_holds_the_probe_specs_and_the_ledger_repros():
     assert len(FIXTURE_CASES) == 14
-    assert len(AUDIT_CASES) == 20
+    assert len(AUDIT_CASES) == 19
     assert len(NATIVE_CASES) == 29
     ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
     assert ledger == LEDGER_BUGS
@@ -306,6 +308,22 @@ def test_legacy_kwargs_fix_of_the_0_8_fk_names_references_as_text_and_the_descri
 def test_apply_is_accepted_on_an_fk_column_and_refused_on_a_pk_column():
     assert "apply_on_fk" in {c["id"] for c in RIGHT}
     assert ("unknown_param", "id", "id.apply") in {(c["code"], c["column"], c["path"]) for c in WRONG if c["id"] == "rl_apply_on_pk"}
+
+
+def test_a_nullable_fk_is_accepted_on_numpy_and_refused_on_spark_while_the_anomaly_keys_stay_refused_on_both():
+    (case,) = [c for c in RIGHT if c["id"] == "au_null_rate_on_fk"]
+    assert case["spark"] == ("unknown_param", "o", "o.null_rate")
+    assert check(case["spec"], "numpy", case["parents"]) == []
+    assert case["id"] not in {c["id"] for c in WRONG}
+    twins = {c["id"]: c for c in WRONG if c["id"] in ("rl_anomaly_values_on_fk", "fk_takes_no_anomaly_rate")}
+    assert set(twins) == {"rl_anomaly_values_on_fk", "fk_takes_no_anomaly_rate"}
+    for twin in twins.values():
+        assert twin["code"] == "unknown_param" and twin["spark"] == "same"
+
+
+def test_the_refusal_rule_names_no_method():
+    source = inspect.getsource(spec_validator._excluded)
+    assert not [m for m in METHOD_CATALOG if f'"{m}"' in source or f"'{m}'" in source]
 
 
 GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate" and not c["parents"]]
