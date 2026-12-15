@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 
-from rand_engine.file_handlers.file_handler import FileHandler
+from rand_engine.file_handlers.file_handler import FileHandler, _native_as_text
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -196,7 +196,7 @@ class FileBatchWriter(FileWriter):
 
     total = self.size_def()
     _catalog_def, batch = self.file_def()
-    columns, types, rows = self._sqlite_frame(batch(total, 0))
+    columns, types, rows = self._sqlite_frame(_native_as_text(batch(total, 0)))
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
 

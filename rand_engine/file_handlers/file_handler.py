@@ -9,8 +9,10 @@ from typing import Callable
 import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
-from pandas import DataFrame as PDDataFrame, DatetimeTZDtype
+from pandas import ArrowDtype, DataFrame as PDDataFrame, DatetimeTZDtype
+from pandas.arrays import ArrowExtensionArray
 
+from rand_engine.core._np_core import native_text
 from rand_engine.validators.exceptions import RandEngineError
 
 
@@ -90,6 +92,16 @@ def _tz_aware_as_text(df: PDDataFrame) -> PDDataFrame:
   # pyarrow formats tz-aware timestamps through an IANA database Windows lacks; pandas renders them itself.
   tz_columns = [c for c in df.columns if isinstance(df[c].dtype, DatetimeTZDtype)]
   return df.assign(**{c: df[c].astype("string") for c in tz_columns}) if tz_columns else df
+
+
+def _native_as_text(df: PDDataFrame) -> PDDataFrame:
+  """Text-file writers: each Arrow-typed column `native_text` renders becomes a string column; the frame is returned untouched when none does."""
+  out = df
+  for i, (_, column) in enumerate(df.items()):
+    if isinstance(column.dtype, ArrowDtype) and (text := native_text(source := column.array._pa_array)) is not source:
+      if out is df: out = df.copy(deep=False)
+      out.isetitem(i, ArrowExtensionArray(text))
+  return out
 
 
 def _logical_schema(schema: pa.Schema) -> pa.Schema:
@@ -181,7 +193,7 @@ class _CsvFile:
     if self._closed:
       raise RandEngineError("csv file session is closed")
     table = _typed_null_table(
-      _tz_aware_as_text(frame), self._schema, catalog_def
+      _native_as_text(_tz_aware_as_text(frame)), self._schema, catalog_def
     )
     self._schema = _require_same_schema(self._schema, table)
     self._open()
@@ -264,6 +276,7 @@ class _JsonFile:
   ) -> None:
     if self._closed:
       raise RandEngineError("json file session is closed")
+    frame = _native_as_text(frame)
     try:
       table = _typed_null_table(frame, self._schema, catalog_def)
     except RandEngineError:
