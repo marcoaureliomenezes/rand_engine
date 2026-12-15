@@ -919,3 +919,11 @@ def test_decimal_column_is_decimal128_on_the_oracle_lattice_and_null_rate_gives_
   mask = oracle.null_rows(seed, "c", 10**4, 0.2)
   assert mask.any() and nulled.isna().tolist() == mask.tolist() and all(v is pd.NA for v in nulled[mask])
   assert [v for v, m in zip(nulled, mask) if not m] == [v for v, m in zip(expected, mask) if not m]
+
+
+def test_compose_of_date_timestamp_and_decimal_draws_the_parts_in_order_from_the_one_stream_in_the_text_form():
+  parts = [{"method": "date", "start": "1901-01-01", "end": "1969-12-31"}, {"method": "timestamp", "start": "2020-01-01", "end": "2025-12-31"},
+           {"method": "decimal", "min": -5, "max": 5, "scale": 2}]
+  spec = {"c": {"method": "compose", "pattern": "x|x|x", "slot": "x", "parts": parts}}
+  assert DataGenerator(spec, seed=7).size(3).get_df()["c"].tolist() == [
+    "1942-09-05|2024-09-07T07:54:04Z|-0.15", "1926-01-14|2021-08-22T09:03:21Z|2.14", "1922-09-05|2022-07-28T13:07:42Z|-3.33"]

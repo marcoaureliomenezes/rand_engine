@@ -233,3 +233,10 @@ RIGHT += [
                          ("timestamp", {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"}),
                          ("decimal", {"method": "decimal", "min": 0, "max": 9})]
 ]
+
+RIGHT += [
+    ok("compose_of_the_three_native_methods",
+       {"c": {"method": "compose", "pattern": "x|x|x", "slot": "x", "parts": [
+           {"method": "date", "start": "2020-01-01", "end": "2021-01-01"}, {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"},
+           {"method": "decimal", "min": 0, "max": 9}]}}, spark=no_spark("c")),
+]

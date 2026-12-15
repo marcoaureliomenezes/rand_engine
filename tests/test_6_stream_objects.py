@@ -320,3 +320,14 @@ def test_stream_dict_native_columns_hold_the_text_form_and_none_for_null():
 def test_stream_dict_pandas_datetime64_column_text_is_unchanged():
   records = _first_record(lambda df: pd.DataFrame({"w": pd.to_datetime(["2024-01-02 03:04:05", None])}))
   assert [r["w"] for r in records] == ["2024-01-02 03:04:05", None]
+
+
+def test_stream_dict_holds_the_one_text_form_of_the_native_columns():
+  spec = {
+    "d": {"method": "date", "start": "1901-01-01", "end": "1969-12-31", "null_rate": 0.5},
+    "t": {"method": "timestamp", "start": "2020-01-01", "end": "2025-12-31", "null_rate": 0.5},
+    "n": {"method": "decimal", "min": -5, "max": 5, "scale": 2, "null_rate": 0.5},
+  }
+  records = list(islice(DataGenerator(spec, seed=7).size(3).stream_dict(min_throughput=10**9, max_throughput=10**9), 3))
+  assert [(r["d"], r["t"], r["n"]) for r in records] == [
+    (None, None, None), ("1904-06-04", "2024-07-25T09:46:09Z", "1.57"), ("1939-10-05", "2020-10-13T03:12:04Z", None)]

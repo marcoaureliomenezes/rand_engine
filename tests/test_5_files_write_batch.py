@@ -10,6 +10,7 @@ import glob
 import weakref
 import gzip, bz2, lzma, zipfile
 from contextlib import closing, contextmanager
+import pyarrow as pa
 import pyarrow.parquet as pq
 from rand_engine.file_handlers.file_handler import FileHandler
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
@@ -1346,3 +1347,81 @@ def test_json_tz_aware_in_pandas_form_is_unchanged(tmp_path):
   frame = pd.DataFrame({"utc": pd.to_datetime(["2024-01-01 00:00:00"], utc=True)})
   FileHandler.to_file("json", lambda: frame, str(path), {})()
   assert path.read_text() == '{"utc":1704067200000}\n'
+
+
+REAL_NATIVE = {
+  "d": {"method": "date", "start": "1901-01-01", "end": "1969-12-31", "null_rate": 0.5},
+  "t": {"method": "timestamp", "start": "2020-01-01", "end": "2025-12-31", "null_rate": 0.5},
+  "n": {"method": "decimal", "min": -5, "max": 5, "scale": 2, "null_rate": 0.5},
+}
+# the six rows of seed 7, from the stream primitives and text arithmetic alone; None is a null
+REAL_NATIVE_TEXT = {
+  "d": [None, "1904-06-04", "1939-10-05", None, "1944-06-09", None],
+  "t": [None, "2024-07-25T09:46:09Z", "2020-10-13T03:12:04Z", "2021-03-23T10:32:10Z", None, None],
+  "n": [None, "1.57", None, None, "-4.82", "4.44"],
+}
+
+
+def _save_real(format_type, path, columns):
+  spec = {c: REAL_NATIVE[c] for c in columns}
+  writer = DataGenerator(spec, seed=7).size(6).write.format(format_type)
+  if format_type == "sqlite":
+    writer = writer.option("table", "t")
+  writer.save(str(path))
+  return spec
+
+
+def _written_text(format_type, path, columns):
+  import csv, json
+  file = _only_file(path)
+  if format_type == "csv":
+    with open(file, newline="") as f:
+      rows = list(csv.reader(f))
+    assert rows[0] == columns
+    return {c: [r[i] or None for r in rows[1:]] for i, c in enumerate(columns)}
+  if format_type == "json":
+    rows = [json.loads(line) for line in file.read_text().splitlines()]
+    return {c: [r[c] for r in rows] for c in columns}
+  with sqlite3.connect(path) as database:
+    assert [r[2] for r in database.execute('PRAGMA table_info("t")')] == ["TEXT"] * len(columns)
+    return {c: [r[i] for r in database.execute("SELECT * FROM t")] for i, c in enumerate(columns)}
+
+
+@pytest.mark.parametrize("format_type", ["csv", "json", "sqlite"])
+@pytest.mark.parametrize("columns", [["d", "t"], ["n"]])
+def test_native_methods_read_back_from_csv_json_and_sqlite_as_their_one_text_form(tmp_path, format_type, columns):
+  path = tmp_path / f"out.{format_type}"
+  _save_real(format_type, path, columns)
+  assert _written_text(format_type, path, columns) == {c: REAL_NATIVE_TEXT[c] for c in columns}
+
+
+def test_date_and_timestamp_read_back_from_parquet_with_native_types_and_from_csv_json_and_sqlite_as_text(tmp_path):
+  path = tmp_path / "out.parquet"
+  spec = _save_real("parquet", path, ["d", "t"])
+  table = pq.read_table(_only_file(path))
+  assert [str(f.type) for f in table.schema] == ["date32[day]", "timestamp[us, tz=UTC]"]
+  frame = DataGenerator(spec, seed=7).size(6).get_df()
+  assert all(table.column(c).to_pylist() == pa.array(frame[c]).to_pylist() for c in "dt")
+  assert table.column("d")[1].as_py() == dt.date(1904, 6, 4) and table.column("d")[0].as_py() is None
+  assert table.column("t")[1].as_py() == dt.datetime(2024, 7, 25, 9, 46, 9, tzinfo=dt.timezone.utc)
+
+
+def test_decimal_reads_back_from_parquet_as_decimal128_and_from_csv_json_and_sqlite_as_scale_digit_text(tmp_path):
+  from decimal import Decimal
+  path = tmp_path / "out.parquet"
+  spec = _save_real("parquet", path, ["n"])
+  table = pq.read_table(_only_file(path))
+  assert [str(f.type) for f in table.schema] == ["decimal128(3, 2)"]
+  assert table.column("n").to_pylist() == [None, Decimal("1.57"), None, None, Decimal("-4.82"), Decimal("4.44")]
+  assert table.column("n").to_pylist() == pa.array(DataGenerator(spec, seed=7).size(6).get_df()["n"]).to_pylist()
+  for format_type in ("csv", "json", "sqlite"):
+    other = tmp_path / f"out.{format_type}"
+    _save_real(format_type, other, ["n"])
+    assert _written_text(format_type, other, ["n"]) == {"n": REAL_NATIVE_TEXT["n"]}
+
+
+def test_the_instant_at_epoch_second_minus_one_is_written_as_the_last_second_of_1969(tmp_path):
+  spec = {"t": {"method": "timestamp", "start": "1969-12-31 23:59:59", "end": "1970-01-01 00:00:00", "date_format": "%Y-%m-%d %H:%M:%S"}}
+  path = tmp_path / "out.csv"
+  DataGenerator(spec, seed=7).size(2).write.format("csv").save(str(path))
+  assert _only_file(path).read_text().splitlines() == ["t", "1969-12-31T23:59:59Z", "1969-12-31T23:59:59Z"]
