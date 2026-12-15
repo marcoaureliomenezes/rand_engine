@@ -1424,4 +1424,5 @@ def test_the_instant_at_epoch_second_minus_one_is_written_as_the_last_second_of_
   spec = {"t": {"method": "timestamp", "start": "1969-12-31 23:59:59", "end": "1970-01-01 00:00:00", "date_format": "%Y-%m-%d %H:%M:%S"}}
   path = tmp_path / "out.csv"
   DataGenerator(spec, seed=7).size(2).write.format("csv").save(str(path))
-  assert _only_file(path).read_text().splitlines() == ["t", "1969-12-31T23:59:59Z", "1969-12-31T23:59:59Z"]
+  with open(_only_file(path), newline="") as f:
+    assert list(__import__("csv").reader(f)) == [["t"], ["1969-12-31T23:59:59Z"], ["1969-12-31T23:59:59Z"]]
