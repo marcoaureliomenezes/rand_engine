@@ -18,7 +18,7 @@ DATE_SPLIT = re.compile(f"({'|'.join(DATE_DIRECTIVES)})")
 def _parse_date_bound(value: str, date_format: str) -> dt:
   try:
     return dt.strptime(value, date_format)
-  except ValueError:
+  except (ValueError, re.error):
     return dt.strptime(value, "%Y-%m-%d")
 
 
@@ -315,7 +315,7 @@ class NPCore:
     """Random UTC timestamps between start and end, formatted by date_format, as Arrow text (pa.string())."""
     ts = cls.gen_unix_timestamps(size, start, end, date_format, rng=rng)
     tokens = [{"%f": "000000"}.get(t, t) for t in DATE_SPLIT.split(date_format) if t]
-    if size == 0: return pa.array([], pa.string())
+    if size == 0 or not tokens: return pa.array([""] * size, pa.string())
     return _format_dates(ts, tokens)
 
 if __name__ == "__main__":
