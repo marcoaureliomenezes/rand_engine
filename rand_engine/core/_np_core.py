@@ -42,17 +42,13 @@ def float_lattice_bounds(min: int | float, max: int | float, decimals: int) -> t
   return low, high, width_beyond_double(high - low + 1) or low < -2 ** 63 or high >= 2 ** 63
 
 
-def _decimal_precision(low: int, high: int, scale: int, min: int | float, max: int | float) -> int:
-  digits = len(str(abs(low) if abs(low) > abs(high) else abs(high)))
-  precision = digits if digits > scale else scale
-  if precision > 18: raise ValueError(f"min ({min}) and max ({max}) at scale={scale} need precision {precision}, above 18")
-  return precision
-
-
 def decimal_type(min: int | float, max: int | float, scale: int) -> tuple[int, int]:
   """(precision, scale) of a `decimal` column: the digits of the larger lattice integer, at least `scale` and 1; raises ValueError for an empty lattice or a precision above 18."""
   low, high, _ = float_lattice_bounds(min, max, scale)
-  return _decimal_precision(low, high, scale, min, max), scale
+  digits = len(str(abs(low) if abs(low) > abs(high) else abs(high)))
+  precision = digits if digits > scale else scale
+  if precision > 18: raise ValueError(f"min ({min}) and max ({max}) at scale={scale} need precision {precision}, above 18")
+  return precision, scale
 
 
 POISSON_LAM_MAX = 10**6
@@ -309,8 +305,8 @@ class NPCore:
   @classmethod
   def gen_decimal(cls, size: int, min: int | float, max: int | float, scale: int = 2, *, rng: np.random.Generator) -> pa.Array:
     """Exact decimals `k * 10**-scale`, k uniform over the lattice integers between min and max (both ends inclusive), as Arrow `decimal128(precision, scale)`."""
+    precision, _ = decimal_type(min, max, scale)
     low, high, _ = float_lattice_bounds(min, max, scale)
-    precision = _decimal_precision(low, high, scale, min, max)
     return pa.array(rng.integers(low, high, size, dtype=np.int64, endpoint=True)).cast(pa.decimal128(19, 0)).view(pa.decimal128(precision, scale))
 
 
