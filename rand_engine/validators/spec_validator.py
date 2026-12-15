@@ -180,7 +180,8 @@ def _int_type_range(node, method, path, add):
         low, high = (0, 2 ** bits - 1) if m[1] else (-2 ** (bits - 1), 2 ** (bits - 1) - 1)
         for name, ok in (("min", a["min"] >= low), ("max", a["max"] <= high)):
             if not ok:
-                _bad(add, path, name, f"must stay within the {a['int_type']} range [{low}, {high}]")
+                _bad(add, path, name, f"must stay within the {a['int_type']} range [{low}, {high}]",
+                     fix=f"set int_type to a wider type or change {name}" if bits < 64 else None)
 
 
 def _float_lattice(node, method, path, add):
