@@ -14,3 +14,7 @@ Wave 1; waits on Job 1. Tasks run in series in table order: the three RED tasks,
 | J2.T8 | sr | AC83.5, AC83.8 | `rand_engine/file_handlers/writer.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/file_handlers/_writer_stream.py` | ADD one refusal helper in `writer.py` raising `RandEngineError` before anything is written; called for `numFiles` onto a regular file, a single-file save onto a folder and `start` onto a regular file (OS errors stay `OSError`). The `save()` and `start()` Raises sections and `_writer_stream.py:72` state D83.1-D83.3, the rollback of a failed part move and the two non-atomic cases (a kill after the move, a failed removal of the earlier parts). Owner `tests/test_5_files_write_batch.py`, `tests/test_5_files_write_stream.py` (T3). | J2.T7 |
 
 Net-line estimate (source): about -60.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J2.T4 (main thread, B28): the retargeted rollback test was red at `isinstance(error, OSError)` because the folder overwrite of the base moved no part into the folder, so the injected failure never fired; accepted as the RED, its rollback asserts were reached at J2.T6.

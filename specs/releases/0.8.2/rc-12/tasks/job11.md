@@ -12,3 +12,7 @@ Wave 6; waits on Job 10 (the corpus files). Tasks run in series: REDs first. B9:
 | J11.T6 | jr | AC88.6 | `rand_engine/randspec.schema.json`, `rand_engine/randspec_types.py`, `docs/1_DATA_GENERATOR.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt` | Run `python scripts/catalog_artifacts.py`; commit the regenerated artifacts (the Spark column now says yes for the three); drift tests green. | J11.T5 |
 
 Net-line estimate (source): about +60.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J11.T2 (B52): `SPARK_OVERLAY` gains `"decimal": {"checks": {"decimal_lattice_spark": "decimal_lattice"}}`; `..._run_on_numpy_only` is renamed `..._run_on_numpy_and_spark`; the width example uses `max` 10**14, so the wrong-corpus counts did not move.

@@ -10,3 +10,8 @@ Wave 2; waits on Jobs 3 and 4 (the exempt set exists before `weighted_choice` sl
 | J6.T4 | jr | AC78.3 | `tests/test_0_np_core.py` | `test_a_weight_of_1e9_draws_without_a_list`: weights `{"a": 10**9, "b": 1}` draw 1000 rows with a `tracemalloc` peak below 1 MiB. Written and run only after T3. | J6.T3 |
 
 Net-line estimate (source): about +10.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- Job 6 (B37, found by the merge's `verify:`): two pins the SPEC's table missed. `GUARD_SHA256` of `tests/test_5_file_batches_formats.py` is re-pinned and the test renamed (no "0_8_0"), on a column-by-column comparison of the base tree and the job tree; the output `README.md` shows for an executed block is rewritten to what the block prints. The job's write set gained `README.md` and `tests/test_5_file_batches_formats.py`.
+- The sampler row's oracle text: the oracle of J6.T1 (`tests/fixtures/f2_seed_oracle.py` `alias_oracle`) is a Vose loop over `rng.random`; it holds no `cumsum` (PLAN §2a said it did).

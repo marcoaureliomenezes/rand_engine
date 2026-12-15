@@ -12,3 +12,7 @@ Wave 7; waits on Job 11 (catalog, corpus, `test_3_spark_generator.py`). Tasks ru
 | J12.T6 | sr | AC81.5 | `benchmarks/speed.py` | The `MODIFIERS` entry, the `MODIFIER_LIMIT` entry equal to `MODIFIER_LIMIT["null_rate"]` (written once) and the `fk_row`/`serve` change. Owner T5. | J12.T5 |
 
 Net-line estimate (source): about -15 in the validator, +20 in `speed.py`.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J12.T1 (B53): the pair `("fk", "null_rate")` leaves the method-by-modifier comprehension (`fk_takes_no_null_rate`, the twin of `au_null_rate_on_fk`); the Spark half stays covered by the moved row and J12.T3.

@@ -24,3 +24,10 @@ Carried by J14.T5 (Job 14 merges after the batch, ruling B57).
 
 - `docs/compatibility.md` (:208, the `a column map needs --rows` output): a column map without `--rows` exits 2 whether or not it holds a defect; a document that is not a column map (a list, `null`, `{}`, `{"tables": []}`) exits 1 with the records.
 - `docs/3_WRITING_FILES.md` (:68-71, :128-131, the overwrite and rollback sentences Job 14 writes): a symlinked destination folder is written into only while the staging folder (its sibling) is on the same filesystem; a destination that did not exist is left as an empty folder when the first part fails to move.
+
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J17.T1 (the mutation note): the row names `fullmatch` to `match` for the prefixed and suffixed names; the mutant that turns the file decoys red is `fullmatch` to `search` (proven at 999fa58). The review re-ran every mutation of the row and confirmed them; the stream writer's two file decoys asserted nothing that fails whether the file survives (intake 456, 457), and J15.T9 added the existence assert.
+- J17.T5, J17.T6 (B62): the delivered rule `"tables" not in doc` (9dccdb2) was a second reading beside `is_dataset` and made a column named `tables` exit 1 without `--rows`; J15.T9 replaced it by the rule of B62 (a non-empty object `is_dataset` did not take, whose `tables` value, if present, is an object).
+- J17.T2 (D83.2 notes): the docstrings state the owned names of both writers by the one matcher (intake 464), the same-filesystem condition of a symlinked destination (intake 456) and the empty folder left when the first move fails (intake 457).

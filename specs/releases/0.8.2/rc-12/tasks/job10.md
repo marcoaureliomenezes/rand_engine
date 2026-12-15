@@ -14,3 +14,11 @@ Wave 5; waits on Job 9 (the text form exists). Tasks run in series: REDs first. 
 | J10.T8 | jr | AC88.6 | `rand_engine/randspec.schema.json`, `rand_engine/randspec_types.py`, `docs/1_DATA_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt` | Run `python scripts/catalog_artifacts.py` (the script is unchanged); commit the regenerated artifacts (the Spark block of `docs/2_SPARK_GENERATOR.md` does not change while the rows are NumPy-only); `tests/test_docs.py` drift tests green. | J10.T7 |
 
 Net-line estimate (source): about +110.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J10.T1 (B46 (2)): `NAMES` gains the three methods and the method-count test is renamed `..._twenty_four_methods`; no assert changed.
+- J10.T3, J10.T4 (B47, B48): `test_golden_seeded_output` hashes `json.dumps(..., default=str)` (seventeen literals unchanged); the three new goldens are red until J10.T7 and owned by it; the epoch-minus-one test reads the file with `csv.reader`.
+- J10.T5, J10.T6 (B46 (1)): both write sets gained `rand_engine/core/_py_core.py` for the `METHODS` entries only. B49: `decimal` precision 18 case uses `max` 0.5; the blank-line helper; the empty-lattice message names the lattice step, not a parameter.
+- J10.T7 (B51; the main thread's dispatch error): the row's one write set mixed a test file and a source file, which the task merge refuses; the commit was split into `test(J10.T7)` and `feat(J10.T7)`, content unchanged.
+- J10.T8 (B50): the write set gained `docs/2_SPARK_GENERATOR.md`, committed by `scripts/catalog_artifacts.py` alone.

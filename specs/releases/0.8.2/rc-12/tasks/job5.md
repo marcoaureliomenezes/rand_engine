@@ -14,3 +14,10 @@ Wave 2; waits on Job 3 (it wrote `dataset.py`). Tasks run in series in table ord
 | J5.T8 | sr | AC87.5, AC87.9, AC87.16, AC88.6 | `rand_engine/validators/dataset.py`, `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `rand_engine/randspec_types.py`, `docs/1_DATA_GENERATOR.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt` | One constant for the alphabet (`dataset.py:15`, `catalog_artifacts.py:87`); `types()` (:119-122) stops restating the Required flag; the schema refuses an fk in a plain column map; run `python scripts/catalog_artifacts.py` and commit the regenerated artifacts (only these files change). Owner `tests/test_docs.py` (T7). | J5.T7 |
 
 Net-line estimate: -5.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J5.T3 (B32): `test_generate_column_map_stem_refused_by_the_name_rule` loses its `startswith("error:")` clause (AC87.6 prints the dataset check's record, which has no prefix); `test(J5.T3)` names the ruling.
+- J5.T4 (B33): the CJK `--out` test carries no skip (a conditional skip hides a failure).
+- J5.T6 (B34): AC87.6's two different fixes are decided by `rand_engine/validators/dataset.py`'s name rule (in the job's write set).
+- J5.T7 (B35): `test_schema_accepts_every_valid_json_corpus_spec` is tightened to agree with the library: the schema accepts a right row exactly when it needs no parent table; the count pin stays and the name follows.

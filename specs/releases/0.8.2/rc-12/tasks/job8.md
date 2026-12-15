@@ -10,3 +10,7 @@ Wave 3; waits on Jobs 4 and 6 (`speed.py` contract; the `_np_core.py` merge orde
 | J8.T4 | sr | AC82.2 | `benchmarks/speed.py` | `VARIANTS` and the `date_text` time-format row (:40, :59 neighbours). Owner T3. | J8.T3 |
 
 Net-line estimate (source): about -20 in `_np_core.py`, +25 in `speed.py`.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J8.T2 (B40; the stop rule fired at 5f3741a: default format 1.64x at 1M rows): reworked in the same tree by a second `refactor(J8.T2)` commit, one mechanism for every run, the renderer of the base kept, no path that returned a result on the base may raise above 2 GB of text; no row joined the exempt set. The job file's line estimate (about -20) was the main thread's definition error; the delivered net is +13 (accepted).

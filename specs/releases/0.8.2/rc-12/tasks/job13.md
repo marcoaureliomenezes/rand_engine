@@ -11,3 +11,10 @@ Wave 8; waits on Job 12 (catalog, corpus, `test_3_spark_generator.py`). Tasks ru
 | J13.T5 | jr | AC88.6 | `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `rand_engine/randspec_types.py`, `docs/1_DATA_GENERATOR.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt` | Run `python scripts/catalog_artifacts.py`; commit any regenerated artifact; drift tests green. | J13.T4 |
 
 Net-line estimate (source): about -20.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J13.T1 (B54): `int_range_8` and `int_range_9` carry the NumPy record on Spark too; their "Spark's default is int64" comment leaves.
+- J13.T3 (B55 (1)): `SparkGenerator.get_df` passes every catalog parameter default that is not `None`, each read from the NumPy gen's signature, under the spec's own values; only `integer.int_type` differs from the Spark gen's default.
+- J13.T4 (B55 (2)): the overflow record's `fix` names `int_type` while a wider type exists (below 64 bits) and stays `change <name>` at 64 bits.
+- J13.T5 (B55 (3)): closed with no commit and no dispatch; `python scripts/catalog_artifacts.py --check` exits 0 on the job tree.

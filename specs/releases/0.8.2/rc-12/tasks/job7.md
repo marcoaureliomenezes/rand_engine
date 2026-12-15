@@ -14,3 +14,10 @@ Wave 3; waits on Job 6 (`_alias_draw`, the oracle, `test_2_data_generator.py`). 
 | J7.T8 | jr | AC78.3 | `tests/test_0_py_core.py`, `tests/test_0_spark_core.py` | `test_a_map_weight_of_1e9_draws_without_a_list` (`tracemalloc` peak below 1 MiB) and `test_a_weight_of_1e9_collects_ten_rows` (Spark, weights `{"a": 10**9, "b": 1}`). Written and run only after T5 and T6. | J7.T7 |
 
 Net-line estimate (source): about +10.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J7.T1 (B41): `test_weighted_map_frequencies_are_within_four_sigma_of_their_shares` converted Arrow scalars as the file's other tests do (a defect of a test written in the job); no assert is loosened.
+- J7.T5 (B38): `GUARD_SHA256` moves again for `weighted_choice_map`, ruled as B37, with the same evidence; the job's write set gained `tests/test_5_file_batches_formats.py`.
+- J7.T6 (B42; the row said `gen_distincts` stays untouched, the main thread's definition error): `gen_distincts` gained one optional `weights` argument and holds the one broadcast join (no second copy); the argument is not reachable from a spec. The finding batch rebuilt it again (J16.T4).
+- J7.T7 (B39): "finite" is judged in float64: every weight converts to a finite float and the float64 sum is finite (`10**400` and `{10**308, 10**308, 1}` get `out_of_domain`). Agent default, unruled.

@@ -13,3 +13,9 @@ Wave 1; waits on Job 1. Tasks run in series in table order: the REDs, the REBUIL
 | J3.T7 | jr | AC87.3, AC87.4 | `rand_engine/main/spark_generator.py` | Rename `_fixed` (:97, :113, :176) to `_from_dataset`, the name `data_generator.py` uses (AC87.3). Sweep, no change (AC87.4): `references` is matched by name only at the two sites intake 366 names; `git grep -n "_fixed\b" -- rand_engine/main tests` prints nothing. | J3.T6 |
 
 Net-line estimate (source): about -10.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J3.T2 (B27, B29): `rl_legacy_kwargs_on_a_0_8_fk`'s expected column is re-pinned to the true fix `{"method": "fk", "references": ANY, "skew": 0.5}` (the codes assert is unchanged); the `born_before` RED drops `.size(3)` and expects the dataset's 10 rows (a defect of a test written in the job). Each is a `test(J3.T2)` commit naming the ruling.
+- J3.T5 (B30; the row prescribed the per-stage fix, the main thread's design error: the Job 3 review REJECTED it): the `cannot_generate` fix travels with its cause. `RandEngineError(message, fix=None)` carries it; the two sites that raise on purpose pass theirs (`rand_engine/core/_keys.py`, `rand_engine/main/_rand_generator.py`); `__refuse_ungeneratable` reads it from the cause and gives none for any other failure. The write set grew by `rand_engine/validators/exceptions.py`, `rand_engine/core/_keys.py`, `rand_engine/main/_rand_generator.py`.
+- J3.T6 (B31): AC87.4 is not met as written: `references` is read by name in `_legacy` (AC86.5's fix) and in the dataset rule; the repeated decider went to the intake.

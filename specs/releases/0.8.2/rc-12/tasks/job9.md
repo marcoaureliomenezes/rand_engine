@@ -12,3 +12,8 @@ Wave 4; waits on Jobs 7 and 8. It lands before the three methods exist (Job 10),
 | J9.T6 | sr | AC79.5, AC80.4, AC80.8 | `rand_engine/main/data_generator.py`, `rand_engine/core/_py_core.py` | `stream_dict` (:388-397) calls `native_text` before `convert_dt_to_str`; `_py_core._as_text` gets one line routing native arrays through it. Owner T3. | J9.T5 |
 
 Net-line estimate (source): about +45.
+
+Delivered where it differs from a row (the reconcile, 2026-12-15; reasons: the grill record of the PLAN's Sources, under each ruling id, and SPEC §7; the approved rows above stay as written):
+
+- J9.T1, J9.T2 (B43 (1), B44): the native timestamp is `timestamp[us, tz=UTC]` holding whole seconds, and the helper renders exactly the three native types; the RED tests moved their timestamp to microseconds UTC. B44 (1) corrected the scale-18 case to a value precision 18 holds; (2) the timestamp path reinterprets as int64 first (no zone database, D79.3).
+- B43 (2), the per-value pass-through, was the main thread's design error and is replaced by B45: the type alone decides. It landed in J15.T5 and J15.T6; the J9 behaviour on a sub-second value (pass through) no longer holds.
