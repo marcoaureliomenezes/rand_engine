@@ -69,7 +69,14 @@
   "else": {
     "minProperties": 1,
     "additionalProperties": {
-      "$ref": "#/$defs/column"
+      "$ref": "#/$defs/column",
+      "properties": {
+        "method": {
+          "not": {
+            "const": "fk"
+          }
+        }
+      }
     }
   },
   "$defs": {

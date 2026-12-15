@@ -25,7 +25,7 @@ except (OSError, SyntaxError):
     sys.modules["rand_engine.randspec_types"] = stand_in
 
 from rand_engine.validators.catalog import COLUMN_PARAMS, DATASET, EXAMPLE_PARENTS, METHOD_CATALOG, TABLE, Param  # noqa: E402
-from rand_engine.validators.dataset import DEVICES  # noqa: E402
+from rand_engine.validators.dataset import DEVICES, NAME  # noqa: E402
 from rand_engine.validators.spec_validator import check  # noqa: E402
 
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
@@ -84,12 +84,12 @@ def schema() -> str:
   table["properties"]["columns"] = {"type": "object", "minProperties": 1, "additionalProperties": COLUMN}
   dataset = {"type": "object", **_fields(DATASET), "additionalProperties": False}
   dataset["properties"]["tables"] = {"type": "object", "minProperties": 1, "additionalProperties": table,
-                                     "propertyNames": {"minLength": 1, "not": {"anyOf": [{"pattern": "[^A-Za-z0-9_-]"}, {"pattern": device}]}}}
+                                     "propertyNames": {"minLength": 1, "not": {"anyOf": [{"pattern": NAME.replace("[", "[^", 1)}, {"pattern": device}]}}}
   is_dataset = {"type": "object", "required": ["tables"],
                 "properties": {"tables": {"type": "object", "properties": {"method": {"not": {"type": "string"}}}}}}
   document = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
               "if": is_dataset, "then": dataset,
-              "else": {"minProperties": 1, "additionalProperties": COLUMN}, "$defs": {"column": column}}
+              "else": {"minProperties": 1, "additionalProperties": {**COLUMN, "properties": {"method": {"not": {"const": "fk"}}}}}, "$defs": {"column": column}}
   return json.dumps(document, indent=2) + "\n"
 
 
@@ -118,8 +118,8 @@ def types() -> str:
     names.append(cls := "".join(w.title() for w in name.split("_")) + "Spec")
     keys = {"method": (True, f"Literal[{name!r}]"), **_keys((*method.params, *COLUMN_PARAMS)), "apply": (False, "Any")}
     lines += _cls(cls, f"The `{name}` column.", keys)
-  table = {**_keys(TABLE), "columns": (True, "RandSpec")}
-  dataset = {**_keys(DATASET), "tables": (True, "Mapping[str, TableSpec]")}
+  table, dataset = _keys(TABLE), _keys(DATASET)
+  table["columns"], dataset["tables"] = (table["columns"][0], "RandSpec"), (dataset["tables"][0], "Mapping[str, TableSpec]")
   tail = ["", *_cls("TableSpec", "One table of a dataset: its row count and its column map.", table),
           "", *_cls("DatasetSpec", "A dataset: its tables by name.", dataset)]
   return "\n".join([*lines, "", "", f"RandSpec = Mapping[Any, {' | '.join(names)}]", *tail, ""])

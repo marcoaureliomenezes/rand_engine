@@ -8,11 +8,12 @@ from rand_engine.validators.exceptions import RandEngineError, SpecValidationErr
 from rand_engine.validators.spec_validator import _isint, check, recorder, stream_key, walk
 
 DEVICES = {"CON", "PRN", "AUX", "NUL", *(f"{d}{i}" for d in ("COM", "LPT") for i in range(1, 10))}
+NAME = "[A-Za-z0-9_-]"
 
 
 def legal_name(name):
     """Return whether `name` is text of ASCII letters, digits, `_` and `-`, and no Windows device name in any case."""
-    return isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]+", name) is not None and name.upper() not in DEVICES
+    return isinstance(name, str) and re.fullmatch(NAME + "+", name) is not None and name.upper() not in DEVICES
 
 
 def is_dataset(doc):
