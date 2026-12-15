@@ -66,7 +66,7 @@ def test_codes_are_the_eighteen_members():
 
 def test_corpus_holds_the_probe_specs_and_the_ledger_repros():
     assert len(FIXTURE_CASES) == 14
-    assert len(AUDIT_CASES) == 21
+    assert len(AUDIT_CASES) == 20
     ledger = {c["bug"] for c in WRONG if c["bug"]} | {c["bug"] for c in RIGHT if c["bug"]}
     assert ledger == LEDGER_BUGS
     assert all(c["bug"] for c in LEDGER_CASES)

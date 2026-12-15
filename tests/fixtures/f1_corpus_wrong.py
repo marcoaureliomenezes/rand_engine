@@ -95,8 +95,6 @@ AUDIT_CASES = [
          "out_of_domain", "a", "a.max", spark=None),
     case("au_iso_datetime_bound", {"u": {"method": "epoch_seconds", "start": "2024-01-01T00:00:00", "end": "2024-12-31"}},
          "out_of_domain", "u", "u.start"),
-    case("au_float_weights", {"c": {"method": "weighted_choice", "weights": {"a": 0.5, "b": 0.5}}},
-         "wrong_type", "c", "c.weights"),
     case("au_null_rate_inside_kwargs", {"a": {"method": "integer", "kwargs": {"min": 0, "max": 9, "null_rate": 0.1}}},
          "legacy_kwargs", "a", "a.kwargs", fix="null_rate"),
     case("au_faker_method", {"n": {"method": "faker", "provider": "name"}}, "unknown_method", "n", "n.method"),
@@ -547,6 +545,23 @@ SUGGESTION_CASES = [
     case("dm_pk_param", {"c": {"method": "pk", "strat": 1}}, "unknown_param", "c", "c.strat", did_you_mean="start"),
 ]
 
+# D78.1: a weight is a finite int or float, not a bool, not negative, one positive, a finite float64 sum; one rule for `weights` and the map pairs
+NAN, INF = float("nan"), float("inf")
+BAD_WEIGHTS = [
+    ("bool", {"a": True, "b": 1}, "wrong_type"), ("text", {"a": "1", "b": 1}, "wrong_type"),
+    ("negative_fraction", {"a": -0.5, "b": 1}, "out_of_domain"), ("nan", {"a": NAN, "b": 1}, "out_of_domain"),
+    ("infinite", {"a": INF, "b": 1}, "out_of_domain"), ("all_zero_floats", {"a": 0.0, "b": 0.0}, "out_of_domain"),
+    ("sum_beyond_float64", {"a": 1e308, "b": 1e308}, "out_of_domain"), ("int_beyond_float64", {"a": 10**400, "b": 1}, "out_of_domain"),
+    ("ints_summing_beyond_float64", {"a": 10**308, "b": 10**308, "c": 1}, "out_of_domain"),
+]
+WEIGHT_CASES = [
+    case(f"weights_domain_{name}", {"c": {"method": "weighted_choice", "weights": weights}}, code, "c", "c.weights")
+    for name, weights, code in BAD_WEIGHTS
+] + [
+    case(f"weights_domain_map_{name}", {"c": {**WCM, "map": {"x": [[k, w] for k, w in weights.items()]}}}, code, "c", "c.map", spark=no_spark("c"))
+    for name, weights, code in BAD_WEIGHTS
+]
+
 # pools of two types that NumPy refuses and Spark cannot write into one column either
 SPARK_MIXED_CASES = [
     case(f"sp_mixed_{i}", {"c": {"method": "choice", "values": pool}}, "out_of_domain", "c", "c.values")
@@ -560,4 +575,4 @@ SPARK_MIXED_CASES = [
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
          + SPARK_INFERENCE_CASES + NAME_CASES + PK_CASES + FK_CASES + HAND_FORM_CASES + MAP_CASES + INT_RANGE_CASES + DATE_CASES
-         + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES)
+         + WEIGHT_CASES + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES)
