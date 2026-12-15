@@ -10,6 +10,7 @@ import pyarrow as pa
 from rand_engine.core._py_core import PyCore
 from rand_engine.core._np_core import NPCore
 from rand_engine.main.data_generator import DataGenerator
+from tests.fixtures.f2_seed_oracle import alias_oracle
 
 RNG = np.random.default_rng(0)
 
@@ -199,6 +200,24 @@ class TestPyCoreDistinctsMultiMap:
         assert set(_levels(result)[0]) <= {"Type1", "Type2"}
 
 
+def test_weighted_map_frequencies_are_within_four_sigma_of_their_shares():
+    distincts = {"A": [("a", 0.1), ("b", 0.3)], "B": [("c", 0.6), (99, 0)]}
+    category, value = PyCore.gen_distincts_map_prop(10**4, distincts, rng=np.random.default_rng(42))
+    assert pa.array(value).type == pa.string()
+    assert set(category) == {"A", "B"} and 99 not in set(value)
+    for pair, share in {("A", "a"): 0.1, ("A", "b"): 0.3, ("B", "c"): 0.6}.items():
+        count = sum(1 for row in zip(category, value) if row == pair)
+        assert abs(count - 10**4 * share) <= 4 * (10**4 * share * (1 - share)) ** 0.5
+
+
+def test_map_prop_values_equal_the_independent_oracle():
+    distincts = {"a": [("x", 0.5), ("y", 1.5)], "b": [("x", 2), ("z", 4)]}
+    pairs = [(k, v, w) for k, ps in distincts.items() for v, w in ps]
+    picked = alias_oracle([w for *_, w in pairs], np.random.default_rng(7).random(200))
+    result = PyCore.gen_distincts_map_prop(200, distincts, rng=np.random.default_rng(7))
+    assert _levels(result) == [[pairs[i][0] for i in picked], [pairs[i][1] for i in picked]]
+
+
 class TestPyCoreDistinctsMapProp:
     """Test proportional mapped distinct generation."""
     
@@ -375,8 +394,8 @@ _MAP_080 = {
         ["hardware", "software", "software", "software", "software", "hardware", "hardware", "hardware"],
         ["medium", "small", "medium", "medium", "medium", "medium", "large", "small"]]),
     "map_prop": ({"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}, [
-        ["FX", "EQUITY", "EQUITY", "EQUITY", "EQUITY", "FX", "FX", "FX"],
-        ["SELL", "BUY", "BUY", "BUY", "BUY", "SELL", "SELL", "BUY"]]),
+        ["EQUITY", "EQUITY", "FX", "FX", "EQUITY", "EQUITY", "FX", "EQUITY"],
+        ["BUY", "BUY", "SELL", "BUY", "BUY", "SELL", "SELL", "BUY"]]),
 }
 
 
@@ -413,8 +432,8 @@ _INT_999 = {"method": "integer", "kwargs": {"min": 0, "max": 999}}
         ["p", "p", "u", "q", "q", "q", "q", "p", "q", "p", "q", "u"],
         ["s", "s", "v", "r", "s", "s", "t", "r", "r", "s", "r", "w"]]),
     ("gen_distincts_map_prop", {"a": [("x", 3), ("y", 1)], "b": [("x", 2), ("z", 2)]}, [
-        ["a", "a", "b", "a", "b", "b", "b", "a", "a", "a", "a", "b"],
-        ["x", "x", "z", "y", "x", "x", "x", "x", "y", "x", "y", "z"]]),
+        ["a", "b", "b", "a", "a", "b", "a", "a", "b", "b", "a", "b"],
+        ["x", "z", "x", "x", "x", "x", "x", "x", "x", "x", "y", "x"]]),
 ], ids=["map", "multi_map", "map_prop"])
 def test_map_family_injected_rng_golden(method, distincts, expected):
     result = getattr(PyCore, method)(size=12, distincts=distincts, rng=np.random.default_rng(11))
