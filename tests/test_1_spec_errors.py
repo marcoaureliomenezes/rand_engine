@@ -1,7 +1,6 @@
 """SpecValidationError: the public class, its records, and one ASCII line per record."""
 
 import difflib
-import re
 
 import pyarrow as pa
 import pytest
@@ -11,9 +10,11 @@ from rand_engine import DataGenerator
 from rand_engine.examples.common_rand_specs import CommonRandSpecs
 from rand_engine.main.spark_generator import SparkGenerator
 from rand_engine.validators import exceptions
+from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import CODES, check
-from tests.fixtures.f1_corpus_wrong import WRONG
+from tests.fixtures.f1_corpus_wrong import CHOICE_MAP, WRONG
+from tests.test_1_dataset import SHAPE_CASES, TABLE
 
 KEYS = {"column", "path", "code", "message", "fix", "did_you_mean"}
 
@@ -118,15 +119,43 @@ def corpus_records():
     return [(c["id"], r) for c in WRONG for engine in ("numpy", "spark") for r in check(c["spec"], engine)]
 
 
-def whole_path_count(path, line):
-    return len(re.findall(rf"(?<![\w.]){re.escape(path)}(?![\w.])", line))
+INT = {"method": "integer", "min": 0, "max": 9}
+SCHEMA = pa.schema([("id", pa.int64()), ("name", pa.string())])
+FROM_SCHEMA_REFUSALS = [
+    lambda: CommonRandSpecs.from_schema([1], {}),
+    lambda: CommonRandSpecs.from_schema(SCHEMA, [1]),
+    lambda: CommonRandSpecs.from_schema(SCHEMA, {"id": 3}),
+    lambda: CommonRandSpecs.from_schema(SCHEMA, {"idd": INT}),
+    lambda: CommonRandSpecs.from_schema(pa.schema([("id", pa.int64()), ("id", pa.string())]), {}),
+    lambda: CommonRandSpecs.from_schema(pa.schema([("tags", pa.list_(pa.int64()))]), {}),
+]
 
 
-def test_every_corpus_line_holds_its_path_exactly_once():
-    records = [r for _, r in corpus_records()]
-    lines = str(SpecValidationError(records)).splitlines()
-    assert len(lines) == len(records)
-    assert [(r["path"], whole_path_count(r["path"], line)) for r, line in zip(records, lines) if r["path"] and whole_path_count(r["path"], line) != 1] == []
+def dataset_records():
+    docs = [c[1] for c in SHAPE_CASES]
+    docs += [{"tables": {"orders": TABLE, "Orders": TABLE}}, {"tables": {"a b": TABLE}}, {"tables": {3: TABLE}},
+             {"tables": {"plumless": TABLE, "buckeroo": TABLE}}]
+    docs += [{"tables": {"p": TABLE, "c": {"rows": 1, "columns": {"f": {"method": "fk", "references": ref}}}}} for ref in ("ghosts.id", "p.nope", 5)]
+    return [r for doc in docs for engine in ("numpy", "spark") for r in check_dataset(doc, engine)]
+
+
+def test_no_record_message_starts_with_its_path():
+    records = [r for _, r in corpus_records()] + dataset_records() + [r for call in FROM_SCHEMA_REFUSALS for r in raised(call).errors]
+    assert len(records) > 100
+    assert [(r["code"], r["path"], r["message"]) for r in records if r["path"] and r["message"].startswith(r["path"])] == []
+
+
+def test_duplicate_output_message_holds_the_name_and_the_earlier_columns_key():
+    spec = {"first": {**CHOICE_MAP, "map": {"p": ["q"]}, "cols": ["shared", "u"]}, "second": {**CHOICE_MAP, "map": {"p": ["q"]}, "cols": ["shared", "w"]}}
+    (record,) = check(spec, "numpy")
+    assert (record["code"], record["path"]) == ("duplicate_output", "second.cols")
+    assert "shared" in record["message"] and "first" in record["message"]
+
+
+def test_the_renamed_spec_level_key_message_holds_the_old_key():
+    (record,) = check({"a": INT, "constraints": {"x": 1}}, "numpy")
+    assert (record["code"], record["path"]) == ("renamed", "constraints")
+    assert "constraints" in record["message"]
 
 
 def test_every_corpus_fix_is_neither_the_reason_nor_contains_it():

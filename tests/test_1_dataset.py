@@ -11,6 +11,7 @@ from rand_engine.validators.exceptions import RandEngineError, SpecValidationErr
 ENGINES = ("numpy", "spark")
 PK = {"method": "pk"}
 CUSTOMERS = {"rows": 5, "columns": {"id": PK, "name": {"method": "choice", "values": ["a", "b"]}}}
+TABLE = {"rows": 1, "columns": {"id": PK}}
 ORDERS = {"rows": 8, "columns": {"id": PK, "c": {"method": "fk", "references": "customers.id"}}}
 
 
@@ -66,6 +67,13 @@ SHAPE_CASES = [
 @pytest.mark.parametrize("doc,code,path", [c[1:] for c in SHAPE_CASES], ids=[c[0] for c in SHAPE_CASES])
 def test_a_malformed_document_gets_one_record_with_a_mirrored_path(doc, code, path, engine):
     assert refusals(doc, engine) == [(code, path, None)]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_an_unknown_top_key_is_one_record_at_the_key_whose_message_does_not_start_blank(engine):
+    (record,) = dataset.check_dataset({**one_table(), "k": 1}, engine)
+    assert (record["code"], record["path"], record["column"]) == ("unknown_param", "k", None)
+    assert record["message"][0] not in " \t\n"
 
 
 @pytest.mark.parametrize("name", ["orders", "Order_2", "order-items", "console", "COM10", "method"])
