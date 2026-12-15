@@ -1378,7 +1378,7 @@ def _written_text(format_type, path, columns):
     with open(file, newline="") as f:
       rows = list(csv.reader(f))
     assert rows[0] == columns
-    return {c: [r[i] or None for r in rows[1:]] for i, c in enumerate(columns)}
+    return {c: [(r or [""])[i] or None for r in rows[1:]] for i, c in enumerate(columns)}
   if format_type == "json":
     rows = [json.loads(line) for line in file.read_text().splitlines()]
     return {c: [r[c] for r in rows] for c in columns}
