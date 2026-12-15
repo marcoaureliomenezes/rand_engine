@@ -1294,7 +1294,7 @@ def _native_frame(df):
   from decimal import Decimal
   return pd.DataFrame({
     "d": pd.array(pa.array([dt.date(2024, 1, 2), None], pa.date32()), dtype=pd.ArrowDtype(pa.date32())),
-    "t": pd.array(pa.array([1704164645, None], pa.timestamp("s", tz="UTC")), dtype=pd.ArrowDtype(pa.timestamp("s", tz="UTC"))),
+    "t": pd.array(pa.array([1704164645 * 10 ** 6, None], pa.timestamp("us", tz="UTC")), dtype=pd.ArrowDtype(pa.timestamp("us", tz="UTC"))),
     "n": pd.array(pa.array([Decimal("12.30"), None], pa.decimal128(10, 2)), dtype=pd.ArrowDtype(pa.decimal128(10, 2))),
   })
 
@@ -1337,7 +1337,7 @@ def test_native_columns_parquet_keep_the_arrow_type(tmp_path):
   path = tmp_path / "out.parquet"
   _save_native("parquet", path)
   table = pq.read_table(_only_file(path))
-  assert [str(f.type) for f in table.schema] == ["date32[day]", "timestamp[ms, tz=UTC]", "decimal128(10, 2)"]
+  assert [str(f.type) for f in table.schema] == ["date32[day]", "timestamp[us, tz=UTC]", "decimal128(10, 2)"]
   assert table.column("n").to_pylist() == [Decimal("12.30"), None]
 
 
