@@ -89,8 +89,11 @@ def _legacy(node, method, path, add, top):
     """One record for `kwargs`: the whole column spelled flat."""
     if "kwargs" not in node:
         return
-    flat = _flat(node)
-    add(f"{path}.kwargs", "legacy_kwargs", "kwargs is no longer accepted", f"write the column flat: {ascii(flat)}")
+    flat, lead = _flat(node), ""
+    if isinstance(flat.get("references"), Mapping):  # the 0.8 parent pk and its size become a table of a dataset
+        flat = {**{k: v for k, v in flat.items() if k != "parent_size"}, "references": "<table>.<column>"}
+        lead = "the parent pk becomes a table of a dataset built through DataGenerator.from_dataset; "
+    add(f"{path}.kwargs", "legacy_kwargs", "kwargs is no longer accepted", f"{lead}write the column flat: {ascii(flat)}")
 
 
 def _missing(node, method, path, add, top):
@@ -488,7 +491,8 @@ def _spark(node, method, column, add):
         return None
     for name in SPARK_REFUSED:
         if name in node:
-            add(f"{where}.{name}", "unknown_param", f"{node['method']} takes no {name} on Spark", f"use DataGenerator for {name}")
+            use = f"DataGenerator{'.from_dataset' * any(p.name == 'references' for p in method.params)}"
+            add(f"{where}.{name}", "unknown_param", f"{node['method']} takes no {name} on Spark", f"remove {name}" if name in method.refuses else f"use {use} for {name}")
     s = method.spark
     checks, limits = s.get("checks", {}), s.get("limits", {})
     node = {**s.get("defaults", {}), **{k: v for k, v in node.items() if k not in SPARK_REFUSED}}
