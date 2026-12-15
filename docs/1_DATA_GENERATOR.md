@@ -89,7 +89,7 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
 methods require `cols`; the global optional modifiers are documented separately below.
 
-`weights` maps each value to an integer weight (a float is refused); a value may have weight 0.
+A weight is a finite `int` or `float`, never negative and never a `bool`; at least one weight must be above 0, and their sum must be finite. Weights are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`, and a weight of 0 is never drawn. This rule holds for `weighted_choice` and for the `(value, weight)` pairs of `weighted_choice_map`. A `bool` or text weight is refused as `wrong_type`; a negative or non-finite weight, all weights at 0, or a sum past the float range is refused as `out_of_domain`.
 
 The `pk` and `fk` parameters are explained on the [keys page](4_CONSTRAINTS.md).
 
@@ -116,6 +116,10 @@ string drawn at whole-second resolution in UTC; its `date_format` may use only t
 engines, naming the supported set. A bound that does not parse under `date_format` is read as `%Y-%m-%d`.
 
 A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails validation, naming the column.
+
+`date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of its larger bound at that `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
+
+CSV, JSON lines, SQLite and `stream_dict` write one text form for them: `2024-01-02` for a `date`, `2024-01-02T03:04:05Z` for a `timestamp`, and `12.30` for a `decimal` at `scale` 2. Parquet keeps the native types.
 
 ```python
 from rand_engine.validators.exceptions import SpecValidationError

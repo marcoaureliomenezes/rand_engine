@@ -91,27 +91,28 @@ table is judged by the same rules as a flat column, at `tables.<table>.columns.<
 - `missing_method`: a column has no `method`.
 - `unknown_method`: `method` names no method of the engine (`integr`). On Spark a method with no Spark engine is refused the same way (`zipf has no Spark engine`), and so is `compose` (`compose has no Spark engine`). On NumPy, a `compose` part that is `pk` or a correlated method is refused the same way (`pk cannot be a part`).
 - `unknown_key`: `RandSpecs.from_schema` gets an override for a field the schema lacks (`the schema has no field idd`). A spec or a dataset does not raise it.
-- `unknown_param`: a column carries a key its method does not take (`integer takes no nul_rate`), or a table carries a key other than `rows` and `columns` (`tables.orders.x`). A `null_rate`, `anomaly_rate` or `anomaly_values` on a `pk`, `fk` or correlated column, and an `apply` on a `pk`, are refused on both engines. Spark also refuses a modifier it does not support (`integer takes no null_rate on Spark`).
+- `unknown_param`: a column carries a key its method does not take (`integer takes no nul_rate`), or a table carries a key other than `rows` and `columns` (`tables.orders.x`). An `anomaly_rate` or `anomaly_values` on a `pk`, `fk` or correlated column, a `null_rate` on a `pk` or correlated column, and an `apply` on a `pk`, are refused on both engines. Spark also refuses a modifier it does not support (`integer takes no null_rate on Spark`).
 - `renamed`: a method, column key or parameter uses a renamed name; the fix names the new one (`integers` gives `integer`, `true_prob` gives `true_rate`). A spec-level `constraints` key is renamed too.
 - `legacy_kwargs`: a column still wraps its parameters in `kwargs`; the fix writes it flat.
 - `missing_param`: a required parameter is absent (`integer` with no `max`, an `fk` with no `references`). A dataset with no `tables`, or a table with no `rows` or no `columns`, is refused the same way.
-- `wrong_type`: a value has the wrong type (`min` given as text); a column name is neither text nor an integer (`1.5`). In a dataset, a table's `rows` is text or a bool, `tables` is not a dict, or a `references` is not text.
-- `out_of_domain`: a value lies outside its domain (`max` below `min`, negative or all-zero weights, a pool holding two types, an `integer` range past its `int_type`). In a dataset, `rows` below 1, or a table name with a character outside letters, digits, `_` and `-`, or a Windows device name.
+- `wrong_type`: a value has the wrong type (`min` given as text, a weight that is a `bool` or text); a column name is neither text nor an integer (`1.5`). In a dataset, a table's `rows` is text or a bool, `tables` is not a dict, or a `references` is not text.
+- `out_of_domain`: a value lies outside its domain (`max` below `min`, a negative or non-finite weight, all weights at 0, a weight sum past the float range, a pool holding two types, an `integer` range past its `int_type` (its fix names `int_type`)). In a dataset, `rows` below 1, or a table name with a character outside letters, digits, `_` and `-`, or a Windows device name.
 - `cols_required`: a method with named outputs, such as `choice_map`, has no `cols`.
 - `cols_count`: `cols` has a different length than the outputs the method produces.
 - `duplicate_output`: two outputs of one column, or a column and an earlier column, produce one name (`cols: ["k", "k"]`). In a dataset, two table names are equal ignoring case (`orders` and `Orders`). `RandSpecs.from_schema` refuses a schema that repeats a field name.
 - `key_rule`: a `pk` value or reference rule. In a flat spec: a parameter the `pk`'s `style` does not take (`domain` on a sequence `pk`, `step` on a permuted one), a permuted `pk` with no `domain` or a `domain` outside `[1, 2**62]`, `step` 0, a `format` without exactly one integer field. An `fk` in a `DataGenerator` spec is refused at its column, with the fix `from_dataset`. In a dataset: a `references` that names no table, or a column that is not a `pk`, and a table with more rows than its permuted `pk`'s domain (at `tables.<table>.columns.<column>.domain`).
 - `apply_invalid`: `apply` is not a list, or one of its items is not callable.
-- `cannot_generate`: a column validates but its values cannot be generated, such as `integer` with `anomaly_values: ["abc"]`, which cannot keep the `int32` dtype. Only the construction of `DataGenerator` and of `from_dataset` raises it.
+- `cannot_generate`: a column validates but its values cannot be generated, such as `integer` with `anomaly_values: ["abc"]`, which cannot keep the `int32` dtype; its `fix` is `give anomaly_values values of the column's dtype`. Only the construction of `DataGenerator` and of `from_dataset` raises it.
 - `stream_collision`: two column names of one spec share a crc32 stream key on NumPy (`plumless` and `buckeroo`, reported at `buckeroo`); Spark has no per-column stream. Two table names of a dataset share one on both engines (`tables.buckeroo`).
 
 ## Engine differences
 
 The same spec can be refused by one engine and accepted by the other.
 
-- A modifier or key that Spark does not support is `unknown_param` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `integer` with `null_rate` is accepted by NumPy and reports `integer takes no null_rate on Spark` on Spark.
+- A modifier that Spark does not support on an ordinary column is `unknown_param` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `integer` with `null_rate` is accepted by NumPy and reports `integer takes no null_rate on Spark` on Spark, with the fix `use DataGenerator for null_rate`.
 - A method without a Spark engine is `unknown_method` on `SparkGenerator`, with a fix that names `DataGenerator`. For example `zipf` reports `zipf has no Spark engine`. A correlated method is refused this way before its modifiers are judged.
-- A `null_rate`, `anomaly_rate`, `anomaly_values` or `apply` that a key column cannot carry is `unknown_param` on both engines. NumPy reports `pk takes no null_rate`; Spark reports `pk takes no null_rate on Spark`, with the fix `use DataGenerator for null_rate`.
+- A `null_rate`, `anomaly_rate`, `anomaly_values` or `apply` that a key column cannot carry (an `fk`'s `null_rate` is the exception below) is `unknown_param` on both engines. NumPy reports `pk takes no null_rate`, with the fix `change null_rate`; Spark reports `pk takes no null_rate on Spark`, with the fix `remove null_rate`.
+- An `fk` takes `null_rate` on `DataGenerator.from_dataset`, which NumPy accepts; Spark refuses it as `fk takes no null_rate on Spark`, with the fix `use DataGenerator.from_dataset for null_rate`. Its anomaly keys are refused on both engines.
 
 ## The JSON Schema
 
@@ -123,7 +124,7 @@ list of allowed values, and that no other key is accepted. A JSON document canno
 
 - a rule between two keys: `anomaly_rate` needs `anomaly_values`;
 - a rule about a nested column: a `compose` part cannot be `pk`;
-- a check on the contents of a value: `weights` holds whole numbers, so `1.5` is refused;
+- a check on the contents of a value: the weight rule of the [DataGenerator guide](1_DATA_GENERATOR.md) (finite, not negative, not a `bool`, at least one above 0); the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
 - a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
 - the key rules, duplicate output names and `cannot_generate` named above.
 
