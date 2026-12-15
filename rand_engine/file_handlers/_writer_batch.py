@@ -311,9 +311,12 @@ class FileBatchWriter(FileWriter):
     that many part files. ``mode("append")`` adds the rows to what is already there.
 
     A ``numFiles`` overwrite writes the new parts into the folder, then removes the regular files it
-    owned before (``part_<8 hex>-<4 hex>-<4 hex>.<ext>``); a foreign file, a subfolder, a link and a
-    part of another extension stay, and a symlinked folder is written into. A part that fails to move
-    in removes the parts already moved and raises, leaving the folder as it was. A process killed
+    owned before (``part[_-]<uuid>.<ext>``, the one name pattern of both writers); a foreign file, a
+    subfolder, a link, a name with a prefix or suffix and a part of another extension stay. A symlinked
+    folder is written into while its target is on the filesystem of the staging folder beside the link;
+    on another one the first move raises ``OSError`` and the target keeps what it held. A part that
+    fails to move in removes the parts already moved and raises, leaving an existing folder as it was
+    and a folder that did not exist as an empty one. A process killed
     after the move, or a failure while the earlier parts are removed, leaves old parts beside the new
     ones. A single-file overwrite is atomic.
 

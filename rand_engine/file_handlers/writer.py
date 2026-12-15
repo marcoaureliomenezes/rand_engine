@@ -57,7 +57,7 @@ class FileWriter:
     Parameters
     ----------
     write_mode : str
-        ``"overwrite"`` (default) replaces the output (file or folder); ``"append"`` adds to it.
+        ``"overwrite"`` (default) replaces a single file, or removes the part files the writers own in a folder; ``"append"`` adds to it.
         Any other value is refused.
 
     Returns

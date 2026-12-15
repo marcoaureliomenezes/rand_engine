@@ -69,7 +69,7 @@ class FileStreamWriter(FileWriter):
 
     Each pass writes ``size`` rows to ``path/part-<uuid>.<ext>`` and sleeps ``trigger``
     seconds. The ``timeout`` option (default 20 seconds) ends the loop after the pass that
-    crosses it. Blocks for that duration; in ``overwrite`` mode it first removes the ``part-<uuid>.<ext>`` files already in ``path``.
+    crosses it. Blocks for that duration; in ``overwrite`` mode it first removes the regular files of ``path`` named ``part[_-]<uuid>.<ext>`` (the batch writer's parts included).
 
     Parameters
     ----------
