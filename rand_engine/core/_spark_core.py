@@ -69,20 +69,18 @@ class SparkCore:
   @staticmethod
   def gen_distincts(spark, F, df, col_name, distincts=[], weights=None):
     values = distincts if distincts else []
-    aux_col = f"aux_col{col_name}"
-    df_pd = spark_pool_column(values).rename(col_name).to_frame()
-    df_pd[aux_col] = range(len(values))
-    df_spark = spark.createDataFrame(df_pd)
-    df_columns = df.columns
-    if weights is None: df_result = df.withColumn(aux_col, (F.rand() * (len(values) - 0) + 0).cast("int"))
+    prefix = "__rand_engine_pool"
+    while any(c.startswith(prefix) for c in [*df.columns, col_name]): prefix += "_"
+    idx, u = f"{prefix}_i", f"{prefix}_u"
+    pool = spark.createDataFrame(pd.DataFrame({idx: range(len(values)), prefix: spark_pool_column(values)}))
+    if weights is None: df_result = df.withColumn(idx, (F.rand() * len(values)).cast("int"))
     else:
       cum = list(itertools.accumulate(float(w) for w in weights))
-      df_result = df.withColumn(f"u_{aux_col}", F.rand()).withColumn(
-        aux_col, F.size(F.filter(F.array(*[F.lit(c / cum[-1]) for c in cum]), lambda t: t <= F.col(f"u_{aux_col}"))))
+      df_result = df.withColumn(u, F.rand()).withColumn(
+        idx, F.size(F.filter(F.array(*[F.lit(c / cum[-1]) for c in cum]), lambda t: t <= F.col(u))))
     return (
-      df_result.alias("a").join(F.broadcast(df_spark).alias("b"), on=aux_col, how="left")
-      .select(*df_columns, f"b.{col_name}"))
-    
+      df_result.alias("a").join(F.broadcast(pool).alias("b"), on=idx, how="left")
+      .select("a.*", F.col(f"b.{prefix}").alias(col_name)).drop(idx, u))
 
   @staticmethod
   def gen_distincts_prop(spark, F, df, col_name, distincts={}):
