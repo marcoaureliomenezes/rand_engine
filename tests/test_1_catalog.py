@@ -42,7 +42,7 @@ RENAMED_ARGS = {
 
 SPARK_METHODS = {
     "integer", "float", "normal", "boolean", "digit_string", "epoch_seconds", "uuid4", "choice",
-    "weighted_choice", "date_text", "pk", "fk",
+    "weighted_choice", "date_text", "pk", "fk", "date", "timestamp", "decimal",
 }
 
 # the as-is Spark differences: int_type default and refusal, the width bound, the length bound, the pool probe
@@ -140,13 +140,13 @@ def test_optional_parameters_of_the_ordinary_methods_have_their_signature_defaul
     }
 
 
-def test_date_timestamp_and_decimal_hold_exactly_their_parameters_and_run_on_numpy_only():
+def test_date_timestamp_and_decimal_hold_exactly_their_parameters_and_run_on_numpy_and_spark():
     shape = lambda name: {p.name: (p.type, p.required) for p in METHOD_CATALOG[name].params}
     dates = {"start": (str, True), "end": (str, True), "date_format": (str, False)}
     assert shape("date") == shape("timestamp") == dates
     assert shape("decimal") == {"min": ((int, float), True), "max": ((int, float), True), "scale": (int, False)}
     for name in ("date", "timestamp", "decimal"):
-        assert METHOD_CATALOG[name].engines == ("numpy",)
+        assert METHOD_CATALOG[name].engines == ("numpy", "spark")
         assert METHOD_CATALOG[name].refuses == ("anomaly_rate", "anomaly_values")
     assert METHOD_CATALOG["date"].checks == METHOD_CATALOG["timestamp"].checks == ("date_bounds",)
 

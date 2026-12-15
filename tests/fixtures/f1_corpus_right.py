@@ -37,6 +37,7 @@ def no_modifier(column, key):
 PK = {"method": "pk", "start": 1}
 REF = "customers.id"
 BORN = {"parent_start": 0, "parent_rate": 1.0, "child_start": 0, "child_rate": 2.0}
+WIDE = ("out_of_domain", "d", "d.max")
 POOL_REFUSED_BY_SPARK = ("out_of_domain", "c", "c.values")
 
 # the pools the 0.8.1 Spark intake writes faithfully and NumPy also accepts (one type), then its weighted pools
@@ -214,21 +215,24 @@ RIGHT += [
        {"c": {"method": "weighted_choice", "weights": {1: 0.5, 2: 0.5, "x": 0}}}),
 ]
 
-# the right rows of epoch_seconds again for `date` and `timestamp`, then `decimal` and `null_rate` on the three; NumPy only
+# the right rows of epoch_seconds again for `date` and `timestamp`, then `decimal` and `null_rate` on the three
 RIGHT += [
-    ok(f"{r['id']}_{method}", {name: {**body, "method": method} for name, body in r["spec"].items()}, spark=no_spark(next(iter(r["spec"]))))
+    ok(f"{r['id']}_{method}", {name: {**body, "method": method} for name, body in r["spec"].items()}, spark=r["spark"])
     for r in RIGHT
     if all(body.get("method") == "epoch_seconds" for body in r["spec"].values())
     for method in ("date", "timestamp")
 ] + [
-    ok("decimal", {"d": {"method": "decimal", "min": 0, "max": 1000, "scale": 2}}, spark=no_spark("d")),
-    ok("decimal_default_scale", {"d": {"method": "decimal", "min": -0.05, "max": 0.09}}, spark=no_spark("d")),
-    ok("decimal_scale_0", {"d": {"method": "decimal", "min": 0, "max": 10**18 - 1, "scale": 0}}, spark=no_spark("d")),
-    ok("decimal_scale_18", {"d": {"method": "decimal", "min": 0, "max": 0.5, "scale": 18}}, spark=no_spark("d")),
-    ok("decimal_precision_18", {"d": {"method": "decimal", "min": 0, "max": 10**15, "scale": 2}}, spark=no_spark("d")),
-    ok("decimal_point_interval", {"d": {"method": "decimal", "min": 1.25, "max": 1.25, "scale": 2}}, spark=no_spark("d")),
+    ok("decimal", {"d": {"method": "decimal", "min": 0, "max": 1000, "scale": 2}}),
+    ok("decimal_default_scale", {"d": {"method": "decimal", "min": -0.05, "max": 0.09}}),
+    ok("decimal_scale_0", {"d": {"method": "decimal", "min": 0, "max": 10**18 - 1, "scale": 0}}, spark=WIDE),
+    ok("decimal_scale_18", {"d": {"method": "decimal", "min": 0, "max": 0.5, "scale": 18}}, spark=WIDE),
+    ok("decimal_precision_18", {"d": {"method": "decimal", "min": 0, "max": 10**15, "scale": 2}}, spark=WIDE),
+    ok("decimal_lattice_at_2_pow_53", {"d": {"method": "decimal", "min": 0, "max": 2**53 - 1, "scale": 0}}),
+    ok("decimal_lattice_wider_than_2_pow_53_by_one", {"d": {"method": "decimal", "min": 0, "max": 2**53, "scale": 0}}, spark=WIDE),
+    ok("decimal_lattice_wider_than_2_pow_53", {"d": {"method": "decimal", "min": 0, "max": 10**14, "scale": 2}}, spark=WIDE),
+    ok("decimal_point_interval", {"d": {"method": "decimal", "min": 1.25, "max": 1.25, "scale": 2}}),
 ] + [
-    ok(f"{method}_null_rate", {"d": {**body, "null_rate": 0.2}}, spark=no_spark("d"))
+    ok(f"{method}_null_rate", {"d": {**body, "null_rate": 0.2}}, spark=no_modifier("d", "null_rate"))
     for method, body in [("date", {"method": "date", "start": "2020-01-01", "end": "2021-01-01"}),
                          ("timestamp", {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"}),
                          ("decimal", {"method": "decimal", "min": 0, "max": 9})]
