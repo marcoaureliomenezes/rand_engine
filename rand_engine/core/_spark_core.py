@@ -1,3 +1,4 @@
+import itertools
 import pandas as pd
 from rand_engine.core._np_core import DATE_DIRECTIVES, DATE_SPLIT, _parse_date_bound, epoch_seconds, float_lattice_bounds, width_beyond_double
 
@@ -63,14 +64,18 @@ class SparkCore:
     return df.withColumn(col_name, F.round(F.randn() * float(std) + float(mean), decimals))
 
   @staticmethod
-  def gen_distincts(spark, F, df, col_name, distincts=[]):
+  def gen_distincts(spark, F, df, col_name, distincts=[], weights=None):
     values = distincts if distincts else []
     aux_col = f"aux_col{col_name}"
     df_pd = spark_pool_column(values).rename(col_name).to_frame()
     df_pd[aux_col] = range(len(values))
     df_spark = spark.createDataFrame(df_pd)
     df_columns = df.columns
-    df_result = df.withColumn(aux_col, (F.rand() * (len(values) - 0) + 0).cast("int"))
+    if weights is None: df_result = df.withColumn(aux_col, (F.rand() * (len(values) - 0) + 0).cast("int"))
+    else:
+      cum = list(itertools.accumulate(float(w) for w in weights))
+      df_result = df.withColumn(f"u_{aux_col}", F.rand()).withColumn(
+        aux_col, F.size(F.filter(F.array(*[F.lit(c / cum[-1]) for c in cum]), lambda t: t <= F.col(f"u_{aux_col}"))))
     return (
       df_result.alias("a").join(F.broadcast(df_spark).alias("b"), on=aux_col, how="left")
       .select(*df_columns, f"b.{col_name}"))
@@ -78,8 +83,8 @@ class SparkCore:
 
   @staticmethod
   def gen_distincts_prop(spark, F, df, col_name, distincts={}):
-    distincts_prop = [ key for key, value in distincts.items() for i in range(value) ]
-    return SparkCore.gen_distincts(spark, F, df, col_name, distincts=distincts_prop)
+    pool = [(key, weight) for key, weight in distincts.items() if weight > 0]
+    return SparkCore.gen_distincts(spark, F, df, col_name, distincts=[k for k, _ in pool], weights=[w for _, w in pool])
 
 
   @staticmethod
