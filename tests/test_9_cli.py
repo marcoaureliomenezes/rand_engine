@@ -129,10 +129,6 @@ def test_get_started_escapes_path_characters_the_console_cannot_encode(tmp_path,
 
 def test_generate_escapes_path_characters_the_console_cannot_encode(tmp_path, monkeypatch):
   out = tmp_path / "ds_日本"
-  try:
-    out.mkdir()
-  except OSError:
-    pytest.skip("the filesystem cannot hold a CJK directory name")
   console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", newline="\n")
   monkeypatch.setattr(sys, "stdout", console)
   spec = tmp_path / "spec.json"
