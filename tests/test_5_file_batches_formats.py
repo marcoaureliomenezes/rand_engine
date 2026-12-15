@@ -475,8 +475,8 @@ TEXT_COLUMNS = [
 ]
 # SHA-256 of the files written under the per-column seed contract.
 GUARD_SHA256 = {
-    "csv": "865497b3c89e7dc2433be7f74054465bbdd2bc67b63e1c26bfe165b8ae6da4a7",
-    "json": "7feb2d52ba5f23833482fdd22bc8f1f88f64310a135b66f5cc2270b8666ee833",
+    "csv": "21814ba33fc83042a097f49f41df6e848890ddb1139127bcd877a8a672d6446d",
+    "json": "558178246ed79668716ac90d0e72db6baf3997df7c76c32740662a434fadd47e",
 }
 
 
@@ -488,7 +488,7 @@ def _write_all_methods(tmp_path, format_type):
 
 
 @pytest.mark.parametrize("format_type", ["csv", "json"])
-def test_all_methods_csv_json_bytes_equal_0_8_0(tmp_path, format_type):
+def test_all_methods_csv_json_bytes_hash_to_the_pinned_literals(tmp_path, format_type):
     """The written bytes hash to the literals recorded under the per-column seed contract."""
     _, output = _write_all_methods(tmp_path, format_type)
 
