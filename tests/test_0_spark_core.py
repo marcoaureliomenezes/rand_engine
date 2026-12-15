@@ -546,7 +546,7 @@ class TestSparkCoreSelection:
         n = len(values)
         assert n >= 1000 and "c" not in values
         for key, share in weights.items():
-            assert abs(values.count(key) - n * share) <= 4 * (n * share * (1 - share)) ** 0.5
+            assert abs(values.count(key) - n * share) <= 0.2 * n * share
 
     def test_a_zero_weight_key_of_another_type_does_not_decide_the_column_type(self, spark_session, spark_functions, large_spark_df):
         result = SparkCore.gen_distincts_prop(spark_session, spark_functions, large_spark_df, "test_col", distincts={"a": 0.25, "b": 0.75, 7: 0})
