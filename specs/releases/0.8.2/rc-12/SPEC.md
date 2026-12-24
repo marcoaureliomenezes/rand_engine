@@ -301,18 +301,25 @@ Every other fk assert keeps its line; a nullable fk adds partitions, never a `dr
 
 Not part of this candidate's approval, ruling 38 (B25): "`RandSpecs.from_schema` (fora do rc-12): hoje uma coluna Arrow de data ou de timestamp sem fuso vira `date_text` (texto), e decimal128 ou timestamp com fuso são recusados. Com `date`, `timestamp` e `decimal` existindo, mapear para eles muda o tipo que `from_schema` devolve; depois da 1.0 isso seria quebra. Mapeio os tipos Arrow para os métodos nativos antes da 1.0, numa candidata seguinte?" → "Mapear antes da 1.0 (Recommended)"; an operator demand for the next candidate's SPEC `Origin`.
 
+Operator rulings at closure: 2026-12-24, one call, four answers (verbatim; the same grill record, section "Operator rulings at closure", rulings 39-42).
+
+5. Ruling 39, the approval by name under constitution invariant 12 of the five v0.6.4 `SparkCore` bodies changed beyond the four named in the Origin (section 7, Invariant 12): `SparkCore.gen_distincts`, `SparkCore.gen_ints`, `SparkCore.gen_ints_zfilled`, `SparkCore.gen_unix_timestamps` and `SparkCore.gen_dates`, each approved by name: "A rc-12 está pronta e revisada; o único bloqueio é a regra de que as funções originais da 0.6.4 só mudam com sua aprovação por nome. Cinco funções do SparkCore mudaram além das quatro que você já aprovou: gen_distincts, gen_ints, gen_ints_zfilled, gen_unix_timestamps e gen_dates. A mudança corrige erros do Spark com nomes de coluna com crase ou ponto e com coluna choice chamada 'id'. O estilo foi mantido. Você aprova as cinco?" → "Aprovar as cinco (Recomendado)".
+6. Ruling 40, ADRs 0006, 0007 and 0008: "Aceitar os três (Recomendado)"; the main thread wrote the acceptance into `specs/ADRs/decisions.jsonl` (`7ef0ec2`).
+7. Ruling 41, the behaviour changes ruled by the main thread during implementation (section 7), exactly the eight items it lists and the tests moved beyond the approved asserts table: "Durante a implementação decidi mudanças de comportamento que você ainda não viu. (1) Peso ou soma de pesos grande demais para float é recusado. (2) Mapa de colunas sem --rows sai com código 2 mesmo com defeito. (3) O overwrite de uma pasta remove as partes de mesma extensão dos dois writers, lote e stream. (4) Pasta por link simbólico só funciona no mesmo sistema de arquivos. (5) Se o primeiro arquivo falha numa pasta nova, sobra uma pasta vazia. (6) Lote com timestamp de fração de segundo sai com seis dígitos. (7) cannot_generate só traz correção quando a causa tem uma; inteiro além de int64 sugere mudar o limite. (8) Formato de data repetido ou vazio gera em vez de dar erro. Você confirma?" → "Confirmar todas (Recomendado)", its description: "Ficam como estão, documentadas. Inclui também os testes ajustados além da tabela que você aprovou; nenhum foi removido."
+8. Ruling 42, intake 433, the duplicate CLI test: "Posso remover o teste test_generate_column_map_stem_refused_by_the_name_rule? Ele é um subconjunto do teste ao lado: mesmos três nomes e mesmos passos. Remover teste exige sua ordem." → "Remover (Recomendado)"; the removal is a task of the first job of rc-13, not of this candidate.
+
 ## 7. Rulings during implementation
 
 The requirements above stay as approved (`specs/releases/AGENTS.md` §2: a candidate is never amended). Each line below states what was built where a ruling made during implementation moved a decision, an AC or a table row; each was read against the rc tree at `2a53e40`. Reasons: the grill record, section "Main-thread rulings during implementation", under each id (all 2026-12-15); intake numbers are `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md`. Every line is a main-thread ruling; "agent default, unruled" marks a product decision the operator has not ruled.
 
 Weights (FR78):
 
-- D78.1, AC78.1 (B39; intake 443, B64 (3)): "finite" is judged in float64. Every weight converts to a finite float and the float64 sum of the weights is finite, so an int too large for a float (`10**400`) and a set whose float sum overflows (`{10**308, 10**308, 1}`) get `out_of_domain` at `<c>.weights`. For `weighted_choice_map`, the sum is judged once over every pair of the map, across categories. Agent default, unruled.
+- D78.1, AC78.1 (B39; intake 443, B64 (3)): "finite" is judged in float64. Every weight converts to a finite float and the float64 sum of the weights is finite, so an int too large for a float (`10**400`) and a set whose float sum overflows (`{10**308, 10**308, 1}`) get `out_of_domain` at `<c>.weights`. For `weighted_choice_map`, the sum is judged once over every pair of the map, across categories. Agent default, unruled; settled by ruling 41 (1) (section 6).
 - D78.1, AC78.2 (B36): a value with a zero weight is not in the pool on any engine, so the column type comes from the drawable values (`{1: 3, "a": 0}` gives int64).
 
 Native columns (FR79, FR80):
 
-- D79.3, AC79.4, AC79.5, AC80.4 (B43 (1), B45, replacing B43 (2)): the column's type alone decides whether the text form is written. `date32` and `timestamp("us", tz="UTC")` always render. A `decimal128` renders when its precision is at most 18 and its scale is not negative. Every other type (another unit or zone, a wider decimal, a negative scale) is written as before the candidate. A timestamp batch holding a sub-second value renders every row of that batch with six fraction digits (`2024-01-02T03:04:05.000002Z`), never truncated. A batch is one `maxRowsPerBatch` chunk or the whole file, so one file can mix both forms; only a user's transformer reaches this case, since `timestamp` draws whole seconds. Agent default, unruled.
+- D79.3, AC79.4, AC79.5, AC80.4 (B43 (1), B45, replacing B43 (2)): the column's type alone decides whether the text form is written. `date32` and `timestamp("us", tz="UTC")` always render. A `decimal128` renders when its precision is at most 18 and its scale is not negative. Every other type (another unit or zone, a wider decimal, a negative scale) is written as before the candidate. A timestamp batch holding a sub-second value renders every row of that batch with six fraction digits (`2024-01-02T03:04:05.000002Z`), never truncated. A batch is one `maxRowsPerBatch` chunk or the whole file, so one file can mix both forms; only a user's transformer reaches this case, since `timestamp` draws whole seconds. Agent default, unruled; settled by ruling 41 (6) (section 6).
 - AC80.3 (intake 448; J15.T7): the test compares the `min` 0, `max` 10**15, `scale` 2 column with the oracle's exact values (`oracle.decimal_values`), not with "more than 8 distinct hundredths", a premise true only near 10**15. `(-1000, 5)` gives `decimal128(6, 2)`: the precision reads the bound of larger magnitude (D80.2).
 
 Nullable fk (FR81):
@@ -321,9 +328,9 @@ Nullable fk (FR81):
 
 Writers (FR83):
 
-- D83.2, AC83.4 (intake 456, 457): a symlinked destination folder is written into only while its target is on the filesystem of the staging folder created beside the link. On another filesystem, the first move raises `OSError` and the target keeps what it held. Agent default, unruled.
-- D83.2, AC83.7 (intake 457): a part that fails to move onto a destination that did not exist leaves that destination as an empty folder (no `rmdir` outside the staging folder). Agent default, unruled.
-- D83.2 (intake 464): the one matcher `FileWriter._owned_parts` (`writer.py:43-50`, `part[_-]<8-4-4 hex>[-<4-12 hex>].<ext>`) owns both writers' part names. So a batch `numFiles` overwrite removes the stream writer's parts of the same extension, and a stream `start` overwrite removes the batch writer's. Agent default, unruled.
+- D83.2, AC83.4 (intake 456, 457): a symlinked destination folder is written into only while its target is on the filesystem of the staging folder created beside the link. On another filesystem, the first move raises `OSError` and the target keeps what it held. Agent default, unruled; settled by ruling 41 (4) (section 6).
+- D83.2, AC83.7 (intake 457): a part that fails to move onto a destination that did not exist leaves that destination as an empty folder (no `rmdir` outside the staging folder). Agent default, unruled; settled by ruling 41 (5) (section 6).
+- D83.2 (intake 464): the one matcher `FileWriter._owned_parts` (`writer.py:43-50`, `part[_-]<8-4-4 hex>[-<4-12 hex>].<ext>`) owns both writers' part names. So a batch `numFiles` overwrite removes the stream writer's parts of the same extension, and a stream `start` overwrite removes the batch writer's. Agent default, unruled; settled by ruling 41 (3) (section 6).
 
 Spark `integer` (FR85):
 
@@ -332,7 +339,7 @@ Spark `integer` (FR85):
 
 Records and fixes (FR86, FR87):
 
-- AC86.4 (B30): a `cannot_generate` record's `fix` is the one its cause carries (`RandEngineError(message, fix=None)`). The anomaly values that cannot keep the dtype carry one (`rand_engine/main/_rand_generator.py:157`), and so does an fk child with no eligible parent (`rand_engine/core/_keys.py:131`, the `born_before` fix). Any other generation failure gets no fix. Agent default, unruled.
+- AC86.4 (B30): a `cannot_generate` record's `fix` is the one its cause carries (`RandEngineError(message, fix=None)`). The anomaly values that cannot keep the dtype carry one (`rand_engine/main/_rand_generator.py:157`), and so does an fk child with no eligible parent (`rand_engine/core/_keys.py:131`, the `born_before` fix). Any other generation failure gets no fix. Agent default, unruled; settled by ruling 41 (7) (section 6).
 - AC86.5 (B27): `rl_legacy_kwargs_on_a_0_8_fk`'s expected column is re-pinned to the true fix `{"method": "fk", "references": ANY, "skew": 0.5}` (`tests/test_1_spec_validator.py:263`); the codes assert is unchanged.
 - AC87.4 (B31): not met as written. `references` is also read by name in `_legacy` (`spec_validator.py:93-94`), to write AC86.5's fix, and in the dataset rule (`:508-513`). The closure summary states it, and the repeated decider goes to the intake.
 - AC87.7 (B57 (4), B62): `[1, 2]`, `null`, `{}`, `{"tables": []}` and `{"tables": null}` without `--rows` exit 1 with one line per record of `check`. A non-empty object that `is_dataset` does not take, whose `tables` value (if present) is an object, is a column map: without `--rows` it exits 2, valid or defective. This includes a column named `tables` whose object holds a text `method`, and a dataset whose key is misspelled `table` (`rand_engine/cli.py:58-61`).
@@ -355,7 +362,7 @@ Invariant 12 (Origin bullet 3, D85.1, AC85.3, AC88.5) (B42; B57 (2)): not met as
 
 - `gen_distincts` gained one optional `weights` argument holding the one broadcast join (J7.T6). The REBUILD of `spark-column-name-with-backtick-or-dot-raises-in-text-gens` then rebuilt it: helper columns are named by a random token, and the value is set by `withColumn`.
 - `gen_ints`, `gen_ints_zfilled`, `gen_unix_timestamps` and `gen_dates` changed through the same bug's draw seam: `_int_draw` and `_unix_draw` return a Column, and no gen reads its column back by name.
-- Invariant 12 needs the operator's approval of each by name, which is asked at closure. `StreamHandler` and every other v0.6.4 body are unchanged; the new `gen_date`, `gen_timestamp`, `gen_decimal` are added on both cores.
+- Invariant 12 needs the operator's approval of each by name, which is asked at closure; given by ruling 39 (section 6). `StreamHandler` and every other v0.6.4 body are unchanged; the new `gen_date`, `gen_timestamp`, `gen_decimal` are added on both cores.
 
 Bugs registered and resolved inside this candidate (B56 (2), B57 (1)-(3), B58, B59, B64 (1), B65):
 
