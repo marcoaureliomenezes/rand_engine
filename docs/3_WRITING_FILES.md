@@ -138,7 +138,7 @@ else:
 
 <!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
-`trigger(frequency)` only configures the pause after each write and returns the stream writer.
+`trigger(interval)` only configures the pause after each write and returns the stream writer.
 `start(path)` writes one microbatch of `size` rows to `path/part-<uuid>.<ext>`, sleeps the
 configured number of seconds and repeats until `timeout` seconds have passed. A relative `path`, a
 bare name included, is a folder under the current directory. `mode("overwrite")`
@@ -146,7 +146,7 @@ bare name included, is a folder under the current directory. `mode("overwrite")`
 `start` blocks until the timeout.
 
 ```python
-gen.writeStream.format("json").trigger(frequency=0.1).option("timeout", 0.3).start("out/stream.json")
+gen.writeStream.format("json").trigger(interval=0.1).option("timeout", 0.3).start("out/stream.json")
 files = os.listdir("out/stream")
 assert len(files) >= 2
 ```

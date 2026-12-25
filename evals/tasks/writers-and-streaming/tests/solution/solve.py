@@ -8,4 +8,4 @@ spec = {
 
 DataGenerator(spec, seed=42).size(1000).write.format("csv").option("compression", "gzip").save("customers.csv.gz")
 (DataGenerator(spec, seed=42).size(10).writeStream
-    .format("csv").trigger(frequency=0.2).option("timeout", 1).start("stream_out"))
+    .format("csv").trigger(interval=0.2).option("timeout", 1).start("stream_out"))

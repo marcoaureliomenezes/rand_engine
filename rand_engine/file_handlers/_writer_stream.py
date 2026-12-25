@@ -22,7 +22,7 @@ class FileStreamWriter(FileWriter):
   >>> from rand_engine import DataGenerator
   >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
   >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
-  >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3) is stream
+  >>> stream.format("csv").trigger(interval=0.1).option("timeout", 0.3) is stream
   True
   """
 
@@ -31,13 +31,13 @@ class FileStreamWriter(FileWriter):
     self.freq = 1
   
 
-  def trigger(self, frequency: float):
+  def trigger(self, interval: float):
     """
     Set the pause between two microbatch writes of the next ``start``.
 
     Parameters
     ----------
-    frequency : float
+    interval : float
         Seconds to sleep after each write, fractions allowed; default 1.
 
     Returns
@@ -50,10 +50,10 @@ class FileStreamWriter(FileWriter):
     >>> from rand_engine import DataGenerator
     >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
-    >>> stream.trigger(frequency=0.5) is stream
+    >>> stream.trigger(interval=0.5) is stream
     True
     """
-    self.freq = frequency
+    self.freq = interval
     return self
 
 
@@ -94,6 +94,7 @@ class FileStreamWriter(FileWriter):
         If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
         If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
+        If a column's type varies between the chunks of a microbatch above the memory budget; ``max_memory=None`` writes it in one piece.
 
     Examples
     --------
@@ -103,7 +104,7 @@ class FileStreamWriter(FileWriter):
     >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
     >>> target = os.path.join(tempfile.mkdtemp(), "ages")
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
-    >>> stream.format("csv").trigger(frequency=0.1).option("timeout", 0.3).start(target)
+    >>> stream.format("csv").trigger(interval=0.1).option("timeout", 0.3).start(target)
     >>> files = os.listdir(target)
     >>> bool(files) and all(len(pd.read_csv(os.path.join(target, name))) == 10 for name in files)
     True

@@ -468,9 +468,9 @@ class DataGenerator:
     """
     Return the stream file writer of this generator.
 
-    Chain ``format``, ``trigger(frequency)`` and ``option("timeout", seconds)`` (default
+    Chain ``format``, ``trigger(interval)`` and ``option("timeout", seconds)`` (default
     20), then call ``start(path)``: each pass writes one microbatch of ``size`` rows to
-    ``path/part-<uuid>.<ext>``, sleeps ``frequency`` seconds, and repeats until
+    ``path/part-<uuid>.<ext>``, sleeps ``interval`` seconds, and repeats until
     ``timeout`` seconds have passed. ``start`` blocks for that duration.
 
     Returns
@@ -486,7 +486,7 @@ class DataGenerator:
     >>> out = tempfile.mkdtemp()
     >>> target = os.path.join(out, "ages")
     >>> stream = DataGenerator(spec, seed=42).size(10).writeStream
-    >>> stream.format("json").trigger(frequency=0.1).option("timeout", 0.3).start(target)
+    >>> stream.format("json").trigger(interval=0.1).option("timeout", 0.3).start(target)
     >>> bool(os.listdir(target))
     True
     """
