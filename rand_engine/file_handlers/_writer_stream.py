@@ -116,7 +116,7 @@ class FileStreamWriter(FileWriter):
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
     # Refuses a format or option before the overwrite deletes anything.
-    FileHandler.to_file(self.write_format, lambda: None, path, write_options)
+    FileHandler.to_file(self.write_format, lambda: None, path, self.write_options, ("timeout",))
     self._refuse_wrong_shape(path, True)
     os.makedirs(path, exist_ok=True)
     if self.write_mode == "overwrite":

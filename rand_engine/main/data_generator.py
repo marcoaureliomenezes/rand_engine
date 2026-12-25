@@ -1,5 +1,6 @@
 """Generate pandas DataFrames, dict streams and files from one RandSpec and one seed."""
 from functools import partial
+import math
 import numbers
 import time
 import pandas as pd
@@ -8,6 +9,7 @@ import pyarrow as pa
 from typing import Callable, Generator, Hashable, List
 from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
+from rand_engine.file_handlers._memory import FACTORS, SAMPLE_ROWS, SMALL_ROWS, chunk_rows, estimate_bytes, parse_max_memory
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers.file_handler import _native_as_text
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
@@ -60,11 +62,18 @@ class DataGenerator:
   seed : int, optional
       Seed of this generator's own random state; the same spec, seed and size
       give the same output.
+  max_memory : int, str or None, default "1GB"
+      Estimated peak of process memory: a positive number of bytes, a text such as
+      ``"512MB"`` or ``"2GB"`` (decimal units), or ``None`` for no budget. Above 100000
+      rows, ``write``, ``writeStream`` and ``stream_dict`` generate what does not fit in
+      chunks, and ``get_df`` refuses it. It is an estimate, not a limit.
 
   Raises
   ------
   SpecValidationError
       If the evaluated spec is invalid.
+  RandEngineError
+      If ``max_memory`` is not one of the forms above.
 
   Examples
   --------
@@ -80,15 +89,16 @@ class DataGenerator:
   True
   """
       
-  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None):
+  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None, max_memory: int | str | None = "1GB"):
     if not callable(random_spec):
       self.__refuse_invalid(random_spec)
-    self._setup(random_spec, seed)
+    self._setup(random_spec, seed, max_memory)
 
 
-  def _setup(self, random_spec, seed):
+  def _setup(self, random_spec, seed, max_memory):
     """Evaluate ``random_spec``, refuse what cannot generate, and seed this generator; the one point both construction paths pass."""
     self.lazy_random_spec = random_spec
+    self._max_memory = parse_max_memory(max_memory)
     self.__refuse_ungeneratable(self.__evaluate_spec())
     seed_sequence = np.random.SeedSequence(seed)
     self._entropy = seed_sequence.entropy
@@ -100,7 +110,7 @@ class DataGenerator:
 
 
   @classmethod
-  def from_dataset(cls, dataset: dict, table: str, seed: int = None):
+  def from_dataset(cls, dataset: dict, table: str, seed: int = None, max_memory: int | str | None = "1GB"):
     """
     Build the generator of one table of a dataset document.
 
@@ -113,6 +123,8 @@ class DataGenerator:
         The table to generate; its rows are the dataset's, ``size`` is refused.
     seed : int, optional
         Dataset seed; each table draws from its own stream of it.
+    max_memory : int, str or None, default "1GB"
+        The memory budget of the generator, as on the constructor.
 
     Returns
     -------
@@ -124,7 +136,7 @@ class DataGenerator:
     SpecValidationError
         If the document is invalid.
     RandEngineError
-        If ``table`` is not in the document.
+        If ``table`` is not in the document, or ``max_memory`` is not a documented form.
 
     Examples
     --------
@@ -141,7 +153,7 @@ class DataGenerator:
     """
     spec, rows = compile_table(dataset, table, "numpy")
     generator = cls.__new__(cls)
-    generator._setup(spec, table_seed(seed, table))
+    generator._setup(spec, table_seed(seed, table), max_memory)
     generator._size, generator._from_dataset = rows, True
     return generator
 
@@ -185,8 +197,8 @@ class DataGenerator:
       raise SpecValidationError(records)
 
 
-  def _file_seam(self) -> tuple[Callable[..., pa.Schema], Callable[[int, int], pd.DataFrame]]:
-    """Evaluate the spec once; return its catalog schema and a batch factory over that mapping."""
+  def _file_seam(self) -> tuple[Callable[..., pa.Schema], Callable[[int, int], pd.DataFrame], Callable[[], float]]:
+    """Evaluate the spec once; return its catalog schema, a batch factory and a bytes-per-row sample over that mapping."""
     evaluated_spec = self.__evaluate_spec()
     rand_generator = RandGenerator(evaluated_spec)
 
@@ -199,46 +211,19 @@ class DataGenerator:
         raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}")
       return rand_generator.apply_modifiers(frame, self._streams)
 
-    return partial(self._catalog_schema, evaluated_spec), batch
+    def row_bytes() -> float:
+      private = lambda _key: [np.random.default_rng(0) for _ in range(4)]
+      frame = rand_generator.generate_first_level(size=SAMPLE_ROWS, streams=private, key_seed=self._key_seed)
+      frame = rand_generator.apply_modifiers(rand_generator.apply_embedded_transformers(frame), private)
+      return float(frame.memory_usage(deep=True, index=False).sum()) / SAMPLE_ROWS
+
+    return partial(self._catalog_schema, evaluated_spec), batch, row_bytes
 
 
-  def wrapped_df_generator(
-    self, size: int, offset: int = 0
-  ) -> Callable[[], pd.DataFrame]:
-    """
-    Return a zero-argument callable that generates one batch of ``size`` rows.
-
-    The callable runs generation, embedded transformers, global transformers and
-    modifiers, in that order.
-
-    Parameters
-    ----------
-    size : int
-        Rows in the batch.
-    offset : int, default 0
-        Row index of the batch's first row, so streamed and multi-part rows
-        continue one index.
-
-    Returns
-    -------
-    callable
-        ``() -> pandas.DataFrame``; each call generates a new batch.
-
-    Raises
-    ------
-    RandEngineError
-        When called, if a global transformer changes the row count.
-
-    Examples
-    --------
-    >>> from rand_engine import DataGenerator
-    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}
-    >>> batch = DataGenerator(spec, seed=42).wrapped_df_generator(size=4)
-    >>> batch().shape
-    (4, 1)
-    """
+  def _batch_def(self, size: int, offset: int = 0) -> Callable[[], pd.DataFrame]:
+    """Return a zero-argument callable that generates the ``size`` rows from row ``offset``."""
     return lambda: self._file_seam()[1](size, offset)
-  
+
 
   def transformers(self, transformers: List[Callable]):
     """
@@ -338,6 +323,7 @@ class DataGenerator:
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
+        Above 100000 rows, if the estimated peak exceeds ``max_memory``.
 
     Examples
     --------
@@ -346,10 +332,58 @@ class DataGenerator:
     >>> len(df)
     10
     """
-    lazy_dataframe = self.wrapped_df_generator(size=self._resolve_size())
-    assert lazy_dataframe is not None, "You need to generate a DataFrame first."
-    assert callable(lazy_dataframe), "wrapped_df_generator must return a callable"
-    return lazy_dataframe()
+    size = self._resolve_size()
+    _, batch, row_bytes = self._file_seam()
+    budget = self._max_memory
+    if budget is not None and size > SMALL_ROWS and (need := estimate_bytes(size, row_bytes(), "get_df")) > budget:
+      text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB"
+      fix = "lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks"
+      raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
+    return batch(size, 0)
+
+
+  def plan(self, format: str = "parquet", max_memory: int | str | None = ...) -> dict:
+    """
+    Return how ``size`` rows written as ``format`` split into chunks, and the estimated peak.
+
+    A 100-row sample of the spec, apply included and ``transformers`` excluded, gives the
+    bytes per row; no seeded value moves.
+
+    Parameters
+    ----------
+    format : str, default "parquet"
+        ``"get_df"``, ``"parquet"``, ``"csv"``, ``"json"``, ``"sqlite"`` or ``"stream_dict"``.
+    max_memory : int, str or None, optional
+        Budget to plan for, in the constructor's forms; the generator's when omitted.
+
+    Returns
+    -------
+    dict
+        ``rows``, ``row_bytes``, ``chunk_rows``, ``chunks`` and ``peak_bytes`` (estimated
+        process peak of one chunk). ``get_df`` is always one chunk.
+
+    Raises
+    ------
+    RandEngineError
+        If ``format`` or ``max_memory`` is not a documented value, or ``size`` is unset or invalid.
+
+    Examples
+    --------
+    >>> from rand_engine import DataGenerator
+    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80, "int_type": "int64"}}
+    >>> DataGenerator(spec, seed=42).size(10).plan()["chunks"]
+    1
+    """
+    if format not in FACTORS:
+      raise RandEngineError(f"plan format must be one of {', '.join(FACTORS)}, got {format!r}")
+    budget = self._max_memory if max_memory is ... else parse_max_memory(max_memory)
+    rows = self._resolve_size()
+    row_bytes = self._file_seam()[2]()
+    chunk = rows if format == "get_df" else chunk_rows(rows, lambda: row_bytes, format, budget)
+    return {
+      "rows": rows, "row_bytes": row_bytes, "chunk_rows": chunk, "chunks": math.ceil(rows / chunk) if rows else 0,
+      "peak_bytes": estimate_bytes(chunk, row_bytes, format),
+    }
 
 
   def stream_dict(self, min_throughput: int=1, max_throughput: int = 10) -> Generator:
@@ -358,7 +392,8 @@ class DataGenerator:
 
     Each record gains a ``timestamp_created`` key (epoch seconds, 3 decimals); text columns,
     dates included, are ``str`` and nulls are ``None``. After each record the generator sleeps
-    ``1 / uniform(min_throughput, max_throughput)`` seconds.
+    ``1 / uniform(min_throughput, max_throughput)`` seconds. A microbatch that does not fit
+    ``max_memory`` is generated in chunks.
 
     Parameters
     ----------
@@ -388,14 +423,17 @@ class DataGenerator:
     """
     size, offset = self._resolve_size(), 0
     while True:
-      df_data_microbatch = self.wrapped_df_generator(size, offset)()
+      _, batch, row_bytes = self._file_seam()
+      step = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1)
+      for start in range(0, size, step):
+        df_data_microbatch = batch(min(step, size - start), offset + start)
+        df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
+        list_of_records = df_data_parsed.to_dict('records')
+        for record in list_of_records:
+          record["timestamp_created"] = round(time.time(), 3)
+          yield record
+          StreamHandler.sleep_to_contro_throughput(min_throughput, max_throughput)
       offset += size
-      df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
-      list_of_records = df_data_parsed.to_dict('records')
-      for record in list_of_records:
-        record["timestamp_created"] = round(time.time(), 3)
-        yield record
-        StreamHandler.sleep_to_contro_throughput(min_throughput, max_throughput)
   
 
   @property
@@ -422,7 +460,7 @@ class DataGenerator:
     >>> os.path.isfile(os.path.join(out, "ages.csv"))
     True
     """
-    return FileBatchWriter(self._resolve_size, self.wrapped_df_generator, self._file_seam)
+    return FileBatchWriter(self._resolve_size, self._batch_def, self._file_seam, self._max_memory)
 
 
   @property
@@ -452,4 +490,4 @@ class DataGenerator:
     >>> bool(os.listdir(target))
     True
     """
-    return FileStreamWriter(self._resolve_size, self.wrapped_df_generator)
+    return FileStreamWriter(self._resolve_size, self._batch_def, self._file_seam, self._max_memory)
