@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -274,7 +275,12 @@ def test_base_eof_leaves_every_remaining_row_absent_with_base_pass_failed(tmp_pa
 
 def test_no_base_tree_renders_every_row_absent(tmp_path):
   log = []
-  report, md = ab(log, None, error="no base tree for commit ''", out=tmp_path, sizes=(10, 20))
+  with pytest.raises(SystemExit) as e:
+    ab(log, None, error="no base tree for commit ''", out=tmp_path, sizes=(10, 20))
+  assert e.value.code == "no row compared with the base"
+  report = json.loads((tmp_path / "benchmarks.json").read_text(encoding="utf-8"))
+  report["records"] = [record for record in report["records"] if "modifier" not in record]
+  md = (tmp_path / "BENCHMARKS.md").read_text(encoding="utf-8")
   assert {s for s, _ in log} == {"H"}
   assert [(r.get("method") or r["sink"], r["rows"]) for r in report["records"]] == [
     ("integer", 10), ("integer", 20), ("csv", 10), ("parquet", 10), ("json", 10), ("stream_dict", 10)]
@@ -337,6 +343,11 @@ def test_worker_hung_past_the_cap_is_killed_at_the_cap(tmp_path, monkeypatch):
   w = Worker(tmp_path)
   assert (w.keys, w.returncode) == (None, -9 if os.name != "nt" else 1)  # Windows kill = TerminateProcess(1)
   assert time.monotonic() - t < 10
+
+
+def test_serve_times_a_plain_row_on_a_tree_without_the_catalog_module(monkeypatch):
+  monkeypatch.setitem(sys.modules, "rand_engine.validators.catalog", None)
+  assert speed.serve({"row": "uuid4", "rows": 10})["s"] > 0
 
 
 def test_serve_times_the_fk_row_on_this_tree():
