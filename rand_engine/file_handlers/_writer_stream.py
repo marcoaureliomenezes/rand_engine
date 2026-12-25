@@ -1,8 +1,10 @@
 """Stream file writer: ``start`` writes one microbatch file per pass until its timeout."""
 import os
+from pathlib import Path
 import time
 from typing import Generator
 import uuid
+from rand_engine.file_handlers._memory import chunk_rows
 from rand_engine.file_handlers.file_handler import FileHandler
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators.exceptions import RandEngineError
@@ -24,8 +26,8 @@ class FileStreamWriter(FileWriter):
   True
   """
 
-  def __init__(self, size_def, microbatch_def):
-    super().__init__(size_def, microbatch_def)
+  def __init__(self, size_def, microbatch_def, file_def=None, max_memory=None):
+    super().__init__(size_def, microbatch_def, file_def, max_memory)
     self.freq = 1
   
 
@@ -59,8 +61,17 @@ class FileStreamWriter(FileWriter):
     while True:
       yield os.path.join(path, f"part-{uuid.uuid4()}.{ext}")
 
-  def __writer(self, dataframe, file_gen, write_options):
-    return FileHandler.to_file(self.write_format, dataframe, next(file_gen), write_options, ("timeout",))
+  def __write_pass(self, path: str, size: int, offset: int, options: dict) -> None:
+    """Write one microbatch of ``size`` rows from row ``offset`` as the file ``path``, removed when the pass raises."""
+    catalog_def, batch, row_bytes = self.file_def()
+    step = max(chunk_rows(size, row_bytes, self.write_format, self.max_memory), 1)
+    try:
+      with FileHandler.open_session(self.write_format, path, options) as session:
+        for start in range(0, max(size, 1), step):
+          session.write(batch(min(step, size - start), offset + start), catalog_def if size > step else None)
+    except BaseException:
+      Path(path).unlink(missing_ok=True)
+      raise
 
 
   def start(self, path):
@@ -100,12 +111,12 @@ class FileStreamWriter(FileWriter):
     if self.write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save")
     path, ext = FileHandler.handle_path(path, self.write_format, self.write_options)
-    size = self.size_def()
-    dataframe, offset = self.microbatch_def(size, 0), size
+    size, offset = self.size_def(), 0
     write_options = dict(self.write_options)
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
-    write = self.__writer(dataframe, file_gen, write_options)
+    # Refuses a format or option before the overwrite deletes anything.
+    FileHandler.to_file(self.write_format, lambda: None, path, write_options)
     self._refuse_wrong_shape(path, True)
     os.makedirs(path, exist_ok=True)
     if self.write_mode == "overwrite":
@@ -113,9 +124,8 @@ class FileStreamWriter(FileWriter):
         owned.unlink()
     start_time = time.time()
     while True:
-      write()
+      self.__write_pass(next(file_gen), size, offset, write_options)
       time.sleep(self.freq)
       if time.time() - start_time > timeout: break
+      offset += size
       size = self.size_def()
-      dataframe, offset = self.microbatch_def(size, offset), offset + size
-      write = self.__writer(dataframe, file_gen, write_options)
