@@ -683,7 +683,7 @@ def _gaps(cls, names=None) -> list[str]:
   return gaps
 
 
-_EXCEPTIONS = ["RandEngineError", "SpecValidationError", "ColumnGenerationError", "TransformerError", "FileWriterError"]
+_EXCEPTIONS = ["RandEngineError", "SpecValidationError", "ColumnGenerationError", "TransformerError"]
 
 
 def _surface():
@@ -786,10 +786,20 @@ def test_error_reference_resolves_the_caller_facing_family():
     exceptions.SpecValidationError,
     exceptions.ColumnGenerationError,
     exceptions.TransformerError,
-    exceptions.FileWriterError,
   ]
   assert all(issubclass(error, exceptions.RandEngineError) for error in expected)
   assert _directives(DOCS / "errors.md") == [f"{error.__module__}.{error.__qualname__}" for error in expected]
+
+
+def test_the_retired_public_names_are_gone():
+  """The raw frame factory and the unraised writer error are no longer public, in code or in the error page."""
+  from rand_engine import DataGenerator
+  from rand_engine.validators import exceptions
+
+  page = (DOCS / "errors.md").read_text(encoding="utf-8")
+  assert not hasattr(DataGenerator, "wrapped_df_generator")
+  assert not hasattr(exceptions, "FileWriterError")
+  assert "wrapped_df_generator" not in page and "FileWriterError" not in page
 
 
 def test_reference_navigation_exposes_the_main_writer_and_error_destinations():
