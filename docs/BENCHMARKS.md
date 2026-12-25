@@ -4,61 +4,111 @@ description: Same-runner A/B timing table for each generation method and sink, w
 
 # Speed benchmark (same-runner A/B)
 
-head `7d7f77278a9f86cfd8da395680b31ac7d5bc6211` · base `46ce1b1508406b7f071d45f5ad0d7c606106d116` · Python 3.12.16 · NumPy 2.1.1 · GitHub Actions 1000042455
+head `c66ccc49c48abc8ba2c33b10da5fad07cca518ea` · base `46ce1b1508406b7f071d45f5ad0d7c606106d116` · Python 3.12.16 · NumPy 2.1.1 · GitHub Actions 1000043491
 
-base rows 46/46
-
-keys renamed in rc-10 from the record of 7d7f772; not re-measured; the next CI run replaces this file
+`weighted_choice`, `weighted_choice_map`: exempt from the base gate until the 1.0.0 tag
+base rows 0/54
+- `integers`: deleted in head
+- `int_zfilled`: deleted in head
+- `floats`: deleted in head
+- `floats_normal`: deleted in head
+- `distincts`: deleted in head
+- `distincts_prop`: deleted in head
+- `unix_timestamps`: deleted in head
+- `booleans`: deleted in head
+- `dates`: deleted in head
+- `distincts_map`: deleted in head
+- `distincts_multi_map`: deleted in head
+- `distincts_map_prop`: deleted in head
+- `complex_distincts`: deleted in head
+- `integer`: added in head
+- `digit_string`: added in head
+- `float`: added in head
+- `normal`: added in head
+- `choice`: added in head
+- `weighted_choice`: added in head
+- `epoch_seconds`: added in head
+- `boolean`: added in head
+- `date_text`: added in head
+- `date`: added in head
+- `timestamp`: added in head
+- `decimal`: added in head
+- `choice_map`: added in head
+- `choice_levels`: added in head
+- `weighted_choice_map`: added in head
+- `compose`: added in head
+- `exponential`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `lognormal`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `poisson`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `zipf`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `constant`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `uuid4`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `pk`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `fk`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `csv`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `parquet`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `json`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
+- `stream_dict`: base raised ModuleNotFoundError: No module named 'rand_engine.validators.catalog'
 
 | method / sink | rows | rows/µs | base s | head s | ratio (modifier: overhead ÷ unmodified column) | peak MiB |
 |---|---|---|---|---|---|---|
-| integer | 1,000,000 | 222.199 | 0.004 | 0.004 | 0.98 | 15.3 |
-| digit_string | 1,000,000 | 32.704 | 0.027 | 0.030 | 1.10 | 45.8 |
-| float | 1,000,000 | 219.038 | 0.004 | 0.004 | 0.97 | 15.3 |
-| normal | 1,000,000 | 82.035 | 0.012 | 0.012 | 0.98 | 15.3 |
-| exponential | 1,000,000 | 148.456 | 0.007 | 0.007 | 0.94 | 15.3 |
-| lognormal | 1,000,000 | 59.252 | 0.017 | 0.017 | 0.99 | 15.3 |
-| poisson | 1,000,000 | 84.011 | 0.011 | 0.011 | 0.99 | 23.8 |
-| zipf | 1,000,000 | 73.755 | 0.013 | 0.014 | 1.05 | 23.9 |
-| constant | 1,000,000 | 241.003 | 0.003 | 0.002 | 0.90 | 0.0 |
-| choice | 1,000,000 | 118.530 | 0.008 | 0.007 | 0.97 | 7.6 |
-| weighted_choice | 1,000,000 | 110.118 | 0.008 | 0.008 | 1.01 | 7.6 |
-| epoch_seconds | 1,000,000 | 279.655 | 0.003 | 0.003 | 0.95 | 15.3 |
-| uuid4 | 1,000,000 | 13.518 | 0.082 | 0.073 | 0.89 | 83.9 |
-| boolean | 1,000,000 | 82.745 | 0.012 | 0.012 | 1.00 | 16.2 |
-| date_text | 1,000,000 | 83.865 | 0.010 | 0.009 | 0.96 | 22.9 |
-| choice_map | 1,000,000 | 64.648 | 0.014 | 0.014 | 0.99 | 7.6 |
-| choice_levels | 1,000,000 | 57.297 | 0.017 | 0.017 | 0.99 | 7.6 |
-| weighted_choice_map | 1,000,000 | 49.717 | 0.020 | 0.020 | 0.99 | 7.6 |
-| compose | 1,000,000 | 9.778 | 0.094 | 0.099 | 1.05 | 19.1 |
-| pk | 1,000,000 | 618.337 | 0.002 | 0.002 | 0.94 | 22.9 |
-| fk | 1,000,000 | 62.054 | 0.014 | 0.014 | 1.00 | 45.8 |
-| integer | 10,000,000 | 304.519 | 0.033 | 0.033 | 1.00 | 152.6 |
-| digit_string | 10,000,000 | 38.097 | 0.260 | 0.251 | 0.97 | 457.8 |
-| float | 10,000,000 | 210.248 | 0.047 | 0.048 | 1.00 | 152.7 |
-| normal | 10,000,000 | 75.874 | 0.132 | 0.132 | 0.99 | 152.6 |
-| exponential | 10,000,000 | 128.163 | 0.081 | 0.078 | 0.96 | 152.6 |
-| lognormal | 10,000,000 | 54.939 | 0.179 | 0.179 | 1.00 | 152.6 |
-| poisson | 10,000,000 | 79.372 | 0.126 | 0.126 | 1.00 | 238.4 |
-| zipf | 10,000,000 | 68.384 | 0.145 | 0.145 | 1.00 | 238.5 |
-| constant | 10,000,000 | 174.812 | 0.056 | 0.056 | 1.00 | 0.0 |
-| choice | 10,000,000 | 115.631 | 0.086 | 0.083 | 0.96 | 76.3 |
-| weighted_choice | 10,000,000 | 59.221 | 0.167 | 0.165 | 0.99 | 76.3 |
-| epoch_seconds | 10,000,000 | 257.352 | 0.039 | 0.039 | 1.00 | 152.6 |
-| uuid4 | 10,000,000 | 11.128 | 1.065 | 0.896 | 0.84 | 839.2 |
-| boolean | 10,000,000 | 82.914 | 0.120 | 0.120 | 1.00 | 162.1 |
-| date_text | 10,000,000 | 65.344 | 0.150 | 0.150 | 1.00 | 228.9 |
-| choice_map | 10,000,000 | 29.285 | 0.339 | 0.337 | 0.99 | 76.3 |
-| choice_levels | 10,000,000 | 35.920 | 0.276 | 0.277 | 1.00 | 76.3 |
-| weighted_choice_map | 10,000,000 | 33.179 | 0.298 | 0.299 | 1.00 | 76.3 |
-| compose | 10,000,000 | 8.770 | 1.170 | 1.120 | 0.96 | 190.8 |
-| pk | 10,000,000 | 328.366 | 0.030 | 0.030 | 1.00 | 228.9 |
-| fk | 10,000,000 | 40.861 | 0.230 | 0.234 | 1.02 | 457.8 |
-| csv | 1,000,000 | 3.507 | 0.297 | 0.284 | 0.96 | — |
-| parquet | 1,000,000 | 2.718 | 0.375 | 0.358 | 0.95 | — |
-| json | 1,000,000 | 0.513 | 1.967 | 1.940 | 0.99 | — |
-| stream_dict | 1,000,000 | 0.219 | 4.674 | 4.562 | 0.98 | — |
-| null_rate | 1,000,000 | 157.160 | — | 0.006 | 0.46 × column | — |
-| anomaly_rate | 1,000,000 | 120.283 | — | 0.008 | 0.94 × column | — |
-| null_rate | 10,000,000 | 128.880 | — | 0.077 | 1.35 × column | — |
-| anomaly_rate | 10,000,000 | 104.420 | — | 0.095 | 1.90 × column | — |
+| exponential | 1,000,000 | 109.826 | — | 0.008 | absent → recorded | 15.3 |
+| lognormal | 1,000,000 | 51.358 | — | 0.019 | absent → recorded | 15.3 |
+| poisson | 1,000,000 | 65.316 | — | 0.014 | absent → recorded | 31.5 |
+| zipf | 1,000,000 | 71.539 | — | 0.013 | absent → recorded | 31.5 |
+| constant | 1,000,000 | 292.970 | — | 0.003 | absent → recorded | 0.0 |
+| uuid4 | 1,000,000 | 14.798 | — | 0.064 | absent → recorded | 83.9 |
+| pk | 1,000,000 | 416.079 | — | 0.002 | absent → recorded | 15.3 |
+| fk | 1,000,000 | 48.779 | — | 0.019 | absent → recorded | 38.2 |
+| exponential | 10,000,000 | 120.968 | — | 0.079 | absent → recorded | 152.6 |
+| lognormal | 10,000,000 | 52.386 | — | 0.189 | absent → recorded | 152.6 |
+| poisson | 10,000,000 | 62.917 | — | 0.157 | absent → recorded | 314.7 |
+| zipf | 10,000,000 | 58.446 | — | 0.169 | absent → recorded | 314.7 |
+| constant | 10,000,000 | 195.734 | — | 0.049 | absent → recorded | 0.0 |
+| uuid4 | 10,000,000 | 9.605 | — | 1.036 | absent → recorded | 839.2 |
+| pk | 10,000,000 | 247.880 | — | 0.037 | absent → recorded | 152.6 |
+| fk | 10,000,000 | 31.923 | — | 0.307 | absent → recorded | 381.5 |
+| csv | 1,000,000 | 3.800 | — | 0.255 | absent → recorded | — |
+| parquet | 1,000,000 | 2.852 | — | 0.344 | absent → recorded | — |
+| json | 1,000,000 | 0.539 | — | 1.850 | absent → recorded | — |
+| stream_dict | 1,000,000 | 0.225 | — | 4.420 | absent → recorded | — |
+| integer | 1,000,000 | 291.199 | — | 0.003 | absent → recorded | 15.3 |
+| digit_string | 1,000,000 | 42.920 | — | 0.023 | absent → recorded | 45.8 |
+| float | 1,000,000 | 238.478 | — | 0.004 | absent → recorded | 15.3 |
+| decimal | 1,000,000 | 101.901 | — | 0.010 | absent → recorded | 7.6 |
+| normal | 1,000,000 | 72.478 | — | 0.014 | absent → recorded | 15.3 |
+| choice | 1,000,000 | 165.815 | — | 0.006 | absent → recorded | 7.6 |
+| weighted_choice | 1,000,000 | 65.188 | — | 0.014 | absent → recorded | 31.5 |
+| epoch_seconds | 1,000,000 | 271.437 | — | 0.004 | absent → recorded | 15.3 |
+| date | 1,000,000 | 229.498 | — | 0.004 | absent → recorded | 11.4 |
+| timestamp | 1,000,000 | 288.602 | — | 0.003 | absent → recorded | 7.6 |
+| boolean | 1,000,000 | 82.478 | — | 0.012 | absent → recorded | 16.2 |
+| date_text | 1,000,000 | 116.417 | — | 0.008 | absent → recorded | 32.5 |
+| choice_map | 1,000,000 | 71.638 | — | 0.013 | absent → recorded | 7.6 |
+| choice_levels | 1,000,000 | 65.586 | — | 0.014 | absent → recorded | 7.6 |
+| weighted_choice_map | 1,000,000 | 36.699 | — | 0.026 | absent → recorded | 31.5 |
+| compose | 1,000,000 | 10.414 | — | 0.095 | absent → recorded | 19.1 |
+| date_text_time | 1,000,000 | 34.780 | — | 0.028 | absent → recorded | 56.6 |
+| integer | 10,000,000 | 228.151 | — | 0.042 | absent → recorded | 152.6 |
+| digit_string | 10,000,000 | 32.111 | — | 0.304 | absent → recorded | 457.8 |
+| float | 10,000,000 | 174.850 | — | 0.054 | absent → recorded | 152.7 |
+| decimal | 10,000,000 | 65.979 | — | 0.148 | absent → recorded | 76.3 |
+| normal | 10,000,000 | 66.443 | — | 0.149 | absent → recorded | 152.6 |
+| choice | 10,000,000 | 135.486 | — | 0.072 | absent → recorded | 76.3 |
+| weighted_choice | 10,000,000 | 39.381 | — | 0.250 | absent → recorded | 314.7 |
+| epoch_seconds | 10,000,000 | 208.173 | — | 0.047 | absent → recorded | 152.6 |
+| date | 10,000,000 | 213.367 | — | 0.046 | absent → recorded | 114.4 |
+| timestamp | 10,000,000 | 266.881 | — | 0.037 | absent → recorded | 76.3 |
+| boolean | 10,000,000 | 76.350 | — | 0.130 | absent → recorded | 162.1 |
+| date_text | 10,000,000 | 88.697 | — | 0.111 | absent → recorded | 324.3 |
+| choice_map | 10,000,000 | 51.579 | — | 0.190 | absent → recorded | 76.3 |
+| choice_levels | 10,000,000 | 34.248 | — | 0.285 | absent → recorded | 76.3 |
+| weighted_choice_map | 10,000,000 | 26.496 | — | 0.373 | absent → recorded | 314.7 |
+| compose | 10,000,000 | 8.736 | — | 1.129 | absent → recorded | 190.8 |
+| date_text_time | 10,000,000 | 31.796 | — | 0.300 | absent → recorded | 554.5 |
+| null_rate | 1,000,000 | 137.646 | — | 0.007 | 1.08 × column | — |
+| anomaly_rate | 1,000,000 | 116.104 | — | 0.009 | 1.64 × column | — |
+| fk_null_rate | 1,000,000 | 36.111 | — | 0.023 | 0.18 × column | — |
+| null_rate | 10,000,000 | 108.567 | — | 0.088 | 1.09 × column | — |
+| anomaly_rate | 10,000,000 | 89.751 | — | 0.109 | 1.59 × column | — |
+| fk_null_rate | 10,000,000 | 27.864 | — | 0.354 | 0.16 × column | — |
