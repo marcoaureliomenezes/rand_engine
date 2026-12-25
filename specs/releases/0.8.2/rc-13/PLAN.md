@@ -23,7 +23,7 @@ Bug history: ledger and archive rows of the touched units (`_np_core.py` 11, `sp
 | `cli.py` | `list`, `get-started`, `generate` | 4 | ADD `benchmark` | the backlog entry asks for it |
 | `benchmarks/speed.py` `serve`, `run` | a module-level import the base lacks; green with 0 rows compared | 3 | UPDATE | the record; the implementer's lineage decides fix or REBUILD |
 | `validators/spec_validator.py` `_map_weights` (:300) | a bad pair hides the cross-pool sum record | 1 (file) | UPDATE | intake 461 |
-| `main/spark_generator.py` ctor | `metadata` | 0 | UPDATE | rename (47) |
+| `main/spark_generator.py` ctor and attribute | `metadata` (read by `evals/_check.py:112`, `tests/test_3_spark_generator.py:29`) | 0 | UPDATE | rename (47, 52) |
 | `validators/exceptions.py` `FileWriterError` | never raised | 0 | DELETE | ruling 47 |
 | `docs/benchmarks.json` | the rc-5 record | 3 (`speed.py`) | UPDATE | intake 421 |
 
@@ -46,7 +46,7 @@ Bug history: ledger and archive rows of the touched units (`_np_core.py` 11, `sp
 | Job 4 | budget, chunking, refusal, `plan`, `_batch_def` | FR92, FR95 (one rename) | — | 1 | `rand_engine/file_handlers/_memory.py`, `rand_engine/file_handlers/writer.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/main/data_generator.py`, `tests/test_5_memory_budget.py`, `tests/test_2_data_generator.py`, `tests/test_8_consistency.py`, `tests/integrations/test_public_api.py` |
 | Job 5 | stream rate | FR93 | Job 4 | 2 | `rand_engine/utils/stream_handler.py`, `rand_engine/main/data_generator.py`, `tests/test_6_stream_objects.py`, `docs/1_DATA_GENERATOR.md`, `docs/5_RECIPES.md` |
 | Job 6 | `benchmark` verb | FR94 | Jobs 1, 4 | 2 | `rand_engine/cli.py`, `tests/test_9_cli.py` |
-| Job 7 | three renames and the deletion | FR95 | Job 4 | 2 | `rand_engine/main/spark_generator.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/validators/exceptions.py`, `tests/test_5_files_write_stream.py`, `tests/test_docs.py`, `tests/integrations/test_public_api.py`, `tests/integrations/test_eval_check.py`, `evals/tasks/writers-and-streaming/tests/solution/solve.py`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `skills/rand-engine/SKILL.md` |
+| Job 7 | three renames and the deletion | FR95 | Job 4 | 2 | `rand_engine/main/spark_generator.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/validators/exceptions.py`, `evals/_check.py`, `tests/test_3_spark_generator.py`, `tests/test_5_files_write_stream.py`, `tests/test_docs.py`, `tests/integrations/test_public_api.py`, `tests/integrations/test_eval_check.py`, `evals/tasks/writers-and-streaming/tests/solution/solve.py`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `skills/rand-engine/SKILL.md` |
 | Job 8 | docs, skill, llms, CHANGELOG | FR96 | Jobs 5, 6, 7 | 3 | `docs/1_DATA_GENERATOR.md`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `docs/compatibility.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt`, `README.md`, `CHANGELOG.md` |
 
 Three waves, at most four agents (wave 1: Jobs 1-4; wave 2: Jobs 5-7). The `wrapped_df_generator` rename sits in Job 4, which rewrites every caller of the method; in Job 7 it would force a fourth wave on `data_generator.py`.
