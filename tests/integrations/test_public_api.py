@@ -1176,3 +1176,16 @@ def test_from_dataset_is_a_classmethod_on_both_generators_and_adds_no_export():
     assert inspect.ismethod(DataGenerator.from_dataset) and inspect.ismethod(SparkGenerator.from_dataset)
     assert list(inspect.signature(SparkGenerator.from_dataset).parameters) == ["spark", "F", "dataset", "table", "seed"]
     assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]
+
+
+def test_the_memory_budget_belongs_to_data_generator_alone(tmp_path):
+    import inspect
+
+    from rand_engine import DataGenerator, SparkGenerator
+    from rand_engine.validators.exceptions import RandEngineError
+
+    for build in (SparkGenerator, SparkGenerator.from_dataset):
+        assert "max_memory" not in inspect.signature(build).parameters
+    writer = DataGenerator(FLAT_AGE, seed=1).size(3).write.option("max_memory", 1)
+    with pytest.raises(RandEngineError, match="csv option 'max_memory' is not documented"):
+        writer.save(str(tmp_path / "ages.csv"))

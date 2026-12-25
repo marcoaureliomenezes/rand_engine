@@ -887,7 +887,7 @@ def test_max_rows_per_batch_files_equal_get_df(fmt, tmp_path):
 def test_from_dataset_is_a_classmethod_yielding_the_table_rows():
   dataset = {"tables": {"t": {"rows": 4, "columns": {"id": {"method": "pk", "start": 10}}}}}
   assert DataGenerator.from_dataset(dataset, "t", seed=1).get_df()["id"].tolist() == [10, 11, 12, 13]
-  assert list(inspect.signature(DataGenerator.from_dataset).parameters) == ["dataset", "table", "seed"]
+  assert list(inspect.signature(DataGenerator.from_dataset).parameters) == ["dataset", "table", "seed", "max_memory"]
 
 
 @pytest.mark.parametrize("seed", [1, 42])

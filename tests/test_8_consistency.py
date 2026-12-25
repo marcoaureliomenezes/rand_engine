@@ -239,7 +239,7 @@ def test_event_time_fk_handles_huge_finite_inputs_and_row_indexes_without_overfl
     "parent": {"rows": 3, "columns": {"id": PK}},
     "orders": {"rows": 1, "columns": {"parent_id": {"method": "fk", "references": "parent.id", "born_before": huge_but_finite}}},
   }}
-  frame = DataGenerator.from_dataset(dataset, "orders", seed=17).wrapped_df_generator(1, 2**62)()
+  frame = DataGenerator.from_dataset(dataset, "orders", seed=17)._batch_def(1, 2**62)()
   assert frame["parent_id"].iloc[0] in parent.tolist()
 
 
