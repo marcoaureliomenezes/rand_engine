@@ -62,7 +62,7 @@ def test_writing_multiple_files(
       .format(format_type)
       .option("compression", compression)
       .option("timeout", 0.1)
-      .trigger(frequency=0.01)
+      .trigger(interval=0.01)
       .start(path)
   )
 
@@ -104,7 +104,7 @@ def test_writing_multiple_files_append(
       .format(format_type)
       .option("compression", compression)
       .option("timeout", 0.1)
-      .trigger(frequency=0.01)
+      .trigger(interval=0.01)
   )
   writer.mode("overwrite").start(path)
   writer.mode("append").start(path)
@@ -172,8 +172,15 @@ def test_unsupported_stream_format_raises_naming_it_and_writes_nothing(rand_spec
   assert not path.exists()
 
 
-def test_trigger_frequency_is_annotated_float():
-  assert typing.get_type_hints(FileStreamWriter.trigger)["frequency"] is float
+def test_trigger_interval_is_annotated_float():
+  assert typing.get_type_hints(FileStreamWriter.trigger)["interval"] is float
+
+
+def test_trigger_refuses_the_old_parameter_name(rand_spec_with_kwargs):
+  stream = DataGenerator(rand_spec_with_kwargs).size(2).writeStream
+
+  with pytest.raises(TypeError):
+    stream.trigger(**{"frequency": 0.1})
 
 
 def test_sqlite_stream_refusal_happens_before_creating_output(tmp_path):
@@ -200,7 +207,7 @@ def test_stream_bare_name_resolves_against_cwd(rand_spec_with_kwargs, tmp_path, 
   monkeypatch.chdir(tmp_path)
   name = f"re-{uuid.uuid4().hex}"
   (DataGenerator(rand_spec_with_kwargs, seed=42).size(7).writeStream
-    .format("csv").mode("overwrite").option("timeout", 0.3).trigger(frequency=0.1).start(name))
+    .format("csv").mode("overwrite").option("timeout", 0.3).trigger(interval=0.1).start(name))
   files = os.listdir(tmp_path / name)
   assert files
   assert all(len(pd.read_csv(tmp_path / name / f)) == 7 for f in files)
@@ -214,7 +221,7 @@ def test_stream_drive_relative_path_stays_drive_relative(rand_spec_with_kwargs, 
   drive = ntpath.splitdrive(str(tmp_path))[0] or "C:"
   name = f"{drive}re-{uuid.uuid4().hex}"
   (DataGenerator(rand_spec_with_kwargs, seed=42).size(7).writeStream
-    .format("csv").mode("overwrite").option("timeout", 0.3).trigger(frequency=0.1).start(name))
+    .format("csv").mode("overwrite").option("timeout", 0.3).trigger(interval=0.1).start(name))
   parts = glob.glob(ntpath.join(name, "part-*.csv"))
   assert parts
   assert all(len(pd.read_csv(f)) == 7 for f in parts)
@@ -227,7 +234,7 @@ def test_stream_bare_drive_path_writes_into_drive_folder_not_root(rand_spec_with
   monkeypatch.setattr(file_handler, "os", windows_os)
   drive = ntpath.splitdrive(str(tmp_path))[0] or "C:"
   (DataGenerator(rand_spec_with_kwargs, seed=42).size(7).writeStream
-    .format("csv").option("timeout", 0.3).trigger(frequency=0.1).start(drive))
+    .format("csv").option("timeout", 0.3).trigger(interval=0.1).start(drive))
   assert glob.glob(ntpath.join(drive, "part-*.csv"))
 
 
@@ -312,7 +319,7 @@ def test_overwrite_and_append_are_accepted_for_every_format(rand_spec_with_kwarg
   out = tmp_path / "ok"
 
   (DataGenerator(rand_spec_with_kwargs).size(2).writeStream.format(format_type).mode(mode)
-    .option("timeout", 0.3).trigger(frequency=0.1).start(str(out)))
+    .option("timeout", 0.3).trigger(interval=0.1).start(str(out)))
 
   assert os.listdir(out)
 

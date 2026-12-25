@@ -147,7 +147,7 @@ def test_writer_made_file_passes(check, tmp_path):
 BATCH_VIA_VARIABLE = (f"from rand_engine import DataGenerator\nw = DataGenerator({SPEC}, seed=1).size(10).write.format('csv')\n"
                       "w.save('out.csv')\n")
 STREAM_VIA_VARIABLE = (f"from rand_engine import DataGenerator\n"
-                       f"w = DataGenerator({SPEC}, seed=1).size(10).writeStream.format('csv').trigger(frequency=0.2).option('timeout', 1)\n"
+                       f"w = DataGenerator({SPEC}, seed=1).size(10).writeStream.format('csv').trigger(interval=0.2).option('timeout', 1)\n"
                        "w.start('sink')\n")
 UNCALLED_WRITERS = SEEDED + "def unused(g):\n    g.write.save('x')\n    g.writeStream.start('y')\n"
 
@@ -501,7 +501,7 @@ def test_batch_save_records_the_spec(check, tmp_path):
 
 def test_stream_start_records_the_spec(check, tmp_path):
     body = (f"from rand_engine import DataGenerator\nDataGenerator({SPEC}, seed=1).size(10).writeStream.format('csv')"
-            ".trigger(frequency=0.1).option('timeout', 0.3).start('out')\n")
+            ".trigger(interval=0.1).option('timeout', 0.3).start('out')\n")
     _, generations = rerun(check, tmp_path, body, artifacts=("out",))
     assert check.documented_method(agent_specs(generations), "integer", {"min", "max"})
 

@@ -26,7 +26,7 @@ class TestSparkGeneratorBasic:
         
         assert generator.spark == spark_session
         assert generator.F == spark_functions
-        assert generator.metadata == spark_metadata_simple
+        assert generator.random_spec == spark_metadata_simple
     
     def test_map_methods(self, spark_session, spark_functions, spark_metadata_simple):
         """Test that map_methods returns correct method mapping."""

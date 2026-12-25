@@ -1189,3 +1189,15 @@ def test_the_memory_budget_belongs_to_data_generator_alone(tmp_path):
     writer = DataGenerator(FLAT_AGE, seed=1).size(3).write.option("max_memory", 1)
     with pytest.raises(RandEngineError, match="csv option 'max_memory' is not documented"):
         writer.save(str(tmp_path / "ages.csv"))
+
+
+def test_spark_generator_takes_and_holds_the_spec_as_random_spec():
+    import inspect
+
+    from rand_engine import SparkGenerator
+
+    assert list(inspect.signature(SparkGenerator.__init__).parameters) == ["self", "spark", "F", "random_spec", "seed"]
+    spec = {"a": {"method": "boolean"}}
+    generator = SparkGenerator(None, None, spec)
+    assert generator.random_spec == spec
+    assert not hasattr(generator, "metadata")
