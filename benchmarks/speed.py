@@ -119,9 +119,8 @@ def fk_row(DataGenerator, rows, modifier=None):
 
 
 def serve(req):
-  from rand_engine.main._rand_generator import RandGenerator
-  from rand_engine.main.data_generator import DataGenerator
-  from rand_engine.validators.catalog import call_args
+  """Answer one request on the worker's tree: {"s"} for a timing, {"core_s", "peak_mib"} for an extra."""
+  from rand_engine.main.data_generator import DataGenerator  # a timing imports only this: a base tree may hold nothing else
   row, rows = req.get("extra") or req["row"], req["rows"]
   if row in SINKS:
     gen = DataGenerator(SINK_SPEC, seed=42).size(rows)
@@ -131,6 +130,8 @@ def serve(req):
   if row == "fk": gen, col = fk_row(DataGenerator, rows, req.get("modifier"))
   else: col = column(row, req.get("modifier")); gen = DataGenerator({"c": col}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
+  from rand_engine.main._rand_generator import RandGenerator
+  from rand_engine.validators.catalog import call_args
   core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[col["method"]]
   core_s = statistics.median(timed(lambda: core(rows, **call_args(col))) for _ in range(RUNS))
   tracemalloc.start(); gen.get_df(); peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
@@ -282,7 +283,7 @@ def render(report, absent, error):
 
 
 def run(head, base, sizes, out, error=None):
-  """Coordinate the A/B rows, write benchmarks.json + BENCHMARKS.md, exit 3 on a foreign base tree, 1 over LIMIT.
+  """Coordinate the A/B rows, write benchmarks.json + BENCHMARKS.md, exit 3 on a foreign base tree, 1 over LIMIT or with no row compared.
 
 Each side of a row is judged by its quickest sample: runner noise only adds time, so the ratio exceeds LIMIT only when every head sample is slow."""
   def ask_head(req):
@@ -336,6 +337,7 @@ Each side of a row is judged by its quickest sample: runner noise only adds time
   failed, _ = compare(records, baseline(records))
   modifier_failed = compare_modifiers(records)
   failures = []
+  if not baseline(records): failures.append("no row compared with the base")
   if failed: failures.append(f"over {LIMIT}x base: {failed}")
   if modifier_failed: failures.append(f"over column-time limit ({', '.join(f'{m} {MODIFIER_LIMIT[m]}x' for m, _ in modifier_failed)}), modifier: {modifier_failed}")
   if failures: sys.exit("; ".join(failures))
