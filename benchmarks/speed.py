@@ -76,7 +76,7 @@ MODIFIERS = {
 }
 MODIFIER_LIMIT = {"null_rate": 1.75, "anomaly_rate": 2.5}
 MODIFIER_LIMIT["fk_null_rate"] = MODIFIER_LIMIT["null_rate"]
-EXEMPT = ("weighted_choice", "weighted_choice_map")  # leaves with the first candidate after the 1.0.0 tag
+EXEMPT = ("weighted_choice", "weighted_choice_map")  # timed and reported, never gated against the base
 
 
 def timed(fn):
