@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 
+from rand_engine.file_handlers._memory import chunk_rows
 from rand_engine.file_handlers.file_handler import FileHandler, _native_as_text
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators.exceptions import RandEngineError
@@ -35,14 +36,6 @@ class FileBatchWriter(FileWriter):
   >>> len(pd.read_csv(path))
   10
   """
-
-  def __init__(self, size_def, microbatch_def, file_def=None):
-    super().__init__(size_def, microbatch_def)
-    # file_def() -> (catalog schema def, batch factory), evaluated once per final file.
-    self.file_def = file_def or (
-      lambda: (lambda exact=False: None, lambda size, offset: microbatch_def(size, offset)())
-    )
-
 
   @staticmethod
   def _positive_integer(name: str, value: object) -> int:
@@ -186,6 +179,16 @@ class FileBatchWriter(FileWriter):
     return True
 
 
+  @classmethod
+  def _sqlite_fill(cls, database, table: str, first: tuple, rest: Iterator[tuple]) -> None:
+    """Insert the ``first`` frame, then each of ``rest`` once it matches the table's schema."""
+    cls._sqlite_insert(database, table, first[0], first[2])
+    for columns, types, rows in rest:
+      if not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
+        raise RandEngineError("sqlite batches differ in schema")
+      cls._sqlite_insert(database, table, columns, rows)
+
+
   def _save_sqlite(self, path: str) -> None:
     options = dict(self.write_options)
     table = options.pop("table", None)
@@ -195,8 +198,18 @@ class FileBatchWriter(FileWriter):
       raise RandEngineError("sqlite option 'table' must be a non-empty NUL-free string")
 
     total = self.size_def()
-    _catalog_def, batch = self.file_def()
-    columns, types, rows = self._sqlite_frame(_native_as_text(batch(total, 0)))
+    _catalog_def, batch, row_bytes = self.file_def()
+    step = chunk_rows(total, row_bytes, "sqlite", self.max_memory)
+
+    def frames():
+      offset = 0
+      for size in list(self._batches(total, step)) or [0]:
+        yield self._sqlite_frame(_native_as_text(batch(size, offset)))
+        offset += size
+
+    chunks = frames()
+    first = next(chunks)
+    columns, types, _rows = first
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -212,7 +225,7 @@ class FileBatchWriter(FileWriter):
             raise RandEngineError("sqlite append schema does not match the existing table")
         else:
           self._sqlite_create(database, table, columns, types)
-        self._sqlite_insert(database, table, columns, rows)
+        self._sqlite_fill(database, table, first, chunks)
         database.commit()
       finally:
         if database is not None:
@@ -242,7 +255,7 @@ class FileBatchWriter(FileWriter):
         database.execute("BEGIN")
         database.execute(f"DROP TABLE IF EXISTS {self._sqlite_identifier(table)}")
         self._sqlite_create(database, table, columns, types)
-        self._sqlite_insert(database, table, columns, rows)
+        self._sqlite_fill(database, table, first, chunks)
         database.commit()
       finally:
         database.close()
@@ -283,21 +296,24 @@ class FileBatchWriter(FileWriter):
     for file_size in file_sizes:
       file_path = staging / f"output.{extension}" if single else staging / f"part_{str(uuid.uuid4())[:18]}.{extension}"
       # One spec evaluation per final file; a row-less file reuses the previous file's schema.
-      catalog_def, batch = self.file_def() if file_size or stable_schema is None else (None, None)
+      catalog_def, batch, row_bytes = self.file_def() if file_size or stable_schema is None else (None, None, None)
+      limit = batch_limit
+      if limit is None and (step := chunk_rows(file_size, row_bytes, self.write_format, self.max_memory)) < file_size:
+        limit = step
       if not file_size:
         expected_schema = stable_schema or catalog_def(True)
       else:
-        expected_schema = stable_schema if batch_limit else None
+        expected_schema = stable_schema if limit else None
       with self._open_session(
         file_path,
         options,
         append_from=single_append_from if single else None,
         expected_schema=expected_schema,
       ) as session:
-        for batch_size in self._batches(file_size, batch_limit):
+        for batch_size in self._batches(file_size, limit):
           session.write(batch(batch_size, offset), catalog_def)
           offset += batch_size
-          if batch_limit is not None and session.schema is None:
+          if limit is not None and session.schema is None:
             raise RandEngineError("schema is indeterminate when row batching is enabled")
       if session.schema is not None:
         stable_schema = session.schema.remove_metadata()
@@ -309,6 +325,10 @@ class FileBatchWriter(FileWriter):
 
     Writes one file at ``path`` by default; with the ``numFiles`` option, a directory of
     that many part files. ``mode("append")`` adds the rows to what is already there.
+
+    A file (or SQLite table) of more than 100000 rows that does not fit the generator's
+    ``max_memory`` is generated and written in chunks, in order; ``maxRowsPerBatch``, when
+    set, decides the batch of a file instead. A transformer then receives one chunk at a time.
 
     A ``numFiles`` overwrite writes the new parts into the folder, then removes the regular files it
     owned before (``part[_-]<uuid>.<ext>``, the one name pattern of both writers); a foreign file, a

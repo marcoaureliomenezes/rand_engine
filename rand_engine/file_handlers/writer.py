@@ -23,10 +23,14 @@ class FileWriter:
   10
   """
 
-  def __init__(self, size_def, microbatch_def, schema_def=None):
+  def __init__(self, size_def, microbatch_def, file_def=None, max_memory=None):
     self.size_def = size_def
     self.microbatch_def = microbatch_def
-    self.schema_def = schema_def
+    # file_def() -> (catalog schema def, batch factory, bytes-per-row sample), evaluated once per final file.
+    self.file_def = file_def or (
+      lambda: (lambda exact=False: None, lambda size, offset: microbatch_def(size, offset)(), None)
+    )
+    self.max_memory = max_memory
     self.write_format = "csv"
     self.write_mode = "overwrite"
     self.write_options = {}
