@@ -372,6 +372,14 @@ def test_a_bool_weight_is_named_a_bool():
     assert "bool" in record["message"]
 
 
+def test_a_malformed_pair_does_not_hide_the_sum_over_the_other_pools():
+    spec = {"x": {"method": "weighted_choice_map", "map": {"a": [["p", 1e308]], "b": [["q", 1e308]], "c": [["bad"]]}, "cols": ["k", "v"]}}
+    assert [(r["path"], r["code"], r["message"]) for r in check(spec, "numpy")] == [
+        ("x.map", "wrong_type", "every pool item must be a [value, weight] pair"),
+        ("x.map", "out_of_domain", "weights must sum to a finite float"),
+    ]
+
+
 GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate" and not c["parents"]]
 SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None and not c["parents"]]
 REFERENCING = [c for c in RIGHT if c["parents"]]
