@@ -223,7 +223,7 @@ def test_sqlite_above_the_budget_writes_its_chunks(tmp_path):
 @pytest.mark.parametrize("mode", ["overwrite", "append"])
 @pytest.mark.parametrize("later, message", [
   (lambda df: 1 / 0, "division by zero"),
-  (lambda df: df.assign(x="text"), "sqlite batches differ in schema"),
+  (lambda df: df.assign(x="text"), "sqlite batches differ in schema; max_memory=None writes one frame"),
 ])
 def test_sqlite_failure_in_a_later_chunk_leaves_the_existing_table(mode, later, message, tmp_path):
   path = str(tmp_path / "out.db")
@@ -302,7 +302,11 @@ def test_above_the_budget_a_type_that_differs_between_chunks_raises(tmp_path):
     text_after = lambda value: None if next(calls) < 100_000 else "x"
     return {"x": {"method": "integer", "min": 0, "max": 9, "apply": [text_after]}}
 
-  with pytest.raises(RandEngineError, match="schema drift"):
+  with pytest.raises(RandEngineError, match="schema drift") as error:
     DataGenerator(spec, seed=1, max_memory="151MB").size(200_000).write.format("parquet").save(str(tmp_path / "chunked.parquet"))
+  assert str(error.value).endswith("; max_memory=None writes one frame")
+  with pytest.raises(RandEngineError, match="schema drift") as error:
+    DataGenerator(spec, seed=1).size(200_000).write.format("parquet").option("maxRowsPerBatch", 100_000).save(str(tmp_path / "explicit.parquet"))
+  assert "max_memory" not in str(error.value)
   DataGenerator(spec, seed=1, max_memory=None).size(200_000).write.format("parquet").save(str(tmp_path / "none.parquet"))
   assert pq.read_table(tmp_path / "none.parquet").column("x").to_pylist()[99_999:100_001] == [None, "x"]
