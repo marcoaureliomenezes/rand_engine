@@ -262,17 +262,14 @@ def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatc
 
 
 def test_every_method_in_chunks_equals_one_frame(tmp_path):
-  generator, sizes = _recording(_every_method(max_memory="151MB"))
   for fmt in ("csv", "json", "parquet"):
-    del sizes[:]
+    generator, sizes = _recording(_every_method(max_memory="151MB"))
     generator.write.format(fmt).save(str(tmp_path / f"chunked.{fmt}"))
     assert len(sizes) > 1 and sum(sizes) == 200_000
-    if fmt == "parquet":
-      groups = list(sizes)
     _every_method(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
   for fmt in ("csv", "json"):
     assert (tmp_path / f"chunked.{fmt}").read_bytes() == (tmp_path / f"none.{fmt}").read_bytes()
-  assert _row_groups(tmp_path / "chunked.parquet") == groups
+  assert _row_groups(tmp_path / "chunked.parquet") == sizes
   assert pq.read_table(tmp_path / "chunked.parquet").equals(pq.read_table(tmp_path / "none.parquet"))
 
 
