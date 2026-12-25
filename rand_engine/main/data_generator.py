@@ -66,7 +66,10 @@ class DataGenerator:
       Estimated peak of process memory: a positive number of bytes, a text such as
       ``"512MB"`` or ``"2GB"`` (decimal units), or ``None`` for no budget. Above 100000
       rows, ``write``, ``writeStream`` and ``stream_dict`` generate what does not fit in
-      chunks, and ``get_df`` refuses it. It is an estimate, not a limit.
+      chunks, and ``get_df`` refuses it. It is an estimate, not a limit. Above 100000 rows,
+      estimating calls the spec's ``apply`` functions on 100 extra rows, which a stateful
+      ``apply`` sees; ``None`` skips the estimate. A budget near or under about 150 MB
+      generates in 1000-row chunks, which is slow, and may be exceeded.
 
   Raises
   ------
@@ -124,7 +127,10 @@ class DataGenerator:
     seed : int, optional
         Dataset seed; each table draws from its own stream of it.
     max_memory : int, str or None, default "1GB"
-        The memory budget of the generator, as on the constructor.
+        The memory budget of the generator, as on the constructor. Above 100000 rows,
+        estimating calls the columns' ``apply`` functions on 100 extra rows, which a
+        stateful ``apply`` sees; ``None`` skips the estimate. A budget near or under about
+        150 MB generates in 1000-row chunks, which is slow, and may be exceeded.
 
     Returns
     -------
@@ -348,7 +354,9 @@ class DataGenerator:
     Return how ``size`` rows written as ``format`` split into chunks, and the estimated peak.
 
     A 100-row sample of the spec, apply included and ``transformers`` excluded, gives the
-    bytes per row; no seeded value moves.
+    bytes per row; no seeded value moves. A stateful ``apply`` sees those 100 rows at any
+    ``size`` and budget. The plan is for one file without ``maxRowsPerBatch``: ``numFiles``
+    and that option are not counted.
 
     Parameters
     ----------
