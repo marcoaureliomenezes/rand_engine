@@ -6,6 +6,7 @@ import os
 import runpy
 import subprocess
 import sys
+import tempfile
 from importlib import resources
 from pathlib import Path
 
@@ -16,6 +17,7 @@ except ModuleNotFoundError:
 
 import pytest
 
+from rand_engine import DataGenerator, RandSpecs
 from rand_engine.cli import CASES
 from tests.conftest import ARROW_CONF
 
@@ -663,3 +665,34 @@ def test_generate_reads_no_stdin(stdin_bytes, tmp_path, monkeypatch):
   assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["customers.csv", "orders.csv"]
   if stdin_bytes is not None:
     assert stdin.tell() == 0
+
+
+@pytest.mark.parametrize("budget", ["151MB", "256MB"])
+def test_benchmark_prints_one_line_per_format_with_the_chunk_rows_of_plan_and_leaves_no_file(budget, tmp_path, monkeypatch, capsys):
+  monkeypatch.setattr("rand_engine.cli.BENCHMARK_ROWS", {"parquet": 200_000, "csv": 200_000, "json": 200_000})
+  monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+  monkeypatch.chdir(tmp_path)
+  assert run(["benchmark", "--max-memory", budget]) == 0
+  lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+  assert [len(fields) for fields in lines] == [5, 5, 5]
+  assert [fields[0] for fields in lines] == ["parquet", "csv", "json"]
+  gen = DataGenerator(RandSpecs.customers(), seed=42, max_memory=budget).size(200_000)
+  for fmt, rows, chunk_rows, rate, peak in lines:
+    assert rows == "rows=200000"
+    assert chunk_rows == f"chunk_rows={gen.plan(fmt)['chunk_rows']}"
+    assert rate.startswith("rows_per_us=") and float(rate.removeprefix("rows_per_us=")) > 0
+    assert peak.startswith("est_peak_mb=")
+  assert list(tmp_path.iterdir()) == []
+
+
+def test_benchmark_budget_that_is_not_a_size_exits_1_with_one_error_line(capsys):
+  assert run(["benchmark", "--max-memory", "abc"]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error: max_memory must be ")
+
+
+def test_benchmark_that_cannot_make_its_folder_exits_1_with_one_error_line(tmp_path, monkeypatch, capsys):
+  monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
+  assert run(["benchmark"]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error: ")
