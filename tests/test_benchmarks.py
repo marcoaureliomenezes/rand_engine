@@ -397,7 +397,7 @@ def test_run_times_a_variant_on_the_base_tree_when_base_has_the_method_but_not_t
                        [{"method": "date_text_time", "rows": 10, "get_df_s": 1.0}]) == ([("date_text_time", 10)], [])
 
 
-TERMINAL_HEAD = "7d7f77278a9f86cfd8da395680b31ac7d5bc6211"
+TERMINAL_HEAD = "c66ccc49c48abc8ba2c33b10da5fad07cca518ea"
 TERMINAL_BASE = "46ce1b1508406b7f071d45f5ad0d7c606106d116"
 
 
@@ -410,10 +410,7 @@ def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(c
   assert (committed_report["commit"], committed_report["base_commit"]) == (TERMINAL_HEAD, TERMINAL_BASE)
 
 
-UNRECORDED = frozenset({("date_text_time", 10**6), ("date_text_time", 10**7),
-                        ("date", 10**6), ("date", 10**7), ("timestamp", 10**6), ("timestamp", 10**7),
-                        ("decimal", 10**6), ("decimal", 10**7),
-                        ("fk_null_rate", 10**6), ("fk_null_rate", 10**7)})  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
+UNRECORDED = frozenset()  # (row, rows) keys added since the recorded head; a job that adds a row adds its key here
 
 
 def inventory():
