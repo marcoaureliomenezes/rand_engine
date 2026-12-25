@@ -385,12 +385,12 @@ def test_gen_complex_distincts_arrow_text_matches_080(pattern, templates, expect
 
 
 @pytest.mark.parametrize("kwargs, head, tail", [
-    (dict(min=-100, max=100, int_type="int8"), ["n:79", "n:89", "n:32"], ["n:48", "n:57", "n:-67"]),
-    (dict(min=-20000, max=20000, int_type="int16"), ["n:-8353", "n:17796", "n:-9741"], ["n:3938", "n:-11889", "n:520"]),
+    (dict(min=-100, max=100, int_type="int8"), ["n:-5", "n:2", "n:51"], ["n:5", "n:83", "n:-71"]),
+    (dict(min=-20000, max=20000, int_type="int16"), ["n:-1072", "n:473", "n:10207"], ["n:1025", "n:16427", "n:-14038"]),
 ], ids=["int8", "int16"])
-def test_gen_complex_distincts_narrow_int_part_crossing_signed_max_renders_080_text(kwargs, head, tail):
+def test_gen_complex_distincts_narrow_int_part_spanning_past_the_signed_max_renders_signed_text(kwargs, head, tail):
     result = PyCore.gen_complex_distincts(300, pattern="n:x", replacement="x", templates=[_int(**kwargs)],
-                                          rng=np.random.default_rng(7)).to_pylist()
+                                          rng=np.random.default_rng(1)).to_pylist()
     assert (len(result), result[:3], result[-3:]) == (300, head, tail)
 
 

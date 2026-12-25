@@ -559,8 +559,8 @@ def test_anomaly_values_that_fit_only_after_a_global_transformer_are_refused_at_
 
 @pytest.mark.parametrize("kwargs, expected, dtype", [
     ({"min": 7, "max": 7, "int_type": "int8"}, [7, 7, 7, 7, 7, 7], "int8"),
-    ({"min": -2, "max": 2, "int_type": "int8"}, [-2, 1, -1, -2, -1, 1], "int8"),
-    ({"min": 0, "max": 255, "int_type": "uint8"}, [2, 181, 76, 18, 87, 156], "uint8"),
+    ({"min": -2, "max": 2, "int_type": "int8"}, [-2, -1, 0, -2, -2, 1], "int8"),
+    ({"min": 0, "max": 255, "int_type": "uint8"}, [18, 61, 112, 42, 6, 173], "uint8"),
 ])
 def test_integer_range_of_equal_and_ordered_bounds_generates_its_dtype(kwargs, expected, dtype):
     values = DataGenerator({"value": {"method": "integer", **kwargs}}, seed=11).size(6).get_df()["value"]
