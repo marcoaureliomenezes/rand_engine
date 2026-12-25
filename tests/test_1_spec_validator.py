@@ -379,6 +379,12 @@ def test_a_malformed_pair_does_not_hide_the_sum_over_the_other_pools():
         ("x.map", "out_of_domain", "weights must sum to a finite float"),
     ]
 
+def test_a_malformed_pair_beside_zero_weight_pairs_gets_only_its_own_record():
+    spec = {"x": {"method": "weighted_choice_map", "map": {"a": [["p", 0], ["bad"]]}, "cols": ["k", "v"]}}
+    assert [(r["path"], r["code"], r["message"]) for r in check(spec, "numpy")] == [
+        ("x.map", "wrong_type", "every pool item must be a [value, weight] pair"),
+    ]
+
 
 GENERATES = [c for c in RIGHT if c["net"] != "cannot_generate" and not c["parents"]]
 SPARK_GENERATES = [c for c in RIGHT if c["spark"] is None and not c["parents"]]
