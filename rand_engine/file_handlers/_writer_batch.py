@@ -185,7 +185,7 @@ class FileBatchWriter(FileWriter):
     cls._sqlite_insert(database, table, first[0], first[2])
     for columns, types, rows in rest:
       if not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
-        raise RandEngineError("sqlite batches differ in schema")
+        raise RandEngineError("sqlite batches differ in schema; max_memory=None writes one frame")
       cls._sqlite_insert(database, table, columns, rows)
 
 
@@ -311,7 +311,15 @@ class FileBatchWriter(FileWriter):
         expected_schema=expected_schema,
       ) as session:
         for batch_size in self._batches(file_size, limit):
-          session.write(batch(batch_size, offset), catalog_def)
+          frame = batch(batch_size, offset)
+          later_chunk = not batch_limit and session.schema is not None
+          try:
+            session.write(frame, catalog_def)
+          except RandEngineError as error:
+            if not later_chunk:
+              raise
+            raise RandEngineError(f"{error}; max_memory=None writes one frame") from error
+          del frame
           offset += batch_size
           if batch_limit is not None and session.schema is None:
             raise RandEngineError("schema is indeterminate when row batching is enabled")
@@ -356,6 +364,7 @@ class FileBatchWriter(FileWriter):
         If the destination has the wrong shape, checked before anything is written: ``numFiles`` onto a regular file, or a single-file save onto a folder.
         If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, or a zip output does not hold exactly one file.
         If, with ``maxRowsPerBatch``, two batches of one output differ in schema (within a file or across its ``numFiles`` parts), or a json batch's column mixes types (its schema is indeterminate).
+        A schema or type refusal of a later chunk that ``max_memory`` cut ends with ``max_memory=None writes one frame``.
 
     Examples
     --------
