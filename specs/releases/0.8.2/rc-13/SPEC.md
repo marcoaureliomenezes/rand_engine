@@ -99,7 +99,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 - AC92.1 (unit, new `tests/test_5_memory_budget.py`): `chunk_rows` gives `rows` at `rows <= fit`, `fit` inside the clamp, 1,000 below, 1,000,000 above, `rows` for `None`, each a literal.
 - AC92.2 (unit, same file): `10**9`, `"1GB"`, `"512MB"`, `None` accepted; `0`, `-1`, `True`, `"1 GiB"`, `"1.5GB"`, `"abc"` raise `RandEngineError` naming `max_memory`, on both constructors.
 - AC92.3 (unit, same file): under the budget, CSV, JSON lines and Parquet bytes equal `max_memory=None`'s; a budget that chunks a 5,000-row spec of chunk-invariant methods gives equal CSV and JSON lines bytes and an equal Parquet table, one row group per chunk.
-- AC92.4 (unit, same file): every catalog method but `zipf` and `compose`, 1,000 rows, default budget, equals `max_memory=None` in values, nulls and anomalies.
+- AC92.4 (unit, same file): every catalog method but `zipf` and `compose`, 200,000 rows, default budget, equals `max_memory=None` in values, nulls and anomalies.
 - AC92.5 (unit, same file): one `int64` column, `max_memory="200MB"`: `size(10**7).get_df()` raises with D92.8's message and fix, `tracemalloc` peak below 10 MiB; `size(10**6)` returns; `None` returns `10**7` rows.
 - AC92.6 (unit, same file): `plan` returns the five keys per format, `chunk_rows` equal to the decider's, `chunks` equal to `ceil(rows / chunk_rows)`; an unknown format raises `RandEngineError`.
 - AC92.7 (unit, same file): a chunked SQLite save reads back equal to `None`'s; a failure in a later chunk leaves an existing table as it was.
