@@ -386,21 +386,22 @@ class DataGenerator:
     }
 
 
-  def stream_dict(self, min_throughput: int=1, max_throughput: int = 10) -> Generator:
+  def stream_dict(self, min_throughput: float = None, max_throughput: float = None) -> Generator:
     """
     Yield the rows of an endless stream as dicts, one microbatch of ``size`` rows at a time.
 
     Each record gains a ``timestamp_created`` key (epoch seconds, 3 decimals); text columns,
-    dates included, are ``str`` and nulls are ``None``. After each record the generator sleeps
-    ``1 / uniform(min_throughput, max_throughput)`` seconds. A microbatch that does not fit
-    ``max_memory`` is generated in chunks.
+    dates included, are ``str`` and nulls are ``None``. With a rate, each microbatch draws
+    ``uniform(min_throughput, max_throughput)`` records per second and, after its last record,
+    sleeps ``size`` / rate seconds minus the time since it started, never below 0. Without one
+    there is no sleep. A microbatch that does not fit ``max_memory`` is generated in chunks.
 
     Parameters
     ----------
-    min_throughput : int, default 1
-        Lower bound of the uniform draw that sets the sleep after each record.
-    max_throughput : int, default 10
-        Upper bound of the uniform draw that sets the sleep after each record.
+    min_throughput : float, optional
+        Lowest rate, in records per second. No limit by default; one bound alone sets both.
+    max_throughput : float, optional
+        Highest rate, in records per second.
 
     Yields
     ------
@@ -410,7 +411,8 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
+        On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged),
+        or if a given rate is not positive or ``min_throughput`` exceeds ``max_throughput``.
 
     Examples
     --------
@@ -422,7 +424,15 @@ class DataGenerator:
     ['age', 'timestamp_created']
     """
     size, offset = self._resolve_size(), 0
+    low = max_throughput if min_throughput is None else min_throughput
+    high = min_throughput if max_throughput is None else max_throughput
+    if low is not None and not 0 < low <= high:
+      raise RandEngineError(
+        f"min_throughput and max_throughput must be positive records per second with min <= max, got {min_throughput!r} and {max_throughput!r}",
+        fix="give min_throughput and max_throughput as positive numbers with min <= max",
+      )
     while True:
+      started = time.time()
       _, batch, row_bytes = self._file_seam()
       step = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1)
       for start in range(0, size, step):
@@ -432,7 +442,8 @@ class DataGenerator:
         for record in list_of_records:
           record["timestamp_created"] = round(time.time(), 3)
           yield record
-          StreamHandler.sleep_to_contro_throughput(min_throughput, max_throughput)
+      if low is not None:
+        StreamHandler.sleep_to_contro_throughput(size, low, high, started)
       offset += size
   
 

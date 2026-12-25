@@ -16,6 +16,6 @@ class StreamHandler:
     return df_result
   
   @staticmethod
-  def sleep_to_contro_throughput(min_throughput: int, max_throughput: int):
-    sleep_time = 1 / random.uniform(min_throughput, max_throughput)
-    time.sleep(sleep_time)
+  def sleep_to_contro_throughput(records: int, min_throughput: float, max_throughput: float, started: float):
+    sleep_time = records / random.uniform(min_throughput, max_throughput) - (time.time() - started)
+    time.sleep(max(0, sleep_time))
