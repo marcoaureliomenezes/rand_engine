@@ -51,6 +51,18 @@ def test_gen_ints_bounds_not_fitting_int_type_are_rejected(min, max, int_type):
     _ = NPCore.gen_ints(rng=RNG, size=10, min=min, max=max, int_type=int_type)
 
 
+@pytest.mark.parametrize("int_type", ["int8", "uint8", "int16", "uint16", "int32", "int64"])
+def test_gen_ints_values_do_not_depend_on_how_the_rows_are_split_into_calls(int_type):
+  def split(sizes):
+    rng = np.random.default_rng(1)
+    return np.concatenate([NPCore.gen_ints(n, 0, 100, int_type, rng=rng) for n in sizes])
+
+  for size, step in [(1000, 100), (20_000, 1001)]:
+    whole = NPCore.gen_ints(size, 0, 100, int_type, rng=np.random.default_rng(1))
+    np.testing.assert_array_equal(split(min(step, size - at) for at in range(0, size, step)), whole)
+    assert (whole.dtype, whole.min(), whole.max()) == (np.dtype(int_type), 0, 100)
+
+
 # Test for integer generation with size 0
 def test_gen_ints_with_size_0(default_size):
   kwargs = dict(size=0, min=0, max=10)
