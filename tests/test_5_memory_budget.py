@@ -1,6 +1,10 @@
 """Memory budget: ``max_memory`` decides the rows per frame of a write or a stream, ``get_df`` refuses above it, ``plan`` reports it."""
+from contextlib import closing
+import itertools
+import sqlite3
 import tracemalloc
 
+import pyarrow.parquet as pq
 import pytest
 
 from rand_engine.main.data_generator import DataGenerator
@@ -121,3 +125,168 @@ def test_plan_runs_no_transformer_and_moves_no_seeded_value():
   generator.plan()
   assert seen == []
   assert generator.get_df().equals(_generator(MIXED, rows=200).get_df())
+
+
+DATES = {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"}
+# every catalog method but zipf and compose, whose values depend on the chunk size
+EVERY_METHOD = {"tables": {
+  "parent": {"rows": 1000, "columns": {"id": {"method": "pk"}}},
+  "t": {"rows": 200_000, "columns": {
+    "pk": {"method": "pk"},
+    "fk": {"method": "fk", "references": "parent.id", "null_rate": 0.1},
+    "integer": {"method": "integer", "min": 0, "max": 10**6, "null_rate": 0.2, "anomaly_rate": 0.1, "anomaly_values": [-1]},
+    "float": {"method": "float", "min": 0, "max": 10**6, "decimals": 2},
+    "normal": {"method": "normal", "mean": 0, "std": 10**6, "decimals": 2},
+    "boolean": {"method": "boolean", "true_rate": 0.3},
+    "digit_string": {"method": "digit_string", "length": 10},
+    "epoch_seconds": {"method": "epoch_seconds", **DATES},
+    "exponential": {"method": "exponential"},
+    "lognormal": {"method": "lognormal"},
+    "poisson": {"method": "poisson", "mean": 3.5},
+    "constant": {"method": "constant", "value": "fixed"},
+    "uuid4": {"method": "uuid4"},
+    "choice": {"method": "choice", "values": ["A", "B"], "null_rate": 0.2, "anomaly_rate": 0.1, "anomaly_values": ["ZZ"]},
+    "weighted_choice": {"method": "weighted_choice", "weights": {"gold": 1, "bronze": 6}},
+    "date_text": {"method": "date_text", **DATES},
+    "date": {"method": "date", **DATES, "null_rate": 0.2},
+    "timestamp": {"method": "timestamp", **DATES},
+    "decimal": {"method": "decimal", "min": 0, "max": 10**6, "scale": 2},
+    "choice_map": {"method": "choice_map", "map": {"phone": ["android", "ios"], "pc": ["linux"]}, "cols": ["m1", "m2"]},
+    "weighted_choice_map": {"method": "weighted_choice_map", "map": {"a": [["b", 1], ["c", 2]]}, "cols": ["w1", "w2"]},
+    "choice_levels": {"method": "choice_levels", "map": {"a": [["b", "c"], ["d"]]}, "cols": ["l1", "l2", "l3"]},
+  }},
+}}
+
+
+def _every_method(**kwargs):
+  return DataGenerator.from_dataset(EVERY_METHOD, "t", seed=1, **kwargs)
+
+
+def _recording(generator):
+  sizes = []
+  return generator.transformers([lambda df: sizes.append(len(df)) or df]), sizes
+
+
+def _row_groups(path):
+  metadata = pq.ParquetFile(path).metadata
+  return [metadata.row_group(index).num_rows for index in range(metadata.num_row_groups)]
+
+
+def _sql(path, query="SELECT * FROM t"):
+  with closing(sqlite3.connect(path)) as database:
+    return database.execute(query).fetchall()
+
+
+def _records(generator, count):
+  stream = generator.stream_dict()
+  records = [next(stream) for _ in range(count)]
+  for record in records:
+    del record["timestamp_created"]
+  return records
+
+
+@pytest.mark.parametrize("fmt, chunks", [
+  ("parquet", [41_666] * 4 + [33_336]),
+  ("csv", [25_000] * 8),
+  ("json", [8_333] * 24 + [8]),
+])
+def test_save_above_the_budget_generates_in_chunks(fmt, chunks, tmp_path):
+  generator, sizes = _recording(_generator(max_memory="151MB"))
+  generator.write.format(fmt).save(str(tmp_path / f"out.{fmt}"))
+  assert sizes == chunks
+  if fmt == "parquet":
+    assert _row_groups(tmp_path / "out.parquet") == chunks
+
+
+def test_each_file_of_num_files_is_chunked(tmp_path):
+  generator, sizes = _recording(_generator(rows=400_000, max_memory="151MB"))
+  generator.write.format("parquet").option("numFiles", 2).save(str(tmp_path / "parts"))
+  assert sizes == ([41_666] * 4 + [33_336]) * 2
+
+
+def test_max_rows_per_batch_wins_and_none_writes_one_frame(tmp_path):
+  generator, sizes = _recording(_generator(max_memory="151MB"))
+  generator.write.format("parquet").option("maxRowsPerBatch", 150_000).save(str(tmp_path / "explicit.parquet"))
+  assert sizes == [150_000, 50_000]
+  _generator(max_memory=None).write.format("parquet").save(str(tmp_path / "none.parquet"))
+  assert _row_groups(tmp_path / "none.parquet") == [200_000]
+
+
+def test_sqlite_above_the_budget_writes_its_chunks(tmp_path):
+  generator, sizes = _recording(_generator(max_memory="151MB"))
+  generator.write.format("sqlite").option("table", "t").save(str(tmp_path / "chunked.db"))
+  assert sizes == [8_928] * 22 + [3_584]
+  _generator(max_memory=None).write.format("sqlite").option("table", "t").save(str(tmp_path / "none.db"))
+  assert _sql(tmp_path / "chunked.db") == _sql(tmp_path / "none.db")
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+@pytest.mark.parametrize("later, message", [
+  (lambda df: 1 / 0, "division by zero"),
+  (lambda df: df.assign(x="text"), "sqlite batches differ in schema"),
+])
+def test_sqlite_failure_in_a_later_chunk_leaves_the_existing_table(mode, later, message, tmp_path):
+  path = str(tmp_path / "out.db")
+  _generator(rows=3).write.format("sqlite").option("table", "t").save(path)
+  before = _sql(path)
+  sizes = []
+  generator = _generator(max_memory="151MB").transformers([lambda df: later(df) if sizes else sizes.append(len(df)) or df])
+  with pytest.raises((ZeroDivisionError, RandEngineError), match=message):
+    generator.write.format("sqlite").option("table", "t").mode(mode).save(path)
+  assert _sql(path) == before
+
+
+def test_a_stream_pass_above_the_budget_is_one_file_of_chunks(tmp_path):
+  generator, sizes = _recording(_generator(max_memory="151MB"))
+  generator.writeStream.format("parquet").trigger(0.01).option("timeout", 0).start(str(tmp_path / "out"))
+  [part] = list((tmp_path / "out").iterdir())
+  assert sizes == [41_666] * 4 + [33_336]
+  assert _row_groups(part) == sizes
+  assert pq.read_table(part).column("x").to_pylist() == _generator(max_memory=None).get_df()["x"].tolist()
+
+
+def test_a_failed_stream_pass_leaves_no_file(tmp_path):
+  sizes = []
+  generator = _generator(max_memory="151MB").transformers([lambda df: 1 / 0 if sizes else sizes.append(len(df)) or df])
+  with pytest.raises(ZeroDivisionError):
+    generator.writeStream.format("parquet").trigger(0.01).option("timeout", 0).start(str(tmp_path / "out"))
+  assert list((tmp_path / "out").iterdir()) == []
+
+
+def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatch):
+  monkeypatch.setattr("time.sleep", lambda seconds: None)
+  generator, sizes = _recording(_generator(max_memory="151MB"))
+  records = _records(generator, 200_000)
+  assert sizes == [10_416] * 19 + [2_096]
+  assert records == _records(_generator(max_memory=None), 200_000)
+
+
+def test_every_method_in_chunks_equals_one_frame(tmp_path):
+  generator, sizes = _recording(_every_method(max_memory="151MB"))
+  for fmt in ("csv", "json", "parquet"):
+    del sizes[:]
+    generator.write.format(fmt).save(str(tmp_path / f"chunked.{fmt}"))
+    assert len(sizes) > 1 and sum(sizes) == 200_000
+    if fmt == "parquet":
+      groups = list(sizes)
+    _every_method(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
+  for fmt in ("csv", "json"):
+    assert (tmp_path / f"chunked.{fmt}").read_bytes() == (tmp_path / f"none.{fmt}").read_bytes()
+  assert _row_groups(tmp_path / "chunked.parquet") == groups
+  assert pq.read_table(tmp_path / "chunked.parquet").equals(pq.read_table(tmp_path / "none.parquet"))
+
+
+def test_every_method_at_the_default_budget_equals_no_budget():
+  assert _every_method().get_df().equals(_every_method(max_memory=None).get_df())
+
+
+def test_above_the_budget_a_type_that_differs_between_chunks_raises(tmp_path):
+  def spec():
+    calls = itertools.count()
+    text_after = lambda value: None if next(calls) < 100_000 else "x"
+    return {"x": {"method": "integer", "min": 0, "max": 9, "apply": [text_after]}}
+
+  with pytest.raises(RandEngineError, match="schema drift"):
+    DataGenerator(spec, seed=1, max_memory="151MB").size(200_000).write.format("parquet").save(str(tmp_path / "chunked.parquet"))
+  DataGenerator(spec, seed=1, max_memory=None).size(200_000).write.format("parquet").save(str(tmp_path / "none.parquet"))
+  assert pq.read_table(tmp_path / "none.parquet").column("x").to_pylist()[99_999:100_001] == [None, "x"]
