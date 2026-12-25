@@ -292,15 +292,20 @@ def _map_pools(node, method, path, add):
     _map_rule(node, path, add, _list_pool, keys_one_type=True)
 
 
+def _is_pair(item):
+    return isinstance(item, (list, tuple)) and len(item) == 2
+
+
 def _weighted_pool(pool):
-    if _list_pool(pool) or not all(isinstance(i, (list, tuple)) and len(i) == 2 for i in pool):
+    if _list_pool(pool) or not all(map(_is_pair, pool)):
         return _list_pool(pool) or ("wrong_type", "every pool item must be a [value, weight] pair")
     return _weight_problem([i[1] for i in pool])
 
 
 def _map_weights(node, method, path, add):
     pools = _map_rule(node, path, add, _weighted_pool).values()
-    if (pairs := [i for p in pools if isinstance(p, list) for i in p if isinstance(i, (list, tuple)) and len(i) == 2]) and (problem := _weighted_pool(pairs)):
+    weights = [i[1] for p in pools if isinstance(p, list) for i in p if _is_pair(i)]
+    if problem := _weight_problem([*weights, 1]):  # across pools: the added 1 leaves "all zero" to the pool that is
         _bad(add, path, "map", problem[1], problem[0])
 
 
