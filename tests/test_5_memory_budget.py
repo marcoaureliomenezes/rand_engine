@@ -236,6 +236,15 @@ def test_sqlite_failure_in_a_later_chunk_leaves_the_existing_table(mode, later, 
   assert _sql(path) == before
 
 
+@pytest.mark.parametrize("mode", ["overwrite", "append"])
+def test_a_failed_sqlite_save_to_a_new_path_leaves_no_file(mode, tmp_path):
+  sizes = []
+  generator = _generator(max_memory="151MB").transformers([lambda df: 1 / 0 if sizes else sizes.append(len(df)) or df])
+  with pytest.raises(ZeroDivisionError):
+    generator.write.format("sqlite").option("table", "t").mode(mode).save(str(tmp_path / "new.db"))
+  assert list(tmp_path.iterdir()) == []
+
+
 def test_a_stream_pass_above_the_budget_is_one_file_of_chunks(tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
   generator.writeStream.format("parquet").trigger(0.01).option("timeout", 0).start(str(tmp_path / "out"))
