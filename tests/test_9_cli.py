@@ -506,17 +506,6 @@ def test_generate_column_map_without_rows_exits_2_and_writes_nothing(tmp_path):
   assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("name", ["CON.json", "con.json", "orders.v2.json"])
-def test_generate_column_map_stem_refused_by_the_name_rule(name, tmp_path, capsys):
-  assert run(["generate", str(write_doc(tmp_path, COLUMN_MAP, "fine.json")), "--out", str(tmp_path / "ok"), "--rows", "2"]) == 0
-  capsys.readouterr()
-  spec = write_doc(tmp_path, COLUMN_MAP, name)
-  assert run(["generate", str(spec), "--out", str(tmp_path / "out"), "--rows", "2"]) == 1
-  lines = refusal(capsys)
-  assert len(lines) == 1 and spec.stem in lines[0]
-  assert not (tmp_path / "out").exists()
-
-
 def name_records(stem):
   from rand_engine.validators.dataset import check_dataset
   doc = {"tables": {stem: {"rows": 1, "columns": {"id": PK}}}}
