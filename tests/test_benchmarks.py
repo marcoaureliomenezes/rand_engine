@@ -265,6 +265,14 @@ def test_base_error_reply_leaves_that_row_absent_and_the_next_row_alternating(tm
   assert "base rows 4/5\n- `integer`: base raised ValueError: x\n" in md
 
 
+def test_a_row_the_base_refuses_keeps_one_line_of_its_multi_line_error(tmp_path):
+  banner = "SpecValidationError: \n=====\nSPEC VALIDATION ERROR\n=====\n\n❌ Column 'c': unknown column key 'min'\n   Accepted keys: method\n"
+  refusal = {"row": "integer", "rows": 10, "error": banner}
+  log = []
+  _, md = ab(log, Fake("B", log, fail={(1, "B"): refusal}), out=tmp_path)
+  assert "base rows 4/5\n- `integer`: base raised ❌ Column 'c': unknown column key 'min'\n\n" in md
+
+
 def test_base_eof_leaves_every_remaining_row_absent_with_base_pass_failed(tmp_path):
   log = []
   report, md = ab(log, Fake("B", log, fail={(8, "B"): None}), out=tmp_path)
