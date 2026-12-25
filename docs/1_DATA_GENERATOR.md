@@ -29,7 +29,7 @@ assert df["age"].between(18, 80).all()
 | `.size(n)` | rows per `get_df`, total rows in one batch `write`, or rows per stream microbatch; `n` may be a callable returning an int |
 | `.transformers([f, ...])` | functions `DataFrame -> DataFrame`, applied in order after generation |
 | `.get_df()` | one DataFrame of `size` rows |
-| `.stream_dict(min_throughput=1, max_throughput=10)` | an infinite generator of dicts, sleeping `1/uniform(min, max)` s after each |
+| `.stream_dict(min_throughput=None, max_throughput=None)` | an infinite generator of dicts; a rate in records/s is drawn per microbatch of `size` rows, with one sleep after each; no limit by default |
 | `.write` / `.writeStream` | file writers, see [3_WRITING_FILES.md](3_WRITING_FILES.md) |
 
 Calling `get_df` without `.size` raises `RandEngineError`; so does a size, or a callable's return, that is not a non-negative integer.

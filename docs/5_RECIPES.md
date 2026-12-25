@@ -105,7 +105,8 @@ then run a returned spec with the generator that family supports.
 
 <!-- derived-from: data-generator sha256:59bf93827df7 -->
 
-`stream_dict` yields Python record dicts at a bounded rate; send them with your client.
+`stream_dict` yields Python record dicts; send them with your client. Pass a rate in records per
+second to bound it.
 After normalization, every microbatch uses pandas records so its public Python representation is
 retained.
 
