@@ -1,11 +1,13 @@
 import argparse
 import json
 import sys
+import tempfile
+import time
 from typing import NamedTuple
 from importlib import resources
 from pathlib import Path
 
-from rand_engine import DataGenerator
+from rand_engine import DataGenerator, RandSpecs
 from rand_engine.main.data_generator import resolve_size
 from rand_engine.validators.dataset import check_dataset, is_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
@@ -29,6 +31,8 @@ CASES = {
   "agent": Case("a project AGENTS.md with rand-engine package-use guidance", "agent.md.txt", "AGENTS.md", "agent"),
 }
 
+BENCHMARK_ROWS = {"parquet": 2_000_000, "csv": 2_000_000, "json": 500_000}
+
 
 def _parser():
   parser = argparse.ArgumentParser(prog="rand-engine", description="rand-engine onboarding: scaffold a starter. Slugs: " + ", ".join(CASES))
@@ -43,7 +47,20 @@ def _parser():
   gen.add_argument("--format", choices=["parquet", "csv", "json"], default="parquet", help="file format (default: parquet)")
   gen.add_argument("--seed", type=int, help="seed for a reproducible run")
   gen.add_argument("--rows", type=int, help="row count of a column map; refused for a dataset")
+  bench = commands.add_parser("benchmark", help="time parquet, csv and json writes on this machine under a memory budget")
+  bench.add_argument("--max-memory", default="1GB", help="memory budget, such as 512MB or 2GB (default: 1GB)")
   return parser
+
+
+def _benchmark(args):
+  with tempfile.TemporaryDirectory() as folder:
+    for fmt, rows in BENCHMARK_ROWS.items():
+      gen = DataGenerator(RandSpecs.customers(), seed=42, max_memory=args.max_memory).size(rows)
+      plan = gen.plan(fmt)
+      start = time.perf_counter()
+      gen.write.format(fmt).save(str(Path(folder) / f"benchmark.{fmt}"))
+      seconds = time.perf_counter() - start
+      print(f"{fmt} rows={rows} chunk_rows={plan['chunk_rows']} rows_per_us={rows / seconds / 1e6:.2f} est_peak_mb={plan['peak_bytes'] // 10**6}")
 
 
 def _generate(args, parser):
@@ -83,6 +100,13 @@ def main(argv=None) -> int:
       print(exc, file=sys.stderr)
       return 1
     except (RandEngineError, OSError, ValueError, RecursionError) as exc:
+      print(f"error: {exc}", file=sys.stderr)
+      return 1
+    return 0
+  if args.command == "benchmark":
+    try:
+      _benchmark(args)
+    except (RandEngineError, OSError) as exc:
       print(f"error: {exc}", file=sys.stderr)
       return 1
     return 0
