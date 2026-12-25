@@ -1,5 +1,5 @@
 """Generate pandas DataFrames, dict streams and files from one RandSpec and one seed."""
-from functools import partial
+from functools import cache, partial
 import math
 import numbers
 import time
@@ -9,7 +9,7 @@ import pyarrow as pa
 from typing import Callable, Generator, Hashable, List
 from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
-from rand_engine.file_handlers._memory import FACTORS, SAMPLE_ROWS, SMALL_ROWS, chunk_rows, estimate_bytes, parse_max_memory
+from rand_engine.file_handlers._memory import FACTORS, SAMPLE_ROWS, chunk_rows, estimate_bytes, parse_max_memory
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers.file_handler import _native_as_text
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
@@ -334,8 +334,9 @@ class DataGenerator:
     """
     size = self._resolve_size()
     _, batch, row_bytes = self._file_seam()
-    budget = self._max_memory
-    if budget is not None and size > SMALL_ROWS and (need := estimate_bytes(size, row_bytes(), "get_df")) > budget:
+    row_bytes, budget = cache(row_bytes), self._max_memory
+    if chunk_rows(size, row_bytes, "get_df", budget) < size:
+      need = estimate_bytes(size, row_bytes(), "get_df")
       text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB"
       fix = "lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks"
       raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
