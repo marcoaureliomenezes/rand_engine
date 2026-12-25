@@ -191,9 +191,12 @@ class CommonRandSpecs:
         if pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type):
             return {"method": "uuid4"}
         if pa.types.is_date(arrow_type):
-            return {"method": "date_text", "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d"}
-        if pa.types.is_timestamp(arrow_type) and arrow_type.tz is None:
-            return {"method": "date_text", "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d %H:%M:%S"}
+            return {"method": "date", "start": "2000-01-01", "end": "2030-12-31"}
+        if pa.types.is_timestamp(arrow_type):
+            return {"method": "timestamp", "start": "2000-01-01", "end": "2030-12-31"}
+        if pa.types.is_decimal(arrow_type) and not pa.types.is_decimal256(arrow_type) and 0 <= arrow_type.scale <= 18:
+            maximum = (10 ** min(arrow_type.precision, 15) - 1) / 10 ** arrow_type.scale
+            return {"method": "decimal", "min": 0, "max": min(1000, maximum), "scale": arrow_type.scale}
         if pa.types.is_null(arrow_type):
             return {"method": "constant", "value": None}
         return None
