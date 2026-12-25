@@ -44,8 +44,11 @@ else:
 `RandSpecs.from_schema` maps Arrow metadata to a validated RandSpec. Boolean fields become
 `boolean(true_rate=0.5)`; integer fields become `integer(min=0, max=min(100, type maximum),
 int_type=<Arrow type>)`; floating fields become `float(0..1, decimals=2)`; string and large-string
-fields become `uuid4`; date fields become `date_text(2000-01-01..2030-12-31)`; timezone-naive timestamps
-become second-resolution `date_text`; string, large-string, date and timestamp fields generate `string[pyarrow]` columns; and null fields
+fields become `uuid4`, a `string[pyarrow]` column; date fields become `date(2000-01-01..2030-12-31)`, a `date32[day][pyarrow]`
+column; timestamp fields of any unit and timezone become `timestamp` over the same range, a `timestamp[us, tz=UTC][pyarrow]`
+column; `decimal32`, `decimal64` and `decimal128` fields of scale 0 to 18 become `decimal` of the same scale, a
+`decimal128[pyarrow]` column, from 0 to the smaller of 1000 and the largest value of the field's precision (counted up to
+15 digits); and null fields
 become `constant(None)`, an `object` column. Nullable fields retain
 the same recipe: Arrow nullability does not add a RandSpec modifier.
 
@@ -72,7 +75,7 @@ assert list(spec) == list(schema.names) and df["score"].between(0, 10).all()
 assert spec["label"] == {"method": "choice", "values": ["trial", "paid"]}
 
 try:
-    RandSpecs.from_schema(pa.schema([("amount", pa.decimal128(10, 2))]))
+    RandSpecs.from_schema(pa.schema([("amount", pa.binary())]))
 except SpecValidationError:
     pass
 else:
