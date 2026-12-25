@@ -1,6 +1,6 @@
 # SPEC — Release: 0.8.2, candidate 13 (the last code candidate before 1.0: memory budget, stream rate, the API freeze)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-25
@@ -10,7 +10,7 @@
 - `hardware-chunk-study` is delivered: the study was presented to the operator on 2026-12-24 and fed rulings 43 and 44.
 - Operator demands outside the backlog: rulings 38 (intake 423) and 42 (intake 433), §6.
 - Main-thread picks (C2): intake 421, 461, 469, and the docs items of 465 and 469.
-- Invariant 12, approval by name: `NPCore.gen_ints` by ruling 45; `StreamHandler` by its backlog entry's words "StreamHandler is operator code (invariant 12): the SPEC Origin names it", under the operator's answer "Taxa alvo por micro-lote (Recomendado)". No other v0.6.4 body changes.
+- Invariant 12, approval by name: `NPCore.gen_ints` by ruling 45; `StreamHandler` by ruling 50, the operator's approval by name (its backlog entry: "StreamHandler is operator code (invariant 12): the SPEC Origin names it"). No other v0.6.4 body changes.
 - Vehicle (operator, 2026-12-08): nothing is published before 1.0.0; `pyproject.toml` stays `0.8.2`; CHANGELOG under `## [Unreleased]`; each break is named a 1.0 change. Deadline (operator, 2026-12-24): "Vamos que não podemos fechar o ano sem essa versão final 1.0.0".
 
 ## Bug window review
@@ -59,7 +59,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 ### FR89 — Records and residue (Job 1)
 
 - D89.1 (intake 421): `docs/benchmarks.json` and `docs/BENCHMARKS.md` are the artifact of Benchmarks run 51593871830 of `c66ccc4`.
-- D89.2 (C3): the base runs every row whose method it has; a run that compares zero base rows exits non-zero after writing its report.
+- D89.2 (C3; operator ruling 51): the base runs every row whose method it has; a run that compares zero base rows exits non-zero after writing its report.
 - D89.3 (ruling 42): the duplicate CLI test leaves.
 - D89.4 (intake 461): `_map_weights` judges the cross-pool sum over well-formed pairs only and drops its repeat of `_map_rule`'s dict test.
 - AC89.1 (unit, `tests/test_benchmarks.py`): `TERMINAL_HEAD` is `c66ccc49c48abc8ba2c33b10da5fad07cca518ea`, `TERMINAL_BASE` unchanged, `UNRECORDED` empty.
@@ -71,7 +71,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 ### FR90 — Small integers do not depend on the batch size (Job 2)
 
 - D90.1 (ruling 45): `NPCore.gen_ints` draws `int8`, `uint8`, `int16`, `uint16` at `int32` and casts; other types draw as today.
-- AC90.1 (unit, `tests/test_0_np_core.py`, RED first): per type, seed 1: ten `gen_ints` calls of 100 rows on one generator equal one call of 1000.
+- AC90.1 (unit, `tests/test_0_np_core.py`, RED first): per type, seed 1: ten `gen_ints` calls of 100 rows on one generator equal one call of 1000, and 20,000 rows drawn in calls of 1,001 rows equal one call of 20,000 (red today for all four types; C4).
 - AC90.2 (unit, same file): the four keep their dtype and `[min, max]`; the seeded literals of wider types pass unchanged.
 
 ### FR91 — `from_schema` maps the native types (Job 3; ruling 38)
@@ -92,15 +92,15 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 - D92.5: bytes per row are `memory_usage(deep=True)` of a 100-row sample of the evaluated spec on private seed-0 streams, `apply` and modifiers in, `.transformers()` out; no seeded value moves; at most 100,000 rows skip it and run today's path.
 - D92.6: `maxRowsPerBatch`, when set, wins.
 - D92.7: each file and each `numFiles` part is chunked; SQLite writes its chunks in its one transaction; `writeStream` and `stream_dict` split a microbatch above the budget.
-- D92.8 (backlog): `get_df` raises `RandEngineError` before allocating when `BASELINE + rows * row_bytes * 2 > max_memory`: message `get_df of <rows> rows needs about <estimate>, above max_memory <budget>`, fix `lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`.
+- D92.8 (backlog): `get_df` raises `RandEngineError` before allocating when `BASELINE + rows * row_bytes * 2 > max_memory`: the message, `str(error)`, is `get_df of <rows> rows needs about <estimate>, above max_memory <budget>; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`, and the fix is the advice after the semicolon (C4, ruling 49).
 - D92.9 (ruling 48; agent default, unruled: the peak): `plan(format="parquet", max_memory=<the generator's>)` takes `csv`, `parquet`, `json`, `sqlite`, `get_df`, `stream_dict` and returns exactly `{rows, row_bytes, chunk_rows, chunks, peak_bytes}`, `peak_bytes = BASELINE + chunk_rows * row_bytes * FACTOR[format]`; it always samples.
 - D92.10: `_file_seam` returns `(schema_def, batch, row_bytes)`; the callable spec is evaluated once per file; `evals/_check.py` reads `[0]`.
 - D92.11 (ruling 46): above the budget, `zipf` and multi-part `compose` may differ from `get_df`; `.transformers()` sees one chunk; a type that differs between chunks raises schema drift; `max_memory=None` restores today.
 - AC92.1 (unit, new `tests/test_5_memory_budget.py`): `chunk_rows` gives `rows` at `rows <= fit`, `fit` inside the clamp, 1,000 below, 1,000,000 above, `rows` for `None`, each a literal.
 - AC92.2 (unit, same file): `10**9`, `"1GB"`, `"512MB"`, `None` accepted; `0`, `-1`, `True`, `"1 GiB"`, `"1.5GB"`, `"abc"` raise `RandEngineError` naming `max_memory`, on both constructors.
-- AC92.3 (unit, same file): under the budget, CSV, JSON lines and Parquet bytes equal `max_memory=None`'s; a budget that chunks a 5,000-row spec of chunk-invariant methods gives equal CSV and JSON lines bytes and an equal Parquet table, one row group per chunk.
-- AC92.4 (unit, same file): every catalog method but `zipf` and `compose`, 200,000 rows, default budget, equals `max_memory=None` in values, nulls and anomalies.
-- AC92.5 (unit, same file): one `int64` column, `max_memory="200MB"`: `size(10**7).get_df()` raises with D92.8's message and fix, `tracemalloc` peak below 10 MiB; `size(10**6)` returns; `None` returns `10**7` rows.
+- AC92.3 (unit, same file): a 200,000-row spec of chunk-invariant methods: under the default budget, CSV, JSON lines and Parquet bytes equal `max_memory=None`'s; chunked at `max_memory="151MB"`, CSV and JSON lines bytes and the Parquet table equal `None`'s, one row group per chunk (C4).
+- AC92.4 (unit, same file): every catalog method but `zipf` and `compose`, 200,000 rows, at the default budget and chunked at `"151MB"`, equals `max_memory=None` in values, nulls and anomalies (C4).
+- AC92.5 (unit, same file): one `int64` column, `max_memory="200MB"`: `size(10**7).get_df()` raises with D92.8's message, advice included in `str(error)`, and fix, `tracemalloc` peak below 10 MiB; `size(10**6)` returns; `None` returns `10**7` rows.
 - AC92.6 (unit, same file): `plan` returns the five keys per format, `chunk_rows` equal to the decider's, `chunks` equal to `ceil(rows / chunk_rows)`; an unknown format raises `RandEngineError`.
 - AC92.7 (unit, same file): a chunked SQLite save reads back equal to `None`'s; a failure in a later chunk leaves an existing table as it was.
 - AC92.8 (unit, same file): chunked `writeStream` and `stream_dict` microbatches give `None`'s records, in order.
@@ -128,13 +128,13 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 ### FR95 — The four renames (Job 7; ruling 47)
 
 - D95.1: `trigger(frequency=)` becomes `trigger(interval=)`.
-- D95.2: `SparkGenerator(spark, F, metadata, seed=None)` becomes `SparkGenerator(spark, F, random_spec, seed=None)`.
+- D95.2: `SparkGenerator(spark, F, metadata, seed=None)` becomes `SparkGenerator(spark, F, random_spec, seed=None)`; the instance attribute `metadata` becomes `random_spec` (operator ruling 52).
 - D95.3 (agent default, unruled: the name; PLAN Job 4): `wrapped_df_generator` becomes the private `_batch_def`.
 - D95.4: `FileWriterError`, never raised, is deleted.
 - AC95.1 (unit, `tests/test_5_files_write_stream.py`): `trigger(interval=0.1)` streams; `trigger(frequency=0.1)` raises `TypeError`; `interval` is annotated `float`.
-- AC95.2 (unit, `tests/integrations/test_public_api.py`): `SparkGenerator.__init__` parameters are `["self", "spark", "F", "random_spec", "seed"]`.
+- AC95.2 (unit, `tests/integrations/test_public_api.py`): `SparkGenerator.__init__` parameters are `["self", "spark", "F", "random_spec", "seed"]`; a generator has `random_spec` and no `metadata` attribute.
 - AC95.3 (unit, `tests/test_docs.py`): `DataGenerator.wrapped_df_generator` and `exceptions.FileWriterError` are gone.
-- AC95.4 (a grep): `git grep -nE "wrapped_df_generator|FileWriterError|frequency=" -- rand_engine docs skills evals tests README.md ':!docs/compatibility.md'` prints nothing.
+- AC95.4 (a grep): `git grep -nE "wrapped_df_generator|FileWriterError|frequency=" -- rand_engine docs skills evals tests README.md ':!docs/compatibility.md'` prints nothing but AC95.3's absence pins in `tests/test_docs.py` (C4).
 
 ### FR96 — Docs, skill, `llms.txt`, CHANGELOG (a jr job after Job 7; C2)
 
@@ -158,7 +158,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 - `integer` with `int_type` `int8`, `uint8`, `int16`, `uint16`: seeded values change once, at every size.
 - `stream_dict()` no longer sleeps by default (was about 5 records/s); a rate applies per microbatch, `size` records then one pause; `size(1)` as before; a bound of 0 raises `RandEngineError`; migration: `stream_dict(1, 10)`.
 - `from_schema`: an Arrow date gives `date` (was `date_text`); a timestamp, zoned or not, gives `timestamp[us, UTC]` (was `date_text` or refused); a decimal of scale 0-18 gives `decimal` (was refused), precision from the bounds.
-- `trigger(frequency=)` is `trigger(interval=)`; `SparkGenerator(metadata=)` is `random_spec=`; `wrapped_df_generator` leaves the public API; `FileWriterError` is deleted (catch `RandEngineError`).
+- `trigger(frequency=)` is `trigger(interval=)`; `SparkGenerator(metadata=)` is `random_spec=`, and its attribute `.metadata` is `.random_spec`; `wrapped_df_generator` leaves the public API; `FileWriterError` is deleted (catch `RandEngineError`).
 - Additive: `max_memory`, `plan()`, `rand-engine benchmark`.
 
 ## Asserts this candidate changes (ruling 47; approved with this SPEC)
@@ -175,8 +175,9 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 | `tests/test_2_data_generator.py::test_from_dataset_is_a_classmethod_yielding_the_table_rows` (:890) | parameters gain `max_memory` | 4 |
 | `tests/test_6_stream_objects.py::test_stream_dict_batches_keep_order_and_cadence` (:264) | 2 sleeps per 5 records, per-batch bounds | 5 |
 | `tests/test_5_files_write_stream.py::test_trigger_frequency_is_annotated_float` (:175) | asserts `interval` | 7 |
-| `tests/test_5_files_write_stream.py` :65, :107, :203, :217, :230, :315; `tests/integrations/test_eval_check.py` :150, :504; `evals/…/solve.py:11`; doctests `_writer_stream.py:23, :51, :95`, `data_generator.py:451` | call `trigger(interval=…)`; asserts unchanged | 7 |
-| `tests/test_8_consistency.py:242`; doctest `data_generator.py:236` | call `_batch_def`; asserts unchanged | 4 |
+| `tests/test_5_files_write_stream.py` :65, :107, :203, :217, :230, :315; `tests/integrations/test_eval_check.py` :150, :504; `evals/…/solve.py:11`; doctests `_writer_stream.py:23, :51, :95` | call `trigger(interval=…)`; asserts unchanged | 7 |
+| `tests/test_8_consistency.py:242`; doctests `data_generator.py:236`, `:451` (C4) | call `_batch_def`, `trigger(interval=…)`; asserts unchanged | 4 |
+| `tests/test_3_spark_generator.py:29` (`generator.metadata`); `evals/_check.py:112` (`gen.metadata`) | read `.random_spec` (ruling 52); assert unchanged | 7 |
 | `tests/test_docs.py` `_EXCEPTIONS` (:686), `test_error_reference_resolves_the_caller_facing_family` (:789) | `FileWriterError` leaves | 7 |
 | doctest `validators/exceptions.py:114-115` | leaves with the class | 7 |
 
@@ -203,6 +204,14 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 - **48**: "O backlog pede que plan() informe linhas por chunk, pico de memória e velocidade estimada. Posso deixar a velocidade fora do plan()?" → "Deixar fora (Recomendado)".
 - C1 (the as-is design; measured constants in one place), C2 (FR numbering by job), C3 (both bugs fixed here; no new gate or step): grill record, "Main-thread rulings".
 
+Approval call, 2026-12-25, four answers (verbatim; grill record, "Approval call"), approved at wt-rc HEAD `37c9985`:
+
+- **49** (SPEC, PLAN, asserts table): "Aprova a SPEC e o plano da rc-13? São 8 jobs em 3 ondas: (1) registro do benchmark e bug da comparação de velocidade, (2) bug dos inteiros pequenos, (3) from_schema com tipos nativos, (4) limite de 1 GB com geração em pedaços e plan(), (5) taxa por micro-lote, (6) comando benchmark, (7) nomes, (8) documentação. Com o limite padrão, get_df recusa a partir de cerca de 3,8 milhões de linhas numa spec mista de 10 colunas, com a correção indicada na mensagem. A SPEC lista 14 itens de testes que mudam: um teste é removido (o duplicado que você já autorizou), um exemplo e um caso saem junto com FileWriterError, dois casos de from_schema saem porque decimal e timestamp com fuso deixam de ser recusados, e os demais trocam nomes ou valores esperados." → "Aprovar SPEC, plano e testes (Recomendado)".
+- **50** (constitution invariant 12, `StreamHandler` by name): "Aprova por nome a mudança na sua classe original StreamHandler? Ela passa a sortear uma taxa e fazer uma pausa por micro-lote, em vez de uma por registro. stream_dict() sem parâmetros deixa de limitar: hoje entrega cerca de 5 registros por segundo. Quem quer o ritmo antigo usa stream_dict(1, 10)." → "Aprovar (Recomendado)".
+- **51** (the speed comparison): "A comparação de velocidade no GitHub passou verde sem comparar nenhuma linha com a 0.8.1. Aprova que ela passe a falhar quando nada for comparado? O limite de 1,3x fica igual e não há etapa nova." → "Aprovar (Recomendado)".
+- **52**: "SparkGenerator(metadata=) vira random_spec=. O atributo do objeto (gerador.metadata) também muda para random_spec?" → "Mudar também (Recomendado)".
+- C4 (main thread): the engineer's five SPEC corrections stand (AC92.3, AC92.4, AC90.1, AC95.4, the `data_generator.py:451` doctest row), and the `get_df` refusal's advice is part of the message text itself (D92.8, AC92.5).
+
 ## 7. Open questions
 
-- The instance attribute `SparkGenerator.metadata` (`main/spark_generator.py:107`) is not named by ruling 47: it keeps its name unless the main thread rules otherwise.
+- None. The instance attribute `SparkGenerator.metadata` is settled by ruling 52 (D95.2).
