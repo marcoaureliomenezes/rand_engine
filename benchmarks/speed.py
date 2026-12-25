@@ -120,7 +120,7 @@ def fk_row(DataGenerator, rows, modifier=None):
 
 def serve(req):
   """Answer one request on the worker's tree: {"s"} for a timing, {"core_s", "peak_mib"} for an extra."""
-  from rand_engine.main.data_generator import DataGenerator  # a timing imports only this: a base tree may hold nothing else
+  from rand_engine.main.data_generator import DataGenerator  # a plain row imports only this: a base tree may hold nothing else
   row, rows = req.get("extra") or req["row"], req["rows"]
   if row in SINKS:
     gen = DataGenerator(SINK_SPEC, seed=42).size(rows)
@@ -315,7 +315,9 @@ Each side of a row is judged by its quickest sample: runner noise only adds time
       if not base_ok: continue
       reply = base.ask(req)
       if reply is None: error, base_ok = base.reason(), False
-      elif "error" in reply: absent[row], base_ok = f"base raised {reply['error']}", False
+      elif "error" in reply:
+        lines = reply["error"].splitlines()  # a 0.8 base refuses with a banner whose "❌" line names the fault
+        absent[row], base_ok = f"base raised {next((t for t in lines if t.startswith('❌')), lines[0])}", False
       else: times["base"].append(reply["s"])
     r = {("sink" if row in SINKS else "method"): row, "rows": n}
     if "modifier" in req: r["modifier"] = req["modifier"]
