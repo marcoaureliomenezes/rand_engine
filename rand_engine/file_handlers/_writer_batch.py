@@ -1,4 +1,5 @@
 """Batch file writer: one ``save`` generates the rows and writes one file or several parts."""
+from contextlib import closing
 import datetime as dt
 import os
 from pathlib import Path
@@ -215,21 +216,21 @@ class FileBatchWriter(FileWriter):
 
     if self.write_mode == "append":
       destination_existed = destination.exists()
-      database = None
       try:
-        database = sqlite3.connect(str(destination))
-        database.execute("BEGIN")
-        existing = self._sqlite_existing_schema(database, table)
-        if existing:
-          if not self._sqlite_schema_matches(existing, columns, types):
-            raise RandEngineError("sqlite append schema does not match the existing table")
-        else:
-          self._sqlite_create(database, table, columns, types)
-        self._sqlite_fill(database, table, first, chunks)
-        database.commit()
-      finally:
-        if database is not None:
-          database.close()
+        with closing(sqlite3.connect(str(destination))) as database:
+          database.execute("BEGIN")
+          existing = self._sqlite_existing_schema(database, table)
+          if existing:
+            if not self._sqlite_schema_matches(existing, columns, types):
+              raise RandEngineError("sqlite append schema does not match the existing table")
+          else:
+            self._sqlite_create(database, table, columns, types)
+          self._sqlite_fill(database, table, first, chunks)
+          database.commit()
+      except BaseException:
+        if not destination_existed:
+          destination.resolve().unlink(missing_ok=True)
+        raise
       if not destination_existed and not destination.exists():
         raise RandEngineError("sqlite append did not create its destination")
       return
