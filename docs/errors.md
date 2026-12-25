@@ -15,7 +15,6 @@ specific classes identify where the operation failed.
 - `ColumnGenerationError` wraps the method call, conversion and multi-column unpack.
 - `TransformerError` wraps an exception from a per-column transformer and names
   its column and position.
-- `FileWriterError` is declared for callers that need the exception taxonomy.
 
 A catch example for the generation errors:
 
@@ -145,12 +144,6 @@ list of allowed values, and that no other key is accepted. A JSON document canno
       show_source: false
 
 ::: rand_engine.validators.exceptions.TransformerError
-    options:
-      show_docstring_description: false
-      show_docstring_examples: false
-      show_source: false
-
-::: rand_engine.validators.exceptions.FileWriterError
     options:
       show_docstring_description: false
       show_docstring_examples: false

@@ -102,16 +102,3 @@ class TransformerError(RandEngineError):
     ...     print(error)
     Error applying transformer 0 to column 'age': ZeroDivisionError: division by zero
     """
-
-
-class FileWriterError(RandEngineError):
-    """A file writer failed. Writers raise ``RandEngineError`` instead.
-
-    The class stays importable so callers can name it in their own handlers.
-
-    Examples
-    --------
-    >>> from rand_engine.validators.exceptions import FileWriterError, RandEngineError
-    >>> issubclass(FileWriterError, RandEngineError)
-    True
-    """
