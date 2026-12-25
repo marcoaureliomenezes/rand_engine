@@ -202,7 +202,9 @@ class NPCore:
   def gen_ints(cls, size: int, min: int, max: int, int_type: str = 'int32', *, rng: np.random.Generator) -> np.ndarray:
     allowed_integers = ['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64']
     assert int_type in allowed_integers, f"int_type must be one of {allowed_integers}"
-    return rng.integers(min, max + 1, size, dtype=int_type)
+    if np.iinfo(int_type).bits >= 32: return rng.integers(min, max + 1, size, dtype=int_type)
+    if min < np.iinfo(int_type).min or max > np.iinfo(int_type).max: raise ValueError(f"min {min} and max {max} do not fit {int_type}")
+    return rng.integers(min, max + 1, size, dtype="int32").astype(int_type, copy=False)
   
 
   @classmethod
