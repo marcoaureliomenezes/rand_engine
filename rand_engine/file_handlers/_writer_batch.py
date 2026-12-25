@@ -303,7 +303,7 @@ class FileBatchWriter(FileWriter):
       if not file_size:
         expected_schema = stable_schema or catalog_def(True)
       else:
-        expected_schema = stable_schema if limit else None
+        expected_schema = stable_schema if batch_limit else None
       with self._open_session(
         file_path,
         options,
@@ -313,7 +313,7 @@ class FileBatchWriter(FileWriter):
         for batch_size in self._batches(file_size, limit):
           session.write(batch(batch_size, offset), catalog_def)
           offset += batch_size
-          if limit is not None and session.schema is None:
+          if batch_limit is not None and session.schema is None:
             raise RandEngineError("schema is indeterminate when row batching is enabled")
       if session.schema is not None:
         stable_schema = session.schema.remove_metadata()
