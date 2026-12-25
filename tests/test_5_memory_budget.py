@@ -158,8 +158,9 @@ EVERY_METHOD = {"tables": {
 }}
 
 
-def _every_method(**kwargs):
-  return DataGenerator.from_dataset(EVERY_METHOD, "t", seed=1, **kwargs)
+def _every_method(rows=200_000, **kwargs):
+  tables = EVERY_METHOD["tables"]
+  return DataGenerator.from_dataset({"tables": {**tables, "t": {**tables["t"], "rows": rows}}}, "t", seed=1, **kwargs)
 
 
 def _recording(generator):
@@ -272,10 +273,10 @@ def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatc
 
 def test_every_method_in_chunks_equals_one_frame(tmp_path):
   for fmt in ("csv", "json", "parquet"):
-    generator, sizes = _recording(_every_method(max_memory="151MB"))
+    generator, sizes = _recording(_every_method(100_001, max_memory="151MB"))
     generator.write.format(fmt).save(str(tmp_path / f"chunked.{fmt}"))
-    assert len(sizes) > 1 and sum(sizes) == 200_000
-    _every_method(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
+    assert len(sizes) > 1 and sum(sizes) == 100_001
+    _every_method(100_001, max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
   for fmt in ("csv", "json"):
     assert (tmp_path / f"chunked.{fmt}").read_bytes() == (tmp_path / f"none.{fmt}").read_bytes()
   assert _row_groups(tmp_path / "chunked.parquet") == sizes

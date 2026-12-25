@@ -173,6 +173,7 @@ def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
     [
         (pa.decimal256(40, 2), "decimal"),
         (pa.decimal128(5, -2), "decimal"),
+        (pa.decimal128(38, 19), "decimal"),
         (pa.binary(), "binary"),
         (pa.binary(4), "fixed_size_binary"),
         (pa.time32("s"), "time32"),
@@ -206,9 +207,9 @@ def _decimal(maximum, scale):
     [
         (pa.timestamp("ns", tz="America/Sao_Paulo"), TIMESTAMP_RECIPE, "timestamp[us, tz=UTC][pyarrow]"),
         (pa.timestamp("s"), TIMESTAMP_RECIPE, "timestamp[us, tz=UTC][pyarrow]"),
-        (pa.decimal128(12, 2), _decimal(1000, 2), "decimal128(6, 2)[pyarrow]"),
+        (pa.decimal64(12, 2), _decimal(1000, 2), "decimal128(6, 2)[pyarrow]"),
         (pa.decimal128(2, 2), _decimal(0.99, 2), "decimal128(2, 2)[pyarrow]"),
-        (pa.decimal128(3, 0), _decimal(999.0, 0), "decimal128(3, 0)[pyarrow]"),
+        (pa.decimal32(3, 0), _decimal(999.0, 0), "decimal128(3, 0)[pyarrow]"),
         (pa.decimal128(38, 18), _decimal(0.000999999999999999, 18), "decimal128(18, 18)[pyarrow]"),
     ],
 )
