@@ -1,6 +1,7 @@
 
 from datetime import date, datetime as dt
 from itertools import islice
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -8,6 +9,7 @@ import pytest
 
 import rand_engine.utils.stream_handler as stream_handler_module
 from rand_engine.main.data_generator import DataGenerator
+from rand_engine.validators.exceptions import RandEngineError
 from tests.fixtures.f1_data_generator_specs_right import rand_spec_with_args
 
 from tests.fixtures.f3_integrations import (
@@ -261,18 +263,71 @@ def test_stream_dict_preserves_scalar_and_label_partitions(frame_factory, expect
     }
 
 
-def test_stream_dict_batches_keep_order_and_cadence(monkeypatch):
-  """Ordered stream microbatches retain continuous keys and cadence."""
-  sleeps = []
-  monkeypatch.setattr(stream_handler_module.time, "sleep", sleeps.append)
-  spec = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
+_PK = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
-  records = list(islice(DataGenerator(spec).size(2).stream_dict(50, 100), 5))
+
+@pytest.fixture
+def clock(monkeypatch):
+  """A frozen clock: ``now`` is what time.time returns and ``sleeps`` what time.sleep received."""
+  fake = SimpleNamespace(now=100.0, sleeps=[])
+  monkeypatch.setattr(stream_handler_module.time, "time", lambda: fake.now)
+  monkeypatch.setattr(stream_handler_module.time, "sleep", fake.sleeps.append)
+  return fake
+
+
+def test_stream_dict_batches_keep_order_and_cadence(clock):
+  """Ordered stream microbatches retain continuous keys and sleep once per microbatch."""
+  records = list(islice(DataGenerator(_PK).size(2).stream_dict(50, 50), 5))
 
   assert [record["id"] for record in records] == [1, 2, 3, 4, 5]
   assert all(type(record["timestamp_created"]) is float for record in records)
-  assert len(sleeps) == 4
-  assert all(1 / 100 <= duration <= 1 / 50 for duration in sleeps)
+  assert clock.sleeps == [0.04, 0.04]
+
+
+def test_stream_dict_draws_each_microbatch_rate_between_the_bounds(clock):
+  list(islice(DataGenerator(_PK).size(2).stream_dict(50, 100), 5))
+  assert len(clock.sleeps) == 2
+  assert all(0 <= duration <= 2 / 50 for duration in clock.sleeps)
+
+
+def test_stream_dict_without_bounds_never_sleeps(clock):
+  records = list(islice(DataGenerator(_PK).size(2).stream_dict(), 5))
+  assert [record["id"] for record in records] == [1, 2, 3, 4, 5]
+  assert clock.sleeps == []
+
+
+@pytest.mark.parametrize("bounds", [{"min_throughput": 50}, {"max_throughput": 50}])
+def test_stream_dict_one_bound_stands_for_both(bounds, clock):
+  list(islice(DataGenerator(_PK).size(2).stream_dict(**bounds), 5))
+  assert clock.sleeps == [0.04, 0.04]
+
+
+def test_stream_dict_of_one_row_sleeps_after_each_record(clock):
+  stream = DataGenerator(_PK).size(1).stream_dict(50, 50)
+  for sleeps_so_far in range(4):
+    next(stream)
+    assert clock.sleeps == [0.02] * sleeps_so_far
+
+
+def test_stream_dict_sleep_shrinks_by_the_consumer_time_and_never_below_zero(clock):
+  stream = DataGenerator(_PK).size(2).stream_dict(50, 50)
+  next(stream)
+  clock.now += 0.03
+  next(stream)
+  next(stream)
+  clock.now += 1
+  next(stream)
+  next(stream)
+  assert clock.sleeps == pytest.approx([0.01, 0])
+
+
+@pytest.mark.parametrize("low, high", [(0, 10), (-1, 1), (10, 5)])
+def test_stream_dict_refuses_bounds_on_the_first_next(low, high):
+  stream = DataGenerator(_PK).size(2).stream_dict(low, high)
+  with pytest.raises(RandEngineError) as error:
+    next(stream)
+  assert str(error.value) == f"min_throughput and max_throughput must be positive records per second with min <= max, got {low} and {high}"
+  assert error.value.fix == "give min_throughput and max_throughput as positive numbers with min <= max"
 
 
 def _timestamp_transformer_spec():
@@ -290,9 +345,6 @@ def test_timestamp_transformer_column_has_datetime_dtype_and_streams_text():
                 .stream_dict(min_throughput=10**9, max_throughput=10**9))
   assert isinstance(record["d"], str)
   assert record["d"].startswith("2024-01-")
-
-
-_PK = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
 
 def _first_record(frame_step):
