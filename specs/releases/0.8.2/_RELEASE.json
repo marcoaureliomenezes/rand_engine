@@ -1,7 +1,7 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "CLOSURE",
+  "phase": "DEFINITION",
   "defined": {
     "ts": "2026-12-15T00:40:18Z"
   },
@@ -685,6 +685,12 @@
       "kind": "note",
       "candidate": "rc-12",
       "text": "Operator rulings at closure, 2026-12-24 (grill record .dadaia/reports/rand-engine/2026-12-13T202226Z-main-thread-grill-rc12-gaps.md, section \"Operator rulings at closure\"; SPEC.md section 6 items 5-8, 1f6e37f): what the closure summary (efcad19) carried to the operator is settled. Ruling 39: the five v0.6.4 SparkCore bodies gen_distincts, gen_ints, gen_ints_zfilled, gen_unix_timestamps and gen_dates are approved by name under constitution invariant 12 (\"Aprovar as cinco (Recomendado)\"). Ruling 40: ADRs 0006, 0007 and 0008 are accepted (\"Aceitar os três (Recomendado)\"), written by the main thread in 7ef0ec2. Ruling 41: the eight behaviour changes the main thread ruled during implementation and the tests moved beyond the approved asserts table are confirmed as built and documented (\"Confirmar todas (Recomendado)\"). Ruling 42: the duplicate CLI test test_generate_column_map_stem_refused_by_the_name_rule is removed (\"Remover (Recomendado)\"); it leaves in the first job of the next candidate, rc-13, not in this one. Still carried: the open bug setuptools-ghsa-xmj3-open-on-master stays open until the 1.0.0 promote."
+    },
+    {
+      "ts": "2026-12-25T21:52:01Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
     }
   ]
 }
