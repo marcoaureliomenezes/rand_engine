@@ -109,7 +109,7 @@ try:
 except ImportError:
     pass
 else:
-    wrap_get_df(SparkGenerator, lambda gen: gen.metadata)
+    wrap_get_df(SparkGenerator, lambda gen: gen.random_spec)
 
 @atexit.register
 def dump():

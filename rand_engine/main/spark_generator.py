@@ -25,13 +25,13 @@ class SparkGenerator:
       Session that builds the DataFrame.
   F : module
       The ``pyspark.sql.functions`` module.
-  metadata : dict
+  random_spec : dict
       RandSpec mapping each column to ``{"method": ..., <parameters>}``. Validated at construction.
 
   Raises
   ------
   SpecValidationError
-      If ``metadata`` is invalid.
+      If ``random_spec`` is invalid.
 
   Examples
   --------
@@ -43,10 +43,10 @@ class SparkGenerator:
   100
   """
 
-  def __init__(self, spark, F, metadata, seed=None):
-    if records := check(metadata, "spark"):
+  def __init__(self, spark, F, random_spec, seed=None):
+    if records := check(random_spec, "spark"):
       raise SpecValidationError(records)
-    self._setup(spark, F, metadata, seed)
+    self._setup(spark, F, random_spec, seed)
 
   @classmethod
   def from_dataset(cls, spark, F, dataset, table, seed=None):
@@ -97,14 +97,14 @@ class SparkGenerator:
     generator._from_dataset = True
     return generator
 
-  def _setup(self, spark, F, metadata, seed):
+  def _setup(self, spark, F, random_spec, seed):
     """Store the validated spec and derive the key seed; shared by the constructor and ``from_dataset``."""
-    metadata = {str(k): v for k, v in metadata.items()}
-    key_metadata = {c: v for c, v in metadata.items() if v["method"] in ("pk", "fk")}
+    random_spec = {str(k): v for k, v in random_spec.items()}
+    key_metadata = {c: v for c, v in random_spec.items() if v["method"] in ("pk", "fk")}
 
     self.spark = spark
     self.F = F
-    self.metadata = metadata
+    self.random_spec = random_spec
     self._key_metadata = key_metadata
     if key_metadata:
       seed_sequence = np.random.SeedSequence(seed)
@@ -184,12 +184,12 @@ class SparkGenerator:
 
   def get_df(self):
     """
-    Build the Spark DataFrame of ``size`` rows generated from the metadata.
+    Build the Spark DataFrame of ``size`` rows generated from the spec.
 
     Returns
     -------
     pyspark.sql.DataFrame
-        One column per metadata key; the technical ``id`` column is dropped unless the metadata declares ``id``.
+        One column per spec key; the technical ``id`` column is dropped unless the spec declares ``id``.
 
     Raises
     ------
@@ -210,12 +210,12 @@ class SparkGenerator:
     dataframe = self.spark.range(size)
     source_index = next(
       f"__rand_engine_source_index_{index}"
-      for index in range(len(self.metadata) + 1)
-      if f"__rand_engine_source_index_{index}" not in self.metadata
+      for index in range(len(self.random_spec) + 1)
+      if f"__rand_engine_source_index_{index}" not in self.random_spec
     )
     if self._key_metadata:
       dataframe = dataframe.withColumn(source_index, self.F.col("id"))
-    for k, v in self.metadata.items():
+    for k, v in self.random_spec.items():
       if v["method"] in ("pk", "fk"):
         continue
       generator_method = mapped_methods[v["method"]]
@@ -227,10 +227,10 @@ class SparkGenerator:
       dataframe = self._add_key_columns(dataframe, source_index)
       return dataframe.select(*(
         self.F.col(f"`{column.replace('`', '``')}`").alias(column)
-        for column in self.metadata
+        for column in self.random_spec
       ))
     # Remove the technical 'id' column from spark.range() only if not in spec
-    if "id" not in self.metadata:
+    if "id" not in self.random_spec:
       return dataframe.drop("id")
     return dataframe
 
