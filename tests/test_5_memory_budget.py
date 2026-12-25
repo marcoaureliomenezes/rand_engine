@@ -277,6 +277,25 @@ def test_every_method_at_the_default_budget_equals_no_budget():
   assert _every_method().get_df().equals(_every_method(max_memory=None).get_df())
 
 
+@pytest.mark.parametrize("files", [1, 2])
+@pytest.mark.parametrize("value", [
+  lambda v: v if v % 2 else str(v),
+  lambda v: {"a": v} if v % 2 else [v],
+], ids=["int_str", "dict_list"])
+def test_a_json_column_of_mixed_object_types_saves_in_chunks_the_bytes_of_no_budget(value, files, tmp_path):
+  spec = {"x": {**INT64["x"], "apply": [value]}}
+  generator, sizes = _recording(_generator(spec, rows=100_001 * files, max_memory="151MB"))
+  generator.write.format("json").option("numFiles", files).save(str(tmp_path / "chunked"))
+  assert len(sizes) > files
+  _generator(spec, rows=100_001 * files, max_memory=None).write.format("json").option("numFiles", files).save(str(tmp_path / "none"))
+
+  def contents(name):
+    parts = (tmp_path / name).iterdir() if files > 1 else [tmp_path / f"{name}.json"]
+    return sorted(part.read_bytes() for part in parts)
+
+  assert contents("chunked") == contents("none")
+
+
 def test_above_the_budget_a_type_that_differs_between_chunks_raises(tmp_path):
   def spec():
     calls = itertools.count()
