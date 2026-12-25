@@ -64,20 +64,9 @@ EXPECTED_SCHEMA_SPEC = {
     "f64": {"method": "float", "min": 0, "max": 1, "decimals": 2},
     "text": {"method": "uuid4"},
     "large_text": {"method": "uuid4"},
-    "day32": {
-        "method": "date_text",
-        "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d",
-    },
-    "day64": {
-        "method": "date_text",
-        "start": "2000-01-01", "end": "2030-12-31", "date_format": "%Y-%m-%d",
-    },
-    "moment": {
-        "method": "date_text",
-        "start": "2000-01-01",
-        "end": "2030-12-31",
-        "date_format": "%Y-%m-%d %H:%M:%S",
-    },
+    "day32": {"method": "date", "start": "2000-01-01", "end": "2030-12-31"},
+    "day64": {"method": "date", "start": "2000-01-01", "end": "2030-12-31"},
+    "moment": {"method": "timestamp", "start": "2000-01-01", "end": "2030-12-31"},
     "nothing": {"method": "constant", "value": None},
 }
 
@@ -104,9 +93,9 @@ def test_from_schema_maps_every_supported_arrow_type_and_generates_declared_outp
       "f64": "float64",
       "text": "string[pyarrow]",
       "large_text": "string[pyarrow]",
-      "day32": "string[pyarrow]",
-      "day64": "string[pyarrow]",
-      "moment": "string[pyarrow]",
+      "day32": "date32[day][pyarrow]",
+      "day64": "date32[day][pyarrow]",
+      "moment": "timestamp[us, tz=UTC][pyarrow]",
       "nothing": "object",
   }
   assert frame["nothing"].tolist() == [None] * 4
@@ -172,7 +161,7 @@ def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
   from_schema = _helper("from_schema")
 
   with pytest.raises(SpecValidationError) as error:
-    from_schema(pa.schema([pa.field("amount", pa.decimal128(12, 2))]))
+    from_schema(pa.schema([pa.field("amount", pa.binary())]))
   assert _records(error) == [("missing_method", "amount.method")]
   with pytest.raises(SpecValidationError) as error:
     from_schema(pa.schema([pa.field("code", pa.int8()), pa.field("code", pa.int16())]))
@@ -182,7 +171,8 @@ def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
 @pytest.mark.parametrize(
     "arrow_type, type_name",
     [
-        (pa.decimal128(12, 2), "decimal"),
+        (pa.decimal256(40, 2), "decimal"),
+        (pa.decimal128(5, -2), "decimal"),
         (pa.binary(), "binary"),
         (pa.binary(4), "fixed_size_binary"),
         (pa.time32("s"), "time32"),
@@ -190,7 +180,6 @@ def test_from_schema_refuses_unsupported_and_duplicate_fields_with_a_remedy():
         (pa.month_day_nano_interval(), "month_day_nano_interval"),
         (pa.list_(pa.int8()), "list"),
         (pa.dictionary(pa.int8(), pa.string()), "dictionary"),
-        (pa.timestamp("us", tz="UTC"), "timestamp"),
     ],
 )
 def test_from_schema_requires_complete_overrides_for_every_unsupported_family(arrow_type, type_name):
@@ -203,6 +192,35 @@ def test_from_schema_requires_complete_overrides_for_every_unsupported_family(ar
   assert _records(error) == [("missing_method", "payload.method")]
 
   assert from_schema(schema, overrides=override) == override
+
+
+TIMESTAMP_RECIPE = {"method": "timestamp", "start": "2000-01-01", "end": "2030-12-31"}
+
+
+def _decimal(maximum, scale):
+  return {"method": "decimal", "min": 0, "max": maximum, "scale": scale}
+
+
+@pytest.mark.parametrize(
+    "arrow_type, recipe, dtype",
+    [
+        (pa.timestamp("ns", tz="America/Sao_Paulo"), TIMESTAMP_RECIPE, "timestamp[us, tz=UTC][pyarrow]"),
+        (pa.timestamp("s"), TIMESTAMP_RECIPE, "timestamp[us, tz=UTC][pyarrow]"),
+        (pa.decimal128(12, 2), _decimal(1000, 2), "decimal128(6, 2)[pyarrow]"),
+        (pa.decimal128(2, 2), _decimal(0.99, 2), "decimal128(2, 2)[pyarrow]"),
+        (pa.decimal128(3, 0), _decimal(999.0, 0), "decimal128(3, 0)[pyarrow]"),
+        (pa.decimal128(38, 18), _decimal(0.000999999999999999, 18), "decimal128(18, 18)[pyarrow]"),
+    ],
+)
+def test_from_schema_maps_timestamps_and_decimals_to_native_recipes(arrow_type, recipe, dtype):
+  from_schema = _helper("from_schema")
+
+  spec = from_schema(pa.schema([pa.field("payload", arrow_type)]))
+
+  assert spec == {"payload": recipe}
+  frame = DataGenerator(spec, seed=31).size(4).get_df()
+  assert str(frame["payload"].dtype) == dtype
+  assert len(frame) == 4
 
 
 @pytest.mark.parametrize(
