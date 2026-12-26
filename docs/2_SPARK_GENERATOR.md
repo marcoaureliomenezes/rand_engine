@@ -37,7 +37,7 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 
 | Call | Does |
 |---|---|
-| `SparkGenerator(spark, F, spec)` | validates the spec at once (`SpecValidationError`) |
+| `SparkGenerator(spark, F, random_spec, seed=None)` | validates the spec at once (`SpecValidationError`); 0.8's `metadata` keyword is gone, see [compatibility](compatibility.md#breaking-and-seeded-value-changes) |
 | `.size(n)` | rows to generate: a non-negative integer, or a callable returning one, called once per `get_df` |
 | `.get_df()` | a Spark DataFrame; the `spark.range` `id` column is dropped unless the spec names `id` |
 
