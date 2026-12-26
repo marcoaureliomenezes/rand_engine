@@ -323,7 +323,8 @@ microbatch of 100,000 rows or fewer is never refused or cut.
 What to expect from the estimate:
 
 - Above 100,000 rows it calls each `apply` function on 100 extra rows, for each `get_df` call, file
-  part and stream microbatch (`plan()` at any size); a stateful `apply` sees them. `max_memory=None` skips it.
+  part and stream microbatch; a stateful `apply` sees them.
+  `max_memory=None` skips the estimate, except in `plan()`, which makes those calls at any size.
 - `int8`, `uint8`, `int16` and `uint16` columns take more memory to generate than it assumes (the 8-bit
   ones over twice as much), so a very large `get_df` made of them can go over the budget.
 - Python and the libraries already take about 150 MB. With a budget of 150 MB or less, the process
@@ -337,7 +338,7 @@ What to expect from the estimate:
 strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself. A microbatch
 above the [memory budget](#memory-budget) is generated in chunks.
 
-A rate is a positive real number, and `inf` never pauses. Text, a `bool`, a `Decimal`, zero, a negative
+A rate is a positive real number, one bound alone sets both, and `inf` never pauses. Text, a `bool`, a `Decimal`, zero, a negative
 number, `nan`, a `min_throughput` above `max_throughput`, or a rate so low that the pause is longer than
 the platform can sleep raises `RandEngineError` on the first `next()`.
 

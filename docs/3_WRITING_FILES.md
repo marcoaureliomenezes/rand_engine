@@ -75,8 +75,9 @@ Above the budget, these can differ from `max_memory=None`:
 - Parquet holds one row group per chunk.
 - `zipf`, and `compose` with two or more random parts, can give other values than `get_df` with the same seed.
 - A `transformers()` function gets one chunk per call.
-- In `stream_dict`, a datetime column made by `apply` or a transformer takes the text form its chunk's
-  values need (a date alone when all are midnight), as already happens between microbatches.
+- A datetime column made by `apply` or a transformer takes the text form its chunk's values need: in
+  `stream_dict` (a date alone when all are midnight, as already happens between microbatches), and in CSV
+  for a time-zoned one (a fraction of a second only in the chunks that have one).
 
 Each chunk is typed by its own values, so a column whose second type is very rare (fewer than about ten
 values per chunk) can be refused with `RandEngineError`; `max_memory=None` judges the whole column.

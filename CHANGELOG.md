@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
 - **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.
 - **Breaking:** above 100,000 rows, a stateful `apply` is also called on 100 extra rows, which shifts its values.
-- **Breaking:** `stream_dict()` has no rate limit by default (it was 1 to 10 records per second), and a rate now pauses once per `size` records.
+- **Breaking:** `stream_dict()` has no rate limit by default (it was 1 to 10 records per second), and a rate now pauses once per `size` records and one bound alone sets both.
 - **Breaking:** an invalid `stream_dict` rate raises `RandEngineError`.
 - **Breaking:** seeded `int8`, `uint8`, `int16` and `uint16` values change, and no longer depend on the batch size.
 - **Breaking:** `RandSpecs.from_schema` date and timestamp fields give native columns instead of text; `date_format` no longer shapes the output, and anomaly overrides on them are refused.

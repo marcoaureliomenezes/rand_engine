@@ -170,15 +170,23 @@ These change a result without an error:
 
 - **A stateful `apply`.** It was called once per row. Above 100,000 rows it now also gets 100 extra
   rows, so its values shift. Pass `max_memory=None` to keep them.
+- **`transformers()` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** A function
+  got the whole output in one call; a write or stream above the budget now calls it once per chunk, so
+  one that uses the whole frame (a total, a rank, a sort) gives another result. Pass `max_memory=None`
+  to keep the old call.
 - **Seeded `int8`, `uint8`, `int16` and `uint16` columns.** A seed gives other values than in 0.8,
   and they no longer depend on the batch size. Record your snapshots again.
 - **`from_schema` date and timestamp fields.** They gave text, shaped by `date_format`; now they give
   native dates and UTC timestamps, and `date_format` only says how `start` and `end` are read. For text,
   override with `"method": "date_text"`, `start`, `end` and `date_format`.
 - **`stream_dict` speed.** It gave 1 to 10 records per second; now it has no limit. A rate you pass now
-  pauses once per `size` records, not after each one. Use `.size(1).stream_dict(1, 10)` for the old pace.
+  pauses once per `size` records, not after each one. One bound alone now sets both: `stream_dict(5)` gave
+  5 to 10 per second and now gives 5. Use `.size(1).stream_dict(1, 10)` for the old pace.
 - **`zipf` and `compose` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** Written
   or streamed values can differ from `get_df`. Pass `max_memory=None` if they must match.
+- **Datetimes made by `apply` or a transformer, above the budget.** In `stream_dict`, and in CSV for a
+  time-zoned one, their text can [differ from chunk to chunk](3_WRITING_FILES.md#memory-budget-and-chunks).
+  Pass `max_memory=None`.
 
 These raise an error:
 
@@ -194,7 +202,7 @@ These raise an error:
 - **`wrapped_df_generator`** is gone. Use `.size(n).get_df()`.
 - **`FileWriterError`** is gone. Catch `RandEngineError`.
 - **`SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`,
-  `microbatch_def` and `file_def`** are private now. No page documented them; remove any use.
+  `microbatch_def` and `file_def`** are private now. Remove any use.
 
 A `from_schema` `decimal` or time-zoned timestamp field, refused before, now generates. A decimal takes
 its precision from its bounds: a `decimal128(10, 2)` field gives `decimal128(6, 2)`.
