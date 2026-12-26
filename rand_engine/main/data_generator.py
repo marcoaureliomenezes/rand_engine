@@ -3,6 +3,7 @@ from functools import cache, partial
 import math
 import numbers
 import time
+from threading import TIMEOUT_MAX
 import pandas as pd
 import numpy as np
 import pyarrow as pa
@@ -421,7 +422,8 @@ class DataGenerator:
     ------
     RandEngineError
         On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged),
-        or if a given rate is not positive or ``min_throughput`` exceeds ``max_throughput``.
+        or if a given rate is not a positive real number (a bool, a ``Decimal`` or NaN is not one), ``min_throughput``
+        exceeds ``max_throughput``, or a pause of ``size`` / ``min_throughput`` seconds is longer than the platform can sleep.
         On a later ``next()``, if a chunk above ``max_memory`` changes a column's type within its microbatch, after the records of the earlier chunks were yielded; ``max_memory=None`` avoids it.
 
     Examples
@@ -436,13 +438,15 @@ class DataGenerator:
     size, offset = self._resolve_size(), 0
     low = max_throughput if min_throughput is None else min_throughput
     high = min_throughput if max_throughput is None else max_throughput
-    if low is not None and not 0 < low <= high:
+    usable = lambda rate: isinstance(rate, numbers.Real) and not isinstance(rate, bool)
+    # size <= low * TIMEOUT_MAX: the longest pause, size / low, is one the platform can sleep
+    if low is not None and not (usable(low) and usable(high) and 0 < low <= high and size <= low * TIMEOUT_MAX):
       raise RandEngineError(
         f"min_throughput and max_throughput must be positive records per second with min <= max, got {min_throughput!r} and {max_throughput!r}",
         fix="give min_throughput and max_throughput as positive numbers with min <= max",
       )
     while True:
-      started = time.time()
+      started = time.monotonic()
       _, batch, row_bytes = self._file_seam()
       step, check = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1), chunk_check()
       for start in range(0, size, step):
