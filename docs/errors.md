@@ -115,17 +115,16 @@ The same spec can be refused by one engine and accepted by the other.
 
 ## Memory budget and rate errors
 
-These are `RandEngineError` messages, not spec codes; each has a `fix` attribute. The
-[memory budget](1_DATA_GENERATOR.md#memory-budget) raises them:
+These are `RandEngineError` messages, not spec codes. When each is raised is in
+[Memory budget](1_DATA_GENERATOR.md#memory-budget), [Writing files](3_WRITING_FILES.md#memory-budget-and-chunks)
+and [Streaming dicts](1_DATA_GENERATOR.md#streaming-dicts).
 
-- A `max_memory` that is not `None`, a positive number of bytes or a text such as `"512MB"`:
-  `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`.
-- `get_df` above the budget: `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`.
-- A `plan` format that is not documented: `plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'avro'`.
-- A `stream_dict` rate that is not a positive real number (text, a `bool`, a `Decimal`, `nan`, `inf`, zero or negative, or too low for the platform to pause by), or a minimum above the maximum:
-  `min_throughput and max_throughput must be positive records per second with min <= max, got 0 and 10`.
-- A SQLite table whose chunks would declare other types: `sqlite batches differ in schema; max_memory=None judges the whole column in one frame`.
-  A save whose column type changes between chunks raises `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`, where `v` is the column's name.
+- `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`
+- `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`
+- `plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'avro'`
+- `min_throughput and max_throughput must be positive records per second with min <= max, got 0 and 10`
+- `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`
+- `sqlite batches differ in schema; max_memory=None judges the whole column in one frame`
 
 ## The JSON Schema
 

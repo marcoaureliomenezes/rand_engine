@@ -184,7 +184,7 @@ import os
 assert os.path.exists("out/clients.parquet") and len(os.listdir("out/clients")) == 2
 ```
 
-For Kafka or any queue, iterate `.stream_dict(min_throughput=..., max_throughput=...)`: each record is a dict with `timestamp_created` added; send it with your own client. It never ends, so stop it yourself. Without rates it does not pace; `stream_dict(1, 10)` paces 1 to 10 records per second, and A rate that is not a positive real number (text, a `bool`, a `Decimal`, zero, a negative number, `nan`, `inf`, or a rate too low for the platform to pause by) raises `RandEngineError`.
+For Kafka or any queue, iterate `.stream_dict(min_throughput=..., max_throughput=...)`: each record is a dict with `timestamp_created` added; send it with your own client. It never ends, so stop it yourself. Without rates it does not pace; `stream_dict(1, 10)` paces 1 to 10 records per second.
 Each microbatch converts to pandas records, preserving public Python values.
 
 ```python
@@ -214,9 +214,7 @@ df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 
 ## Memory budget
 
-`max_memory` (default `"1GB"`, or bytes, `"512MB"`-style text, or `None`) bounds the estimated process peak. `get_df` refuses a size above it, with the advice in the message. `write` and `stream_dict` cut output above it into chunks; a `zipf` or multi-part `compose` value can then differ from `get_df`, and a column whose type changes between chunks is refused. `max_memory=None` restores budget-free output.
-
-`gen.plan("parquet")` returns `rows`, `row_bytes`, `chunk_rows`, `chunks` and `peak_bytes` before a write. `rand-engine benchmark --max-memory 1GB` times this machine's Parquet, CSV and JSON writes under a budget.
+`DataGenerator(spec, max_memory="1GB")` is the default budget for the process: above it, `get_df` refuses and `write` and `stream_dict` work in chunks, which can change some values or refuse a rare type. `max_memory=None` turns it off. Before running, `gen.plan("parquet")` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. See [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/#memory-budget-and-chunks).
 
 ## Getting started
 

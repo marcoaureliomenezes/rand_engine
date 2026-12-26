@@ -67,37 +67,35 @@ Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spa
 ## Memory budget and chunks
 
 Above the [memory budget](1_DATA_GENERATOR.md#memory-budget) (`"1GB"` by default), `write`, `writeStream`
-and `stream_dict` generate and write their output in chunks of near-equal size, in order, on one thread.
-Below it nothing changes: the bytes equal those of `max_memory=None` (a 150,000-row CSV was byte-identical
-in a probe). Above it, Parquet holds one row group per chunk: 200,000 rows at `"151MB"` gave 67 chunks and
-67 row groups, and a `writeStream` part of the same rows had 67 too. `maxRowsPerBatch` wins: 200,000 rows
-with `maxRowsPerBatch` 50,000 gave 4 row groups, and no budget cut them.
+and `stream_dict` generate the output in chunks of near-equal size, in order. Below it, chunking changes nothing. `maxRowsPerBatch`, when set, decides the batch instead.
+`max_memory=None` turns chunking off, and `plan()` shows the split before you run.
 
-Chunking changes these values against `max_memory=None`:
+Above the budget, these can differ from `max_memory=None`:
 
-- `zipf`, and `compose` with two or more random parts, can differ from `get_df` with the same seed:
-  132,689 of 200,000 `zipf` rows differed in a probe at `"151MB"`.
-- A `transformers()` function gets one chunk per call: 111 calls of 1,802 rows for 200,000 rows at `"151MB"`.
-- A mixed-type column of integers and text saves as JSON above the budget.
-- Each chunk is typed by its own values, so a column whose value type shows only in rare values can be refused.
-  Probed at `"151MB"`: a `weighted_choice_map` `None` at a weight of 1 in 1,000 (about 5 per 5,077-row JSON chunk),
-  and at 1 in 1,000,000, is refused with `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`,
-  also in `stream_dict` on a later record; at 1 in 100 it saves.
+- Parquet holds one row group per chunk.
+- `zipf`, and `compose` with two or more random parts, can give other values than `get_df` with the same seed.
+- A `transformers()` function gets one chunk per call.
+- In `stream_dict`, a datetime column made by `apply` or a transformer takes the text form its chunk's
+  values need (a date alone when all are midnight), as already happens between microbatches.
 
-Where chunking starts at the default 1 GB, `plan()` gives for these outputs (rows at which the output is first cut):
+Each chunk is typed by its own values, so a column whose second type is very rare (fewer than about ten
+values per chunk) can be refused with `RandEngineError`; `max_memory=None` judges the whole column.
+`stream_dict` may have yielded records of earlier chunks by then.
 
-| Output | Ten-column mix (`pk`, integers, a normal float, boolean, text, dates, timestamps) | One `zipf` column | `compose` of two `uuid4` parts |
+At 1 GB, chunking (for `get_df`, the refusal) starts at about these row counts. It depends on the row,
+so check yours with `plan()`.
+
+| Output | Ten mixed columns (keys, numbers, text, dates) | One `zipf` column | `compose` of two `uuid4` |
 |---|---|---|---|
-| Parquet | 2.57 M | 35.4 M | 3.68 M |
-| CSV | 1.54 M | 21.3 M | 2.21 M |
-| JSON lines | 0.51 M | 7.08 M | 0.74 M |
-| SQLite | 0.55 M | 7.59 M | 0.79 M |
-| one `stream_dict` microbatch | 0.64 M | 8.85 M | 0.92 M |
+| `get_df` | 3.9 M | 53 M | 5.5 M |
+| Parquet | 2.6 M | 35 M | 3.7 M |
+| CSV | 1.5 M | 21 M | 2.2 M |
+| JSON lines | 0.5 M | 7 M | 0.7 M |
+| SQLite | 0.55 M | 7.6 M | 0.8 M |
+| one `stream_dict` microbatch | 0.65 M | 9 M | 0.9 M |
 
-These rows come from one machine's constants (the 150 MB baseline and the per-format factors) and are not a
-speed claim. `rand-engine benchmark --max-memory 1GB` measures this machine: it writes the customers spec as
-2,000,000 rows of Parquet, 2,000,000 of CSV and 500,000 of JSON lines, and prints for each format its rows,
-`chunk_rows`, rows per microsecond and the estimated peak in MB (on one run: Parquet 639 MB, CSV 966 MB, JSON 762 MB).
+`rand-engine benchmark --max-memory 1GB` times Parquet, CSV and JSON lines writes of a sample customer
+table on your machine and prints each format's chunk rows and estimated peak.
 
 ## Batch: `write`
 

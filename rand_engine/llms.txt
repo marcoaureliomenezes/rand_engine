@@ -84,10 +84,9 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 
 ## Memory budget and rates
 
-- `DataGenerator(spec, seed=None, max_memory="1GB")`: the budget bounds the estimated process peak, and `None` removes it. `get_df` refuses a size above it; `write` and `stream_dict` cut the output into chunks above it, and `zipf` and multi-part `compose` values can then differ from `get_df`.
-- `plan(format="parquet")` returns `rows`, `row_bytes`, `chunk_rows`, `chunks` and `peak_bytes` before a write; `rand-engine benchmark --max-memory 1GB` times this machine's Parquet, CSV and JSON writes.
-- `stream_dict()` has no rate by default; `stream_dict(min_throughput, max_throughput)` paces records per second per microbatch, and A rate that is not a positive real number (text, a `bool`, a `Decimal`, zero, a negative number, `nan`, `inf`, or a rate too low for the platform to pause by) raises `RandEngineError`.
-- In 1.0 `trigger(frequency=)` is `trigger(interval=)`, and `SparkGenerator(metadata=)` is `SparkGenerator(spark, F, random_spec=)`; see the [compatibility guide](https://marcoaureliomenezes.github.io/rand_engine/compatibility/).
+- `DataGenerator(spec, seed=None, max_memory="1GB")`: above this estimated process memory, `get_df` refuses and `write` and `stream_dict` work in chunks; `None` turns it off. `plan(format)` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. Details: [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/).
+- `stream_dict()` has no rate limit; `stream_dict(min_throughput, max_throughput)` sets records per second.
+- Renamed or removed names: [compatibility guide](https://marcoaureliomenezes.github.io/rand_engine/compatibility/).
 
 ## Optional
 

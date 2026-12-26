@@ -11,24 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
-- `get_df` refuses a size whose estimate is above the memory budget, `max_memory` (`"1GB"` by default). `max_memory=None` turns the budget off. Above it, `write`, `writeStream` and `stream_dict` cut the output into chunks of near-equal size, in order; `zipf` and `compose` with two or more random parts can then differ from `get_df` with the same seed, a `transformers()` function gets one chunk per call, and a column whose type would change between chunks is refused with `max_memory=None` in the message.
-- `stream_dict()` without rates no longer paces records; 0.8.1 paced them at 1 to 10 per second. `stream_dict(1, 10)` gives the old pace. A rate that is not a positive real number (text, a `bool`, a `Decimal`, zero, a negative number, `nan`, `inf`, or a rate too low for the platform to pause by) raises `RandEngineError`.
-- `trigger(frequency=)` is `trigger(interval=)`, `SparkGenerator(metadata=)` is `SparkGenerator(spark, F, random_spec=)`, `wrapped_df_generator` is no longer public, and the unused `FileWriterError` is gone.
-- Seeded `int8`, `uint8`, `int16` and `uint16` values change once, and no longer depend on how the rows are split across `get_df` calls.
-- `RandSpecs.from_schema` maps `date`, `timestamp` and `decimal` to the native methods, so a `decimal` takes its precision from its bounds. On a `date` or `timestamp` field `date_format` says how `start` and `end` are read and no longer formats the output; for text output use `"method": "date_text"` with `start`, `end` and `date_format`. An `anomaly_rate` or `anomaly_values` override is refused.
-- Six internal names are no longer public: `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec`, and the writers' `freq`, `size_def`, `microbatch_def` and `file_def`.
+- **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
+- **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.
+- **Breaking:** above 100,000 rows, a stateful `apply` is also called on 100 extra rows, which shifts its values.
+- **Breaking:** `stream_dict()` has no rate limit by default (it was 1 to 10 records per second), and a rate now pauses once per `size` records.
+- **Breaking:** an invalid `stream_dict` rate raises `RandEngineError`.
+- **Breaking:** seeded `int8`, `uint8`, `int16` and `uint16` values change, and no longer depend on the batch size.
+- **Breaking:** `RandSpecs.from_schema` date and timestamp fields give native columns instead of text; `date_format` no longer shapes the output, and anomaly overrides on them are refused.
+- **Breaking:** `trigger(frequency=)` is now `trigger(interval=)`.
+- **Breaking:** `SparkGenerator(metadata=)` and its `.metadata` attribute are now `random_spec`.
+- **Breaking:** `wrapped_df_generator` and `FileWriterError` are gone.
+- **Breaking:** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`, `microbatch_def` and `file_def` are private.
 - The spec grammar has one form, the flat column: `{'method': 'integer', 'min': 18, 'max': 80}`. The `kwargs` wrapper is gone. A column that still carries `kwargs` is refused with `legacy_kwargs`, and its `fix` gives the same column written flat, with the old names already renamed. There is no alias and no deprecation window.
 - Method, parameter and column-key names changed once, with no alias: 13 methods, 10 parameters and 3 column keys. `transformers` is now `apply`; `args` and `constraints` are gone. An old name is refused with `renamed`, and its `fix` gives the new spelling. The full table is in the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
 - A seed gives different values than in 0.8. Each column now draws from its own random streams, so a column's values do not change when other columns are added, removed or reordered. For `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`, `constant` and `uuid4`, a column's values do not depend on how rows are split across `get_df` calls; `poisson`, `zipf` and the correlated methods are outside that guarantee. For the same seed, `pk` values and a `constant`'s value are the same as in 0.8; a `constant`'s nulls can fall on other rows, and `fk` values and every other seeded `DataGenerator` value change once. On `SparkGenerator` the `pk` values are the same, its ordinary columns stay unseeded, and a seeded `fk` value changes once; unseeded output behaves as before. Renaming a column changes its seeded values. The weighted and count methods `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw from one new sampler, so their seeded values change once too, integer weights included: re-record any expected value you fixed for them.
-- Writers accept two modes, `overwrite` (the default) and `append`; `mode()` refuses any other value with `RandEngineError`, where 0.8 stored it. An overwrite of a `numFiles` folder or a stream folder removes only the part files of the same extension (the `part_<id>` or `part-<uuid>` names, whichever writer wrote them) and leaves every other entry; 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 removed every file of a stream folder and raised `IsADirectoryError` when the folder held a subfolder. A process killed during a folder overwrite, or a failure while old parts are removed, can leave old and new parts side by side. To replace a folder whole, remove it before the write.
+- Writers accept two modes, `overwrite` (the default) and `append`; `mode()` refuses any other value with `RandEngineError`, where 0.8 stored it. An overwrite of a `numFiles` folder or a stream folder removes only the part files of the same extension (the `part_<id>` or `part-<uuid>` names, whichever writer wrote them) and leaves every other entry; 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 emptied a stream folder file by file, failing with `IsADirectoryError` on a subfolder. A process killed during a folder overwrite, or a failure while old parts are removed, can leave old and new parts side by side. To replace a folder whole, remove it before the write.
 - On `SparkGenerator`, `integer` without `int_type` is int32, as on `DataGenerator`; 0.8 gave such a column int64. To keep 64 bits, add `"int_type": "int64"`. A range past int32 without `int_type` is refused with `out_of_domain`.
 - An `fk` names its parent as `references: "table.column"` inside a dataset document. The 0.8 hand form, which repeated the parent's `pk` spec and typed `parent_size` by hand, is removed with no alias; a 0.8 `fk` with `kwargs` is refused with `legacy_kwargs`.
 - A table of a dataset is seeded from the dataset seed and the table's name. Its `fk` values and ordinary columns differ from 0.8 and from a constructor given the same spec and seed; its `pk` values do not change.
 
 ### Added
 
-- `DataGenerator(spec, seed, max_memory=...)` and `from_dataset(..., max_memory=...)` take the memory budget, and `plan(format, max_memory)` returns `rows`, `row_bytes`, `chunk_rows`, `chunks` and `peak_bytes` before a write.
-- `rand-engine benchmark --max-memory 1GB` times this machine's Parquet, CSV and JSON writes under a budget and prints each format's chunk rows and estimated peak.
+- `DataGenerator` and `from_dataset` take `max_memory`, and `plan()` shows how an output splits into chunks before you run it.
+- `rand-engine benchmark --max-memory 1GB` times Parquet, CSV and JSON writes on your machine.
+- `RandSpecs.from_schema` maps `decimal` and time-zoned timestamp fields, refused before; a decimal takes its precision from its bounds.
 - A dataset document, `{"tables": {name: {"rows": N, "columns": {...}}}}`, declares every table's rows in one spec; construction checks the whole document before any row is generated.
 - `DataGenerator.from_dataset(dataset, table, seed)` and `SparkGenerator.from_dataset(spark, F, dataset, table, seed)` build one table of a dataset.
 - `rand-engine generate FILE --out DIR` writes a dataset as one file per table, or a column map with `--rows N`, as Parquet, CSV or JSON.
@@ -50,7 +56,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Seeded `int8`, `uint8`, `int16` and `uint16` columns no longer depend on how the rows are split across calls.
 - `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`, and one that parses neither way is refused at validation.
 - `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
 - A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.

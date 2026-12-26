@@ -141,7 +141,7 @@ else:
 
 Writers change in 1.0 too. `mode()` accepts only `"overwrite"` and `"append"`: 0.8 stored any value
 without checking it, and SQLite alone refused a wrong one. An overwrite of a `numFiles` folder now
-removes only the part files the folder owned, where 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 removed every file of a stream folder and raised `IsADirectoryError` when the folder held a subfolder; other entries
+removes only the part files the folder owned, where 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 emptied a stream folder file by file, failing with `IsADirectoryError` on a subfolder; other entries
 stay. A part that fails to move in leaves the folder as it was.
 
 The seed contract changes once in 1.0. Each column draws from its own random streams, keyed by
@@ -166,32 +166,38 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 
 ### Breaking and seeded-value changes
 
-Each item gives its migration. `max_memory=None` restores the 0.8 behaviour of a budget-free write.
+These change a result without an error:
 
-- **`get_df` refuses a size above the memory budget.** The default budget is `"1GB"`; a 4,000,000-row
-  ten-column mix is refused, a 3,800,000-row one is not. Migration: `write.save()` for files, a smaller
-  `size()`, or `max_memory=None`.
-- **Output above the budget is cut into chunks.** `zipf` and `compose` with two or more random parts can
-  differ from `get_df` with the same seed; a `transformers()` function gets one chunk per call; a column
-  whose type would change between chunks is refused with `max_memory=None` in the message. Migration:
-  `max_memory=None`, or a budget large enough for the output.
-- **`stream_dict()` has no rate limit by default.** The 0.8.1 default paced records (30 records took 10.5 s);
-  1.0 emits them at once (0.0 s). Migration: `stream_dict(1, 10)` for the old pace.
-- **Seeded `int8`, `uint8`, `int16` and `uint16` values change once.** They no longer depend on how the rows
-  are split: ten `get_df` calls of 100 rows equal one call of 1,000 rows with the same seed. Migration:
-  regenerate a seeded snapshot of these four types once.
-- **`from_schema` maps native types.** `date` gives `date32[day]`, `timestamp` gives `timestamp[us, tz=UTC]`,
-  and `decimal` takes its precision from its bounds: `decimal128(10, 2)` maps to bounds 0 to 1000 at scale 2
-  and yields `decimal128(6, 2)`. On a native `date` or `timestamp` field `date_format` no longer formats the output (0.8 did, through its
-  `kwargs`): it says how `start` and `end` are read, so `"date_format": "%d/%m/%Y"` with `"start": "01/01/2020"` gives dates in 2020.
-  For text output use `"method": "date_text"` with `start`, `end` and `date_format`. An `anomaly_rate` or `anomaly_values`
-  override is refused with `unknown_param`; the same `date_text` migration applies.
-- **`trigger(frequency=)` is `trigger(interval=)`.** The old keyword raises `TypeError`.
-- **`SparkGenerator(metadata=)` is `SparkGenerator(spark, F, random_spec=)`.** `metadata` is not a parameter in 1.0.
-- **`wrapped_df_generator` and `FileWriterError` are gone.** Neither name is public in 1.0.
-- **Internal names are private.** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec`, and the writers'
-  `freq`, `size_def`, `microbatch_def` and `file_def` were public by mistake; no page teaches them, and in 1.0 none of the six is
-  an attribute of `SparkGenerator`, `DataGenerator` or a writer.
+- **A stateful `apply`.** It was called once per row. Above 100,000 rows it now also gets 100 extra
+  rows, so its values shift. Pass `max_memory=None` to keep them.
+- **Seeded `int8`, `uint8`, `int16` and `uint16` columns.** A seed gives other values than in 0.8,
+  and they no longer depend on the batch size. Record your snapshots again.
+- **`from_schema` date and timestamp fields.** They gave text, shaped by `date_format`; now they give
+  native dates and UTC timestamps, and `date_format` only says how `start` and `end` are read. For text,
+  override with `"method": "date_text"`, `start`, `end` and `date_format`.
+- **`stream_dict` speed.** It gave 1 to 10 records per second; now it has no limit. A rate you pass now
+  pauses once per `size` records, not after each one. Use `.size(1).stream_dict(1, 10)` for the old pace.
+- **`zipf` and `compose` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** Written
+  or streamed values can differ from `get_df`. Pass `max_memory=None` if they must match.
+
+These raise an error:
+
+- **Large `get_df`.** It returned any size; now it refuses one above 1 GB, from a few million rows.
+  Use `write.save()`, a smaller `size`, a larger `max_memory` or `None`.
+- **A large write or stream with a rare second type.** It can now be
+  [refused](3_WRITING_FILES.md#memory-budget-and-chunks). Pass `max_memory=None`.
+- **A `stream_dict` rate that is not valid**, such as 0 or text, raises `RandEngineError`. Pass a positive number.
+- **`from_schema` `anomaly_rate` or `anomaly_values` on a date or timestamp field** is refused. Use the
+  `date_text` override above.
+- **`trigger(frequency=)`** is `trigger(interval=)`. Rename the keyword.
+- **`SparkGenerator(metadata=)`** is `random_spec=`, and the `.metadata` attribute is `.random_spec`. Rename both.
+- **`wrapped_df_generator`** is gone. Use `.size(n).get_df()`.
+- **`FileWriterError`** is gone. Catch `RandEngineError`.
+- **`SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`,
+  `microbatch_def` and `file_def`** are private now. No page documented them; remove any use.
+
+A `from_schema` `decimal` or time-zoned timestamp field, refused before, now generates. A decimal takes
+its precision from its bounds: a `decimal128(10, 2)` field gives `decimal128(6, 2)`.
 
 ### fk: the dataset form
 
@@ -247,7 +253,7 @@ rand-engine generate columns.json --out DIR
 rand-engine: error: a column map needs --rows
 ```
 
-A column map without `--rows` exits 2 whether or not it holds a defect; a column named `tables` in it (with `--rows`) generates when its object holds a valid `method` (exit 0), exits 1 with its records when that `method` is unknown, and exits 2 when the object holds no `method`. A non-empty object without a `tables` key is read as a column map, so a dataset whose key is misspelled gets the `--rows` message. A document that is not a column map, such as a dataset with a defect or a JSON list, exits 1 with its records.
+A column map without `--rows` exits 2 whether or not it holds a defect. A `tables` object is read as a dataset unless it has a text `method`, which makes it a column named `tables`. A non-empty object without a `tables` key is read as a column map, so a dataset whose key is misspelled gets the `--rows` message. A document that is not a column map, such as a dataset with a defect or a JSON list, exits 1 with its records.
 
 ### Error codes
 
