@@ -39,13 +39,13 @@ assert len(os.listdir("out/clients_json")) == 4
 | `parquet` | `compression`: `snappy` (default), `gzip`, `zstd`, `brotli`, `lz4` |
 | `json` | `force_ascii`, `compression` (`gzip`, `bz2`, `xz`, `zip`); `orient`: only `"records"` |
 | `sqlite` | `table` (required, non-empty table name); `overwrite` or `append`; no file batching or file-format options |
-| `write` (batch) | `numFiles` (default 1); `maxRowsPerBatch` (positive int; rows generated and written per batch, so memory stays bounded) |
+| `write` (batch) | `numFiles` (default 1); `maxRowsPerBatch` (positive int; rows generated and written per batch; it replaces the [memory budget](#memory-budget-and-chunks)'s chunks) |
 | `writeStream` | `timeout` in seconds (default 20) |
 
 - A column holding mixed types (e.g. ints and strings in one object column) raises
   `RandEngineError` naming the column for `csv` and `parquet`.
 - Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column except `decimal`: a `decimal` column reads back as `Decimal` objects (dtype `object`) with the default read, and as `decimal128(p, scale)[pyarrow]` with `pd.read_parquet(..., dtype_backend="pyarrow")`. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
-- A `date`, `timestamp` or `decimal` column the library generates is written by `csv`, `json` and `sqlite` in one text form: `2024-01-02` for a date, `2024-01-02T03:04:05Z` for a timestamp (whole seconds, UTC), and `12.30` for a decimal with `scale` 2 (`17` at `scale` 0). A timestamp batch that holds a sub-second value gets six fraction digits for every row of that batch (`2024-01-02T03:04:05.000000Z`); a batch is one `maxRowsPerBatch` chunk, or the whole file without it. Any other type, a decimal of precision above 18 included, is written as it is. A null is an empty CSV field, JSON `null` and SQLite `NULL`. `parquet` keeps the native types.
+- A `date`, `timestamp` or `decimal` column the library generates is written by `csv`, `json` and `sqlite` in one text form: `2024-01-02` for a date, `2024-01-02T03:04:05Z` for a timestamp (whole seconds, UTC), and `12.30` for a decimal with `scale` 2 (`17` at `scale` 0). A timestamp batch that holds a sub-second value gets six fraction digits for every row of that batch (`2024-01-02T03:04:05.000000Z`); a batch is one `maxRowsPerBatch` chunk or one budget chunk, or the whole file when neither cuts it. Any other type, a decimal of precision above 18 included, is written as it is. A null is an empty CSV field, JSON `null` and SQLite `NULL`. `parquet` keeps the native types.
 - Three refusals, each a `RandEngineError` raised before anything is written or deleted:
   - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
   - a batch destination of the wrong shape: a `numFiles` folder onto a regular file gives `destination '<path>' is a file, not a folder`, and a single file onto a folder gives `destination '<path>' is a folder, not a file`;
@@ -63,6 +63,40 @@ else:
 ```
 
 Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spark.createDataFrame`, enable `spark.sql.execution.arrow.pyspark.enabled` first. Without it, `spark.createDataFrame` raises `PySparkTypeError` (`[CANNOT_MERGE_TYPE]`).
+
+## Memory budget and chunks
+
+Above the [memory budget](1_DATA_GENERATOR.md#memory-budget) (`"1GB"` by default), `write`, `writeStream`
+and `stream_dict` generate and write their output in chunks of near-equal size, in order, on one thread.
+Below it nothing changes: the bytes equal those of `max_memory=None` (a 150,000-row CSV was byte-identical
+in a probe). Above it, Parquet holds one row group per chunk: 200,000 rows at `"151MB"` gave 67 chunks and
+67 row groups, and a `writeStream` part of the same rows had 67 too. `maxRowsPerBatch` wins: 200,000 rows
+with `maxRowsPerBatch` 50,000 gave 4 row groups, and no budget cut them.
+
+Chunking changes these values against `max_memory=None`:
+
+- `zipf`, and `compose` with two or more random parts, can differ from `get_df` with the same seed:
+  132,689 of 200,000 `zipf` rows differed in a probe at `"151MB"`.
+- A `transformers()` function gets one chunk per call: 111 calls of 1,802 rows for 200,000 rows at `"151MB"`.
+- A mixed-type column of integers and text saves as JSON above the budget.
+- Each chunk is typed by its own values, so a column whose type shows only in very rare values, fewer than
+  about ten per chunk, can be refused: a save or a SQLite table whose type would change a value is refused,
+  with `max_memory=None judges the whole column in one frame`, and `max_memory=None` judges the whole column.
+
+Where chunking starts at the default 1 GB, `plan()` gives for these outputs (rows at which the output is first cut):
+
+| Output | Ten-column mix (`pk`, integers, a normal float, boolean, text, dates, timestamps) | One `zipf` column | `compose` of two `uuid4` parts |
+|---|---|---|---|
+| Parquet | 2.57 M | 35.4 M | 3.68 M |
+| CSV | 1.54 M | 21.3 M | 2.21 M |
+| JSON lines | 0.51 M | 7.08 M | 0.74 M |
+| SQLite | 0.55 M | 7.59 M | 0.79 M |
+| one `stream_dict` microbatch | 0.64 M | 8.85 M | 0.92 M |
+
+These rows come from one machine's constants (the 150 MB baseline and the per-format factors) and are not a
+speed claim. `rand-engine benchmark --max-memory 1GB` measures this machine: it writes the customers spec as
+2,000,000 rows of Parquet, 2,000,000 of CSV and 500,000 of JSON lines, and prints for each format its rows,
+`chunk_rows`, rows per microsecond and the estimated peak in MB (on one run: Parquet 639 MB, CSV 966 MB, JSON 762 MB).
 
 ## Batch: `write`
 
