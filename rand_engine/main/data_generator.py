@@ -7,7 +7,7 @@ from threading import TIMEOUT_MAX
 import pandas as pd
 import numpy as np
 import pyarrow as pa
-from typing import Callable, Generator, Hashable, List
+from typing import Callable, Generator, Hashable, List, Self
 from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
 from rand_engine.file_handlers._memory import FACTORS, SAMPLE_ROWS, chunk_rows, estimate_bytes, parse_max_memory
@@ -96,7 +96,7 @@ class DataGenerator:
   True
   """
       
-  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int = None, max_memory: int | str | None = "1GB"):
+  def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int | None = None, max_memory: int | str | None = "1GB"):
     if not callable(random_spec):
       self.__refuse_invalid(random_spec)
     self._setup(random_spec, seed, max_memory)
@@ -117,7 +117,7 @@ class DataGenerator:
 
 
   @classmethod
-  def from_dataset(cls, dataset: dict, table: str, seed: int = None, max_memory: int | str | None = "1GB"):
+  def from_dataset(cls, dataset: dict, table: str, seed: int | None = None, max_memory: int | str | None = "1GB") -> Self:
     """
     Build the generator of one table of a dataset document.
 
@@ -236,7 +236,7 @@ class DataGenerator:
     return lambda: self._file_seam()[1](size, offset)
 
 
-  def transformers(self, transformers: List[Callable]):
+  def transformers(self, transformers: List[Callable]) -> Self:
     """
     Set the functions that transform each generated batch, in order.
 
@@ -267,7 +267,7 @@ class DataGenerator:
     return self
   
 
-  def size(self, size: int | Callable[[], int]):
+  def size(self, size: int | Callable[[], int]) -> Self:
     """
     Set the rows per batch and return this generator.
 
@@ -321,7 +321,7 @@ class DataGenerator:
     return pa.schema(fields)
 
 
-  def get_df(self):
+  def get_df(self) -> pd.DataFrame:
     """
     Return one DataFrame of ``size`` rows generated from the spec.
 
@@ -400,7 +400,7 @@ class DataGenerator:
     }
 
 
-  def stream_dict(self, min_throughput: float = None, max_throughput: float = None) -> Generator:
+  def stream_dict(self, min_throughput: float | None = None, max_throughput: float | None = None) -> Generator:
     """
     Yield the rows of an endless stream as dicts, one microbatch of ``size`` rows at a time.
 
@@ -468,7 +468,7 @@ class DataGenerator:
   
 
   @property
-  def write(self):
+  def write(self) -> FileBatchWriter:
     """
     Return the batch file writer of this generator.
 
@@ -495,7 +495,7 @@ class DataGenerator:
 
 
   @property
-  def writeStream(self):
+  def writeStream(self) -> FileStreamWriter:
     """
     Return the stream file writer of this generator.
 

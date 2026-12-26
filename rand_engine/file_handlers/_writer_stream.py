@@ -74,7 +74,7 @@ class FileStreamWriter(FileWriter):
       raise
 
 
-  def start(self, path):
+  def start(self, path: str) -> None:
     """
     Write one microbatch file per pass under ``path`` until the ``timeout`` option elapses.
 

@@ -1,4 +1,6 @@
 """Spark generation facade: one RandSpec, one SparkSession, one DataFrame."""
+from typing import Any, Self
+
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -43,13 +45,13 @@ class SparkGenerator:
   100
   """
 
-  def __init__(self, spark, F, random_spec, seed=None):
+  def __init__(self, spark, F, random_spec, seed: int | None = None):
     if records := check(random_spec, "spark"):
       raise SpecValidationError(records)
     self._setup(spark, F, random_spec, seed)
 
   @classmethod
-  def from_dataset(cls, spark, F, dataset, table, seed=None):
+  def from_dataset(cls, spark, F, dataset, table, seed: int | None = None) -> Self:
     """
     Build the generator of one table of a dataset document.
 
@@ -132,7 +134,7 @@ class SparkGenerator:
       "fk": Keys.gen_fk,
     }
  
-  def size(self, size):
+  def size(self, size) -> Self:
     """
     Set the number of rows of the DataFrame and return this generator.
 
@@ -166,7 +168,7 @@ class SparkGenerator:
     return self
 
 
-  def get_df(self):
+  def get_df(self) -> Any:
     """
     Build the Spark DataFrame of ``size`` rows generated from the spec.
 
