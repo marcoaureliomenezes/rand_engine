@@ -4,13 +4,17 @@ from datetime import datetime
 import itertools
 import os
 import sqlite3
+import time
+from types import SimpleNamespace
 import tracemalloc
 
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
+from rand_engine.main import data_generator
 from rand_engine.main.data_generator import DataGenerator
+from rand_engine.utils import stream_handler
 from rand_engine.validators.exceptions import RandEngineError
 
 # 8 bytes per row; above 100000 rows and at 151MB every format chunks it
@@ -276,8 +280,7 @@ def test_a_failed_stream_pass_leaves_no_file(tmp_path):
   assert list((tmp_path / "out").iterdir()) == []
 
 
-def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatch):
-  monkeypatch.setattr("time.sleep", lambda seconds: None)
+def test_stream_dict_above_the_budget_yields_the_records_of_no_budget():
   generator, sizes = _recording(_generator(max_memory="151MB"))
   records = _records(generator, 200_000)
   assert sizes == [10_000] * 20
@@ -286,8 +289,9 @@ def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatc
 
 def test_a_chunked_microbatch_sleeps_once_for_its_full_size(monkeypatch):
   sleeps = []
-  monkeypatch.setattr("time.monotonic", lambda: 0.0)
-  monkeypatch.setattr("time.sleep", sleeps.append)
+  fake_time = SimpleNamespace(monotonic=lambda: 0.0, sleep=sleeps.append, time=time.time)
+  for module in (data_generator, stream_handler):
+    monkeypatch.setattr(module, "time", fake_time)
   generator, sizes = _recording(_generator(rows=100_001, max_memory="151MB"))
   stream = generator.stream_dict(100_001, 100_001)
   for _ in range(100_002):

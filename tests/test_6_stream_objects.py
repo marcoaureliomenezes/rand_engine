@@ -2,12 +2,14 @@
 from datetime import date, datetime as dt
 from decimal import Decimal
 from itertools import islice
+import time
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
+import rand_engine.main.data_generator as data_generator_module
 import rand_engine.utils.stream_handler as stream_handler_module
 from rand_engine.main.data_generator import DataGenerator
 from rand_engine.validators.exceptions import RandEngineError
@@ -271,8 +273,9 @@ _PK = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 def clock(monkeypatch):
   """A frozen clock: ``now`` is what time.monotonic returns and ``sleeps`` what time.sleep received."""
   fake = SimpleNamespace(now=100.0, sleeps=[])
-  monkeypatch.setattr(stream_handler_module.time, "monotonic", lambda: fake.now)
-  monkeypatch.setattr(stream_handler_module.time, "sleep", fake.sleeps.append)
+  fake_time = SimpleNamespace(monotonic=lambda: fake.now, sleep=fake.sleeps.append, time=time.time)
+  for module in (data_generator_module, stream_handler_module):
+    monkeypatch.setattr(module, "time", fake_time)
   return fake
 
 
