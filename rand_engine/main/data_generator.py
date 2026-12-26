@@ -67,10 +67,13 @@ class DataGenerator:
       Estimated peak of process memory: a positive number of bytes, a text such as
       ``"512MB"`` or ``"2GB"`` (decimal units), or ``None`` for no budget. Above 100000
       rows, ``write``, ``writeStream`` and ``stream_dict`` generate what does not fit in
-      chunks, and ``get_df`` refuses it. It is an estimate, not a limit. Above 100000 rows,
-      estimating calls the spec's ``apply`` functions on 100 extra rows, which a stateful
-      ``apply`` sees; ``None`` skips the estimate. A budget near or under about 150 MB
-      generates in 1000-row chunks, which is slow, and may be exceeded.
+      chunks, and ``get_df`` refuses it. It is an estimate, not a limit. Above the budget each
+      chunk is typed by its own values; a column whose type shows only in rare values can be
+      refused, and ``max_memory=None`` judges it whole. Above 100000 rows in a ``get_df``
+      call, file part or stream microbatch, estimating calls the spec's ``apply`` functions
+      on 100 extra rows for each, which a stateful ``apply`` sees; ``None`` skips the
+      estimate. A budget near or under about 150 MB generates in 1000-row chunks, which is
+      slow, and may be exceeded.
 
   Raises
   ------
@@ -128,10 +131,11 @@ class DataGenerator:
     seed : int, optional
         Dataset seed; each table draws from its own stream of it.
     max_memory : int, str or None, default "1GB"
-        The memory budget of the generator, as on the constructor. Above 100000 rows,
-        estimating calls the columns' ``apply`` functions on 100 extra rows, which a
-        stateful ``apply`` sees; ``None`` skips the estimate. A budget near or under about
-        150 MB generates in 1000-row chunks, which is slow, and may be exceeded.
+        The memory budget of the generator, as on the constructor. Above 100000 rows in a
+        ``get_df`` call, file part or stream microbatch, estimating calls the columns'
+        ``apply`` functions on 100 extra rows for each, which a stateful ``apply`` sees;
+        ``None`` skips the estimate. A budget near or under about 150 MB generates in
+        1000-row chunks, which is slow, and may be exceeded.
 
     Returns
     -------

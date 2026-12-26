@@ -94,7 +94,7 @@ class FileStreamWriter(FileWriter):
         If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
         If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
-        If a column's type varies between the chunks of a microbatch above the memory budget; ``max_memory=None`` writes it in one piece.
+        If a column's type varies between the chunks of a microbatch above the memory budget; ``max_memory=None`` judges the whole column.
 
     Examples
     --------
