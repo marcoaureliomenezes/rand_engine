@@ -107,6 +107,27 @@
         "release-1-0",
         "adoption-measured"
       ]
+    },
+    {
+      "id": "stream-datetime-stable-text",
+      "title": "One datetime text per column in stream_dict and the text writers, whatever the values of a frame",
+      "opened": "2026-12-26",
+      "status": "idea",
+      "description": "Horizon: after 1.0. Today StreamHandler.convert_dt_to_str (rand_engine/utils/stream_handler.py:8-16) renders a datetime64 column with astype(str), whose form follows the values of the frame it converts: a frame of midnights reads 2020-01-01, one with a time reads 2020-01-01 03:00:00, and a fraction of a second shows only where some value has one; for zoned datetimes the CSV text varies the same way. Two microbatches already differ that way without a budget, and above the memory budget each chunk is one more frame. Outcome: a datetime column of stream_dict (and of CSV for zoned datetimes) has one text form decided by its dtype, as native_text decides for date, timestamp and decimal. StreamHandler is v0.6.4 operator code (constitution invariant 12): its change needs the operator's approval by name in the SPEC Origin. A changed text is a breaking change of the stream contract after 1.0, so the SPEC names its migration.",
+      "provenance": "main-thread ruling C15, item 1, as amended (rc-13 grill record .dadaia/reports/rand-engine/2026-12-24T131000Z-main-thread-grill-rc13-memory.md): \"(1) goes to the backlog as a stable datetime text for streams, after 1.0\"; intake 485, 486, 487",
+      "intents": [
+        {
+          "subject": {
+            "kind": "code",
+            "ref": "rand_engine/utils/stream_handler.py"
+          },
+          "change": "one text form per datetime column"
+        }
+      ],
+      "relates": [
+        "stream-rate-per-microbatch",
+        "memory-budget-chunked-output"
+      ]
     }
   ]
 }
