@@ -18,6 +18,7 @@ except ModuleNotFoundError:
 import pytest
 
 from rand_engine import DataGenerator, RandSpecs
+from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.cli import CASES
 from tests.conftest import ARROW_CONF
 
@@ -672,7 +673,15 @@ def test_benchmark_prints_one_line_per_format_with_the_chunk_rows_of_plan_and_le
   monkeypatch.setattr("rand_engine.cli.BENCHMARK_ROWS", {"parquet": 200_000, "csv": 200_000, "json": 200_000})
   monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
   monkeypatch.chdir(tmp_path)
+  written, save = [], FileBatchWriter.save
+
+  def record(self, path):
+    save(self, path)
+    written.append((Path(path).name, Path(path).stat().st_size > 0))
+
+  monkeypatch.setattr(FileBatchWriter, "save", record)
   assert run(["benchmark", "--max-memory", budget]) == 0
+  assert written == [("benchmark.parquet", True), ("benchmark.csv", True), ("benchmark.json", True)]
   lines = [line.split() for line in capsys.readouterr().out.splitlines()]
   assert [len(fields) for fields in lines] == [5, 5, 5]
   assert [fields[0] for fields in lines] == ["parquet", "csv", "json"]
@@ -681,7 +690,7 @@ def test_benchmark_prints_one_line_per_format_with_the_chunk_rows_of_plan_and_le
     assert rows == "rows=200000"
     assert chunk_rows == f"chunk_rows={gen.plan(fmt)['chunk_rows']}"
     assert rate.startswith("rows_per_us=") and float(rate.removeprefix("rows_per_us=")) > 0
-    assert peak.startswith("est_peak_mb=")
+    assert peak == f"est_peak_mb={gen.plan(fmt)['peak_bytes'] // 10**6}"
   assert list(tmp_path.iterdir()) == []
 
 

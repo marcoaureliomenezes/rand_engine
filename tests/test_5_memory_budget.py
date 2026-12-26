@@ -77,6 +77,15 @@ def test_get_df_above_the_budget_raises_with_the_estimate_and_the_advice():
   assert error.value.fix == advice
 
 
+def test_a_refused_get_df_samples_the_row_size_once():
+  seen = []
+  generator = _generator({"x": {**INT64["x"], "apply": [lambda value: seen.append(value) or value]}}, max_memory="151MB")
+  seen.clear()
+  with pytest.raises(RandEngineError, match="above max_memory"):
+    generator.get_df()
+  assert len(seen) == 100
+
+
 def test_get_df_refuses_before_allocating_and_none_disables_the_budget():
   generator = _generator(rows=10**7, max_memory="200MB")
   tracemalloc.start()
@@ -273,6 +282,17 @@ def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatc
   records = _records(generator, 200_000)
   assert sizes == [10_000] * 20
   assert records == _records(_generator(max_memory=None), 200_000)
+
+
+def test_a_chunked_microbatch_sleeps_once_for_its_full_size(monkeypatch):
+  sleeps = []
+  monkeypatch.setattr("time.monotonic", lambda: 0.0)
+  monkeypatch.setattr("time.sleep", sleeps.append)
+  generator, sizes = _recording(_generator(rows=100_001, max_memory="151MB"))
+  stream = generator.stream_dict(100_001, 100_001)
+  for _ in range(100_002):
+    next(stream)
+  assert len(sizes) > 2 and sleeps == [1.0]
 
 
 def test_every_method_in_chunks_equals_one_frame(tmp_path):
