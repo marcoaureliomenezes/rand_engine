@@ -29,11 +29,14 @@ def parse_max_memory(value: int | str | None) -> int | None:
 
 
 def chunk_rows(rows: int, row_bytes: Callable[[], float], sink: str, max_memory: int | None) -> int:
-  """Return the rows per frame of ``rows`` rows written to ``sink``: ``rows`` when they fit ``max_memory``, else a chunk; ``row_bytes`` is called only above ``SMALL_ROWS``."""
+  """Return the rows per frame of ``rows`` rows written to ``sink``: ``rows`` when they fit ``max_memory``, else the near-equal size of the chunks; ``row_bytes`` is called only above ``SMALL_ROWS``."""
   if max_memory is None or rows <= SMALL_ROWS:
     return rows
   fit = int((max_memory - BASELINE_BYTES) // (row_bytes() * FACTORS[sink]))
-  return rows if rows <= fit else min(max(fit, MIN_CHUNK), MAX_CHUNK)
+  if rows <= fit:
+    return rows
+  chunks = -(-rows // min(max(fit, MIN_CHUNK), MAX_CHUNK))
+  return -(-rows // chunks)
 
 
 def estimate_bytes(rows: int, row_bytes: float, sink: str) -> int:

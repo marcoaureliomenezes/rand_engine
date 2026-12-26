@@ -47,7 +47,8 @@ def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
   def check(frame: PDDataFrame) -> PDDataFrame:
     for name, column in frame.items():
       kinds = seen.setdefault(name, set())
-      kinds.add("null" if column.dtype.kind == "O" and column.isna().all() else column.dtype.kind)
+      kind = "O" if column.dtype.kind == "U" else column.dtype.kind  # text, whatever dtype carries it
+      kinds.add("null" if kind == "O" and column.isna().all() else kind)
       typed = kinds - {"null"}
       per_value = typed & {"O", "b"} and typed <= {"O", "b", "i", "u"}
       if not per_value and (len(typed) > 1 or "null" in kinds and typed & {"i", "u"}):
