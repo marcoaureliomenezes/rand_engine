@@ -349,7 +349,7 @@ class DataGenerator:
     if chunk_rows(size, row_bytes, "get_df", budget) < size:
       need = estimate_bytes(size, row_bytes(), "get_df")
       text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB"
-      fix = "lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks"
+      fix = "generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks"
       raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
     return batch(size, 0)
 
