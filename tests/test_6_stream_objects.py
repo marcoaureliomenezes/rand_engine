@@ -1,5 +1,6 @@
 
 from datetime import date, datetime as dt
+from decimal import Decimal
 from itertools import islice
 from types import SimpleNamespace
 
@@ -268,9 +269,9 @@ _PK = {"id": {"method": "pk", "style": "sequence", "start": 1, "step": 1}}
 
 @pytest.fixture
 def clock(monkeypatch):
-  """A frozen clock: ``now`` is what time.time returns and ``sleeps`` what time.sleep received."""
+  """A frozen clock: ``now`` is what time.monotonic returns and ``sleeps`` what time.sleep received."""
   fake = SimpleNamespace(now=100.0, sleeps=[])
-  monkeypatch.setattr(stream_handler_module.time, "time", lambda: fake.now)
+  monkeypatch.setattr(stream_handler_module.time, "monotonic", lambda: fake.now)
   monkeypatch.setattr(stream_handler_module.time, "sleep", fake.sleeps.append)
   return fake
 
@@ -327,6 +328,17 @@ def test_stream_dict_refuses_bounds_on_the_first_next(low, high):
   with pytest.raises(RandEngineError) as error:
     next(stream)
   assert str(error.value) == f"min_throughput and max_throughput must be positive records per second with min <= max, got {low} and {high}"
+  assert error.value.fix == "give min_throughput and max_throughput as positive numbers with min <= max"
+
+
+@pytest.mark.parametrize("low, high", [
+  ("fast", None), ([1], [2]), (True, None), (Decimal("5"), Decimal("6")), (float("nan"), float("nan")), (1e-300, 10),
+], ids=["text", "list", "bool", "decimal", "nan", "pause_overflows"])
+def test_stream_dict_refuses_a_rate_that_is_not_a_usable_number(low, high, clock):
+  stream = DataGenerator(_PK).size(2).stream_dict(low, high)
+  with pytest.raises(RandEngineError) as error:
+    next(stream)
+  assert str(error.value) == f"min_throughput and max_throughput must be positive records per second with min <= max, got {low!r} and {high!r}"
   assert error.value.fix == "give min_throughput and max_throughput as positive numbers with min <= max"
 
 
