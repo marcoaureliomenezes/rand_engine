@@ -29,10 +29,10 @@ class FileWriter:
     self._file_def = file_def or (
       lambda: (lambda exact=False: None, lambda size, offset: microbatch_def(size, offset)(), None)
     )
-    self.max_memory = max_memory
-    self.write_format = "csv"
-    self.write_mode = "overwrite"
-    self.write_options = {}
+    self._max_memory = max_memory
+    self._write_format = "csv"
+    self._write_mode = "overwrite"
+    self._write_options = {}
 
 
   @staticmethod
@@ -88,7 +88,7 @@ class FileWriter:
     """
     if write_mode not in ("overwrite", "append"):
       raise RandEngineError(f"mode must be 'overwrite' or 'append', not {write_mode!r}")
-    self.write_mode = write_mode
+    self._write_mode = write_mode
     return self
 
 
@@ -117,7 +117,7 @@ class FileWriter:
     >>> len(pd.read_parquet(path))
     10
     """
-    self.write_format = format
+    self._write_format = format
     return self
   
 
@@ -149,7 +149,7 @@ class FileWriter:
     >>> len(os.listdir(path))
     2
     """
-    self.write_options[key] = value
+    self._write_options[key] = value
     return self
   
 
@@ -180,5 +180,5 @@ class FileWriter:
     10
     """
     for key, value in kwargs.items():
-      self.write_options[key] = value
+      self._write_options[key] = value
     return self

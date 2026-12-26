@@ -196,7 +196,7 @@ class FileBatchWriter(FileWriter):
 
 
   def _save_sqlite(self, path: str) -> None:
-    options = dict(self.write_options)
+    options = dict(self._write_options)
     table = options.pop("table", None)
     if options:
       raise RandEngineError("sqlite accepts only the 'table' option")
@@ -205,7 +205,7 @@ class FileBatchWriter(FileWriter):
 
     total = self._size_def()
     _catalog_def, batch, row_bytes = self._file_def()
-    step = chunk_rows(total, row_bytes, "sqlite", self.max_memory)
+    step = chunk_rows(total, row_bytes, "sqlite", self._max_memory)
 
     def frames():
       check, offset = chunk_check(), 0
@@ -219,7 +219,7 @@ class FileBatchWriter(FileWriter):
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
-    if self.write_mode == "append":
+    if self._write_mode == "append":
       destination_existed = destination.exists()
       try:
         with closing(sqlite3.connect(str(destination))) as database:
@@ -280,7 +280,7 @@ class FileBatchWriter(FileWriter):
     by_budget: bool = True,
   ):
     return FileHandler.open_session(
-      self.write_format,
+      self._write_format,
       str(path),
       options,
       append_from=str(append_from) if append_from is not None else None,
@@ -306,7 +306,7 @@ class FileBatchWriter(FileWriter):
       # One spec evaluation per final file; a row-less file reuses the previous file's schema.
       catalog_def, batch, row_bytes = self._file_def() if file_size or stable_schema is None else (None, None, None)
       limit = batch_limit
-      if limit is None and (step := chunk_rows(file_size, row_bytes, self.write_format, self.max_memory)) < file_size:
+      if limit is None and (step := chunk_rows(file_size, row_bytes, self._write_format, self._max_memory)) < file_size:
         limit = step
       if not file_size:
         expected_schema = stable_schema or catalog_def(True)
@@ -380,33 +380,33 @@ class FileBatchWriter(FileWriter):
     >>> sum(len(pd.read_csv(os.path.join(path, name))) for name in os.listdir(path))
     10
     """
-    if self.write_format == "sqlite":
+    if self._write_format == "sqlite":
       try:
         self._save_sqlite(path)
       except sqlite3.Error as error:
         raise RandEngineError(f"sqlite write failed: {error}") from error
       return
 
-    write_options = dict(self.write_options)
+    write_options = dict(self._write_options)
     num_files = self._positive_integer("numFiles", write_options.pop("numFiles", 1))
     batch_limit = write_options.pop("maxRowsPerBatch", None)
     if batch_limit is not None:
       batch_limit = self._positive_integer("maxRowsPerBatch", batch_limit)
     total = self._size_def()
 
-    stem, extension = FileHandler.handle_path(path, self.write_format, write_options)
+    stem, extension = FileHandler.handle_path(path, self._write_format, write_options)
     destination = Path(stem if num_files > 1 else f"{stem}.{extension}")
     parent = destination.parent
     file_sizes = self._file_sizes(total, num_files)
     FileHandler.to_file(
-      self.write_format, lambda: None, str(destination), write_options, ("numFiles",)
+      self._write_format, lambda: None, str(destination), write_options, ("numFiles",)
     )
 
     self._refuse_wrong_shape(destination, num_files > 1)
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.", suffix=".staging", dir=parent))
     try:
-      append = self.write_mode == "append"
+      append = self._write_mode == "append"
       append_from = destination if num_files == 1 and append and destination.exists() else None
       self._stage_files(
         staging,

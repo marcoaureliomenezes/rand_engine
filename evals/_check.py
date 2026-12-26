@@ -82,7 +82,7 @@ def wrap_get_df(cls, spec=None):
 def wrap_save(cls):
     orig = cls.save
     def save(self, path, *a, **k):
-        if self.write_format == "sqlite":
+        if (getattr(self, "_write_format", None) or self.write_format) == "sqlite":
             return orig(self, path, *a, **k)
         before = listing(path)
         out = orig(self, path, *a, **k)

@@ -64,9 +64,9 @@ class FileStreamWriter(FileWriter):
   def __write_pass(self, path: str, size: int, offset: int, options: dict) -> None:
     """Write one microbatch of ``size`` rows from row ``offset`` as the file ``path``, removed when the pass raises."""
     catalog_def, batch, row_bytes = self._file_def()
-    step = max(chunk_rows(size, row_bytes, self.write_format, self.max_memory), 1)
+    step = max(chunk_rows(size, row_bytes, self._write_format, self._max_memory), 1)
     try:
-      with FileHandler.open_session(self.write_format, path, options) as session:
+      with FileHandler.open_session(self._write_format, path, options) as session:
         for start in range(0, max(size, 1), step):
           session.write(batch(min(step, size - start), offset + start), catalog_def if size > step else None)
     except BaseException:
@@ -109,18 +109,18 @@ class FileStreamWriter(FileWriter):
     >>> bool(files) and all(len(pd.read_csv(os.path.join(target, name))) == 10 for name in files)
     True
     """
-    if self.write_format == "sqlite":
+    if self._write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save")
-    path, ext = FileHandler.handle_path(path, self.write_format, self.write_options)
+    path, ext = FileHandler.handle_path(path, self._write_format, self._write_options)
     size, offset = self._size_def(), 0
-    write_options = dict(self.write_options)
+    write_options = dict(self._write_options)
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
     # Refuses a format or option before the overwrite deletes anything.
-    FileHandler.to_file(self.write_format, lambda: None, path, self.write_options, ("timeout",))
+    FileHandler.to_file(self._write_format, lambda: None, path, self._write_options, ("timeout",))
     self._refuse_wrong_shape(path, True)
     os.makedirs(path, exist_ok=True)
-    if self.write_mode == "overwrite":
+    if self._write_mode == "overwrite":
       for owned in self._owned_parts(path, ext):
         owned.unlink()
     start_time = time.monotonic()
