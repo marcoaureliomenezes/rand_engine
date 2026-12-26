@@ -356,11 +356,11 @@ MIXED_THEN_LARGE = (_mixed_rows, lambda i: None if i % 3 == 0 else LARGE + i)
 # csv and parquet take no mixed column with or without a budget
 CHANGING = [(fmt, *ALL_NULL_THEN_INT) for fmt in ("csv", "json", "parquet", "sqlite", "stream")] + [
   (fmt, *MIXED_THEN_LARGE) for fmt in ("json", "sqlite", "stream")
-]
+] + [("sqlite", lambda i: None, lambda i: "t")]  # the first chunk cannot know the declared type
 
 
 @pytest.mark.parametrize("fmt, head, tail", CHANGING, ids=[
-  f"{fmt}-{'mixed_then_large' if head is _mixed_rows else 'all_null_then_int'}" for fmt, head, _ in CHANGING
+  f"{fmt}-{'mixed_then_large' if head is _mixed_rows else 'all_null_then_text' if tail(0) == 't' else 'all_null_then_int'}" for fmt, head, tail in CHANGING
 ])
 def test_a_chunk_that_would_change_a_value_is_refused_and_the_destination_stays(fmt, head, tail, tmp_path):
   path = str(tmp_path / {"sqlite": "out.db", "stream": "out"}.get(fmt, f"out.{fmt}"))
@@ -375,6 +375,14 @@ def test_a_chunk_that_would_change_a_value_is_refused_and_the_destination_stays(
   else:
     assert (tmp_path / os.path.basename(path)).read_bytes() == before
     assert list(tmp_path.iterdir()) == [tmp_path / os.path.basename(path)]
+
+
+def test_an_append_to_a_sqlite_table_takes_an_all_null_first_chunk(tmp_path):
+  for name, budget in (("chunked.db", "151MB"), ("none.db", None)):
+    _save("sqlite", lambda i: "t", lambda i: "t", str(tmp_path / name), max_memory=None)
+    generator = _generator(rows=100_001, max_memory=budget).transformers(_by_row(lambda i: None, lambda i: "t"))
+    generator.write.format("sqlite").option("table", "t").mode("append").save(str(tmp_path / name))
+  assert _sql(tmp_path / "chunked.db") == _sql(tmp_path / "none.db")
 
 
 @pytest.mark.parametrize("tail", [

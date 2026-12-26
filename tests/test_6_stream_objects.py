@@ -403,3 +403,35 @@ def test_stream_dict_gives_a_transformer_made_column_one_value_type_across_micro
   records = list(islice(stream, 4))
   assert [type(r["t"]) for r in records] == [str] * 4
   assert len({type(r["n"]) for r in records}) == 1
+
+
+def _budget_records(value, count, max_memory):
+  """Return ``count`` values of ``stream_dict`` in microbatches of 100001 rows, row ``i`` of the stream holding ``value(i)``."""
+  seen = [0]
+
+  def fill(df):
+    start, seen[0] = seen[0], seen[0] + len(df)
+    return df.assign(x=pd.Series([value(i) for i in range(start, seen[0])], index=df.index))
+
+  spec = {"x": {"method": "integer", "min": 0, "max": 9, "int_type": "int64"}}
+  stream = DataGenerator(spec, seed=1, max_memory=max_memory).size(100_001).transformers([fill]).stream_dict()
+  return [(type(record["x"]), record["x"]) for record in islice(stream, count)]
+
+
+@pytest.mark.parametrize("value", [
+  lambda i: None if i < 55_000 else 2**60 + i,
+  lambda i: None if i % 3 == 0 else 2**60 + i if i >= 55_000 or i % 50 else "s",
+], ids=["all_null_then_int", "mixed_then_large"])
+def test_stream_dict_refuses_the_chunk_that_would_change_a_value(value):
+  with pytest.raises(RandEngineError) as error:
+    _budget_records(value, 100_001, "151MB")
+  assert str(error.value) == "column 'x' changes type between chunks; max_memory=None judges the whole column in one frame"
+
+
+@pytest.mark.parametrize("value, count", [
+  (lambda i: None if i % 3 == 0 else 2**60 + i if i % 50 else "s", 100_001),
+  (lambda i: None if i < 100_001 else 2**60 + i, 200_002),
+], ids=["mixed_in_every_chunk", "one_type_per_microbatch"])
+def test_stream_dict_above_the_budget_gives_the_values_and_types_of_no_budget(value, count):
+  assert _budget_records(value, count, "151MB") == _budget_records(value, count, None)
+
