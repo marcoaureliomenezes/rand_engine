@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.file_handlers._memory import chunk_rows
-from rand_engine.file_handlers.file_handler import FileHandler, _native_as_text
+from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, FileHandler, _native_as_text, chunk_check
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -186,7 +186,7 @@ class FileBatchWriter(FileWriter):
     cls._sqlite_insert(database, table, first[0], first[2])
     for columns, types, rows in rest:
       if not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
-        raise RandEngineError("sqlite batches differ in schema; max_memory=None writes one frame")
+        raise RandEngineError(f"sqlite batches differ in schema; {ONE_FRAME_ADVICE}")
       cls._sqlite_insert(database, table, columns, rows)
 
 
@@ -203,9 +203,9 @@ class FileBatchWriter(FileWriter):
     step = chunk_rows(total, row_bytes, "sqlite", self.max_memory)
 
     def frames():
-      offset = 0
+      check, offset = chunk_check(), 0
       for size in list(self._batches(total, step)) or [0]:
-        yield self._sqlite_frame(_native_as_text(batch(size, offset)))
+        yield self._sqlite_frame(_native_as_text(check(batch(size, offset))))
         offset += size
 
     chunks = frames()
@@ -228,8 +228,8 @@ class FileBatchWriter(FileWriter):
           self._sqlite_fill(database, table, first, chunks)
           database.commit()
       except BaseException:
-        if not destination_existed:
-          destination.resolve().unlink(missing_ok=True)
+        if not destination_existed and destination.is_file():
+          destination.resolve().unlink()
         raise
       if not destination_existed and not destination.exists():
         raise RandEngineError("sqlite append did not create its destination")
@@ -272,6 +272,7 @@ class FileBatchWriter(FileWriter):
     *,
     append_from: Path | None = None,
     expected_schema: pa.Schema | None = None,
+    by_budget: bool = True,
   ):
     return FileHandler.open_session(
       self.write_format,
@@ -279,6 +280,7 @@ class FileBatchWriter(FileWriter):
       options,
       append_from=str(append_from) if append_from is not None else None,
       expected_schema=expected_schema,
+      by_budget=by_budget,
     )
 
 
@@ -310,17 +312,10 @@ class FileBatchWriter(FileWriter):
         options,
         append_from=single_append_from if single else None,
         expected_schema=expected_schema,
+        by_budget=not batch_limit,
       ) as session:
         for batch_size in self._batches(file_size, limit):
-          frame = batch(batch_size, offset)
-          later_chunk = not batch_limit and session.schema is not None
-          try:
-            session.write(frame, catalog_def)
-          except RandEngineError as error:
-            if not later_chunk:
-              raise
-            raise RandEngineError(f"{error}; max_memory=None writes one frame") from error
-          del frame
+          session.write(batch(batch_size, offset), catalog_def)
           offset += batch_size
           if batch_limit is not None and session.schema is None:
             raise RandEngineError("schema is indeterminate when row batching is enabled")
@@ -365,7 +360,7 @@ class FileBatchWriter(FileWriter):
         If the destination has the wrong shape, checked before anything is written: ``numFiles`` onto a regular file, or a single-file save onto a folder.
         If a csv or parquet column mixes types; or, appending, a parquet schema differs from the file's, or a zip output does not hold exactly one file.
         If, with ``maxRowsPerBatch``, two batches of one output differ in schema (within a file or across its ``numFiles`` parts), or a json batch's column mixes types (its schema is indeterminate).
-        A schema or type refusal of a later chunk that ``max_memory`` cut ends with ``max_memory=None writes one frame``.
+        If a chunk that ``max_memory`` cut would change a value, or a later one is refused for its schema or type; the message ends with ``max_memory=None judges the whole column in one frame``.
 
     Examples
     --------

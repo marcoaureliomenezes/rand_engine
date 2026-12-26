@@ -33,6 +33,50 @@ def _zip_read(path: str):
       yield member
 
 
+ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
+
+
+def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
+  """
+  Return ``check(frame)`` for the successive frames of one output cut by the memory budget: it returns the frame.
+
+  Raises ``RandEngineError`` when writing the frames apart would change a value: a column's dtype kind differs from
+  an earlier frame's and the whole column would not be an object one (holding text or bool beside integers or
+  nulls), or a column of integers is all null in a frame.
+  """
+  seen = {}
+
+  def check(frame: PDDataFrame) -> PDDataFrame:
+    for name, column in frame.items():
+      kinds = seen.setdefault(name, set())
+      kinds.add("null" if column.dtype.kind == "O" and column.isna().all() else column.dtype.kind)
+      typed = kinds - {"null"}
+      per_value = typed & {"O", "b"} and typed <= {"O", "b", "i", "u"}
+      if not per_value and (len(typed) > 1 or "null" in kinds and typed & {"i", "u"}):
+        raise RandEngineError(f"column '{name}' changes type between chunks; {ONE_FRAME_ADVICE}")
+    return frame
+
+  return check
+
+
+def _budget_write(write: Callable) -> Callable:
+  """Wrap a session's ``write`` for frames the budget cut: each passes ``chunk_check``; a later frame's refusal names the advice."""
+  check, later = chunk_check(), False
+
+  def checked(frame, catalog_def=None) -> None:
+    nonlocal later
+    check(frame)
+    try:
+      write(frame, catalog_def)
+    except RandEngineError as error:
+      if not later:
+        raise
+      raise RandEngineError(f"{error}; {ONE_FRAME_ADVICE}") from error
+    later = True
+
+  return checked
+
+
 _OUTPUT_OPENERS = {
   None: lambda path: open(path, "wb"),
   "gzip": lambda path: gzip.open(path, "wb"),
@@ -396,8 +440,12 @@ def _session(format: str):
 class FileHandler:
 
   @staticmethod
-  def open_session(format: str, path: str, options: dict, *, append_from=None, expected_schema=None):
-    return _session(format)(path, dict(options), append_from=append_from, expected_schema=expected_schema)
+  def open_session(format: str, path: str, options: dict, *, append_from=None, expected_schema=None, by_budget=True):
+    """Open a ``format`` writer; ``by_budget`` says that successive writes are chunks the memory budget cut."""
+    session = _session(format)(path, dict(options), append_from=append_from, expected_schema=expected_schema)
+    if by_budget:
+      session.write = _budget_write(session.write)
+    return session
 
   @staticmethod
   def to_file(format: str, dataframe: Callable, full_path: str, write_options: dict, writer_keys: tuple = ()) -> Callable:
