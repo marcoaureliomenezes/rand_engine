@@ -25,7 +25,7 @@ assert df["age"].between(18, 80).all()
 
 | Call | Does |
 |---|---|
-| `DataGenerator(spec, seed=None)` | validates the spec and generates one row of each column at once (`SpecValidationError`); owns one `np.random.default_rng(seed)` |
+| `DataGenerator(spec, seed=None, max_memory="1GB")` | validates the spec and generates one row of each column at once (`SpecValidationError`); owns one `np.random.default_rng(seed)`; `max_memory` is the [memory budget](#memory-budget) |
 | `.size(n)` | rows per `get_df`, total rows in one batch `write`, or rows per stream microbatch; `n` may be a callable returning an int |
 | `.transformers([f, ...])` | functions `DataFrame -> DataFrame`, applied in order after generation |
 | `.get_df()` | one DataFrame of `size` rows |
@@ -117,7 +117,7 @@ engines, naming the supported set. A repeated directive is accepted and each occ
 
 A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails validation, naming the column.
 
-`date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of its larger bound at that `scale`, and never less than `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, `max` 0.05 at `scale` 2 gives `decimal128(2, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
+`date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of the bound of larger magnitude at that `scale`, and never less than `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, `max` 0.05 at `scale` 2 gives `decimal128(2, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
 
 CSV, JSON lines, SQLite and `stream_dict` write one text form for them: `2024-01-02` for a `date`, `2024-01-02T03:04:05Z` for a `timestamp`, and `12.30` for a `decimal` at `scale` 2. Parquet keeps the native types.
 
@@ -295,12 +295,62 @@ else:
     raise AssertionError("expected SpecValidationError")
 ```
 
+## Memory budget
+
+<!-- derived-from: data-generator sha256:59bf93827df7 -->
+
+`max_memory` bounds the estimated peak memory of the whole process, the interpreter's baseline
+of about 150 MB included. Its default is `"1GB"`; it takes a positive number of bytes, a text such
+as `"512MB"` or `"2GB"` (decimal units), or `None` for no budget. It is an estimate, not a limit the
+system enforces. A budget under about 150 MB is exceeded by the estimate alone.
+
+```python
+from rand_engine import DataGenerator
+
+spec = {"user_id": {"method": "digit_string", "length": 8}, "age": {"method": "integer", "min": 18, "max": 80}}
+plan = DataGenerator(spec, seed=1).size(3_000_000).plan("parquet")
+assert set(plan) == {"rows", "row_bytes", "chunk_rows", "chunks", "peak_bytes"}
+```
+
+`plan(format, max_memory)` returns `rows`, `row_bytes` (the bytes of one row, from a 100-row sample),
+`chunk_rows`, `chunks` and `peak_bytes` (the estimated peak of one chunk). Its `format` is `"get_df"`,
+`"parquet"`, `"csv"`, `"json"`, `"sqlite"` or `"stream_dict"`; any other value raises `RandEngineError`.
+
+- `get_df` refuses a size whose estimate is above `max_memory`, with a `RandEngineError` that gives
+  the rows, the estimate and the budget; the fix is a smaller `size`, a larger budget or `None`, or `write`:
+
+```python
+from rand_engine.validators.exceptions import RandEngineError
+
+try:
+    DataGenerator(spec, seed=1).size(50_000_000).get_df()
+except RandEngineError as error:
+    assert "max_memory" in str(error)
+else:
+    raise AssertionError("expected RandEngineError")
+```
+
+- `write`, `writeStream` and `stream_dict` cut what does not fit into chunks; where that starts, and
+  what a chunk changes, is in [Writing files](3_WRITING_FILES.md#memory-budget-and-chunks).
+- Above 100,000 rows the estimate calls each `apply` function on 100 extra rows, once per file part
+  and once per stream microbatch. A stateful `apply` sees those rows, so its values change once
+  against 0.8. `max_memory=None` skips the estimate.
+- A lone `int8` or `uint8` column peaks at about 3.6 to 3.7 bytes per row while it is drawn, and an `int16`
+  column at about 4.6, above the process baseline in a 10-million-row probe; `get_df`'s estimate for `int8` is 2 bytes per row.
+- A budget near or under about 150 MB generates in 1,000-row chunks, which is slow: 200,000 rows of a
+  ten-column mix of integers, floats, text and dates, written as CSV, took 0.82 s at `"100MB"` and
+  0.14 s with `None`.
+
 ## Streaming dicts
 
 <!-- derived-from: data-generator sha256:59bf93827df7 -->
 
 `stream_dict` never ends: it generates `size` rows per microbatch, converts datetime columns to
-strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself.
+strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself. A microbatch
+above `max_memory` is generated in chunks, as [Writing files](3_WRITING_FILES.md#memory-budget-and-chunks) describes.
+
+A rate must be positive: zero, a negative number, `nan`, `inf`, or a `min_throughput` above
+`max_throughput` raises `RandEngineError` on the first `next()`.
 
 After that unchanged normalization, every microbatch uses pandas records, preserving public
 Python values for scalar, nested, mixed, custom and extension values, and non-string labels.

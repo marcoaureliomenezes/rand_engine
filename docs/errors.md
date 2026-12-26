@@ -113,6 +113,20 @@ The same spec can be refused by one engine and accepted by the other.
 - A `null_rate`, `anomaly_rate`, `anomaly_values` or `apply` that a key column cannot carry (an `fk`'s `null_rate` is the exception below) is `unknown_param` on both engines. NumPy reports `pk takes no null_rate`, with the fix `change null_rate`; Spark reports `pk takes no null_rate on Spark`, with the fix `remove null_rate`.
 - An `fk` takes `null_rate` on `DataGenerator.from_dataset`, which NumPy accepts; Spark refuses it as `fk takes no null_rate on Spark`, with the fix `use DataGenerator.from_dataset for null_rate`. Its anomaly keys are refused on both engines.
 
+## Memory budget and rate errors
+
+These are `RandEngineError` messages, not spec codes; each has a `fix` attribute. The
+[memory budget](1_DATA_GENERATOR.md#memory-budget) raises them:
+
+- A `max_memory` that is not `None`, a positive number of bytes or a text such as `"512MB"`:
+  `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`.
+- `get_df` above the budget: `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`.
+- A `plan` format that is not documented: `plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'avro'`.
+- A `stream_dict` rate that is not a positive number, or a minimum above the maximum:
+  `min_throughput and max_throughput must be positive records per second with min <= max, got 0 and 10`.
+- A SQLite table whose chunks would declare other types: `sqlite batches differ in schema; max_memory=None judges the whole column in one frame`.
+  A save whose column type changes between chunks ends with the same advice, `max_memory=None judges the whole column in one frame`.
+
 ## The JSON Schema
 
 The packaged JSON Schema, `randspec.schema.json` in the `rand_engine` package, is for
