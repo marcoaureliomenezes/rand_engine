@@ -76,9 +76,13 @@ def test_chunk_rows_samples_nothing_at_or_below_100000_rows():
 def test_get_df_above_the_budget_raises_with_the_estimate_and_the_advice():
   with pytest.raises(RandEngineError) as error:
     _generator(max_memory="151MB").get_df()
-  advice = "lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks"
+  advice = "generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks"
   assert str(error.value) == f"get_df of 200,000 rows needs about 153 MB, above max_memory 151 MB; {advice}"
   assert error.value.fix == advice
+  dataset = {"tables": {"t": {"rows": 200_000, "columns": {"id": {"method": "pk"}}}}}
+  with pytest.raises(RandEngineError) as error:
+    DataGenerator.from_dataset(dataset, "t", seed=1, max_memory="151MB").get_df()
+  assert str(error.value).endswith(f"above max_memory 151 MB; {advice}")
 
 
 def test_a_refused_get_df_samples_the_row_size_once():
