@@ -78,7 +78,7 @@ def test_no_run_is_only_the_kafka_producer():
   infos = {info for doc in DOCS.glob("*.md") for info, _ in python_blocks(doc)}
   assert infos <= {"python", "python no-run"}
   no_run = {(doc.name, body) for doc in DOCS.glob("*.md") for info, body in python_blocks(doc) if info == "python no-run"}
-  assert {name for name, _ in no_run} == {"5_RECIPES.md"}
+  assert {name for name, _ in no_run} == {"recipes.md"}
   assert all("from kafka import" in body for _, body in no_run)
   skill = python_blocks(SKILL)
   assert {info for info, _ in skill} <= {"python", "python no-run"}
@@ -186,23 +186,38 @@ def test_agent_context_is_linked_from_every_agent_onboarding_authority():
   assert set(CASES) == RUNNABLE_SLUGS | {"agent"}
 
 
-def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
-  """Every README `python` block runs, in order, in one namespace; only {python, python no-run} fences."""
-  blocks = python_blocks(ROOT / "README.md")
-  assert {info for info, _ in blocks} <= {"python", "python no-run"}
+def printed_and_shown(path, tmp_path, monkeypatch) -> tuple[list, list]:
+  """Run a page's `python` blocks in one namespace; per block, the `text` fence after it (or None) and what it printed."""
   monkeypatch.chdir(tmp_path)
-  fences = re.findall(r"^```([^\n]*)\n(.*?)^```", (ROOT / "README.md").read_text(encoding="utf-8"), re.M | re.S)
-  namespace = {"__name__": "__readme__"}
+  fences = re.findall(r"^```([^\n]*)\n(.*?)^```", path.read_text(encoding="utf-8"), re.M | re.S)
+  namespace = {"__name__": f"__{path.stem.lower()}__"}
   printed, shown = [], []
   for k, (info, body) in enumerate(fences):
     if info != "python":
       continue
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-      exec(compile(body, f"README.md[{k}]", "exec"), namespace)
+      exec(compile(body, f"{path.name}[{k}]", "exec"), namespace)
     printed.append(out.getvalue())
     shown.append(fences[k + 1][1] if k + 1 < len(fences) and fences[k + 1][0] == "text" else None)
+  return shown, printed
+
+
+def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
+  """Every README `python` block runs, in order, in one namespace; only {python, python no-run} fences."""
+  blocks = python_blocks(ROOT / "README.md")
+  assert {info for info, _ in blocks} <= {"python", "python no-run"}
+  shown, printed = printed_and_shown(ROOT / "README.md", tmp_path, monkeypatch)
   assert [t.removesuffix("\n") if t is not None else t for t in shown] == [o.removesuffix("\n") for o in printed]
+
+
+@pytest.mark.parametrize("name", ["errors.md", "compatibility.md", "gallery.md"])
+def test_page_output_is_what_the_code_prints(name, tmp_path, monkeypatch):
+  """Each block of the page that prints is followed by a `text` fence holding exactly that output."""
+  shown, printed = printed_and_shown(DOCS / name, tmp_path, monkeypatch)
+  pairs = [(t, o) for t, o in zip(shown, printed) if o]
+  assert pairs
+  assert [t.removesuffix("\n") if t is not None else t for t, _ in pairs] == [o.removesuffix("\n") for _, o in pairs]
 
 
 @pytest.mark.parametrize("name", ["README.md", "rand_engine/llms.txt"])
@@ -286,23 +301,23 @@ def test_skill_blocks_build_relations_and_write_through_a_sink(tmp_path, monkeyp
 
 
 def test_data_generator_doc_runs_every_new_method_and_modifier(tmp_path, monkeypatch):
-  """1_DATA_GENERATOR.md builds a generator with each 0.7.0 method and modifier (blocks run at light sizes)."""
-  columns = [c for spec, _ in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch) for c in spec.values()]
+  """data-generator.md builds a generator with each 0.7.0 method and modifier (blocks run at light sizes)."""
+  columns = [c for spec, _ in documented_specs("data-generator.md", tmp_path, monkeypatch) for c in spec.values()]
   assert NEW_METHODS - {c["method"] for c in columns} == set()
   assert MODIFIERS - {key for c in columns for key in c} == set()
 
 
 def test_data_generator_doc_shows_modifier_and_negative_decimals_refusals(tmp_path, monkeypatch):
   """The guide's executed blocks refuse a modifier on pk and on a multi-column map, and negative decimals on exponential or lognormal."""
-  refused = [c for spec, raised in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch) if raised for c in spec.values()]
+  refused = [c for spec, raised in documented_specs("data-generator.md", tmp_path, monkeypatch) if raised for c in spec.values()]
   modified = {c["method"] for c in refused if "null_rate" in c or "anomaly_rate" in c}
   assert "pk" in modified and modified & {"choice_map", "weighted_choice_map", "choice_levels"}
   assert {c["method"] for c in refused if c.get("decimals", 0) < 0} & {"exponential", "lognormal"}
 
 
 def test_spark_doc_runs_the_refusal_of_new_methods():
-  """2_SPARK_GENERATOR.md shows (in an executed block) SparkGenerator refusing a 0.7.0 method and pointing at DataGenerator."""
-  code = block_text("2_SPARK_GENERATOR.md")
+  """spark-generator.md shows (in an executed block) SparkGenerator refusing a 0.7.0 method and pointing at DataGenerator."""
+  code = block_text("spark-generator.md")
   assert "SpecValidationError" in code and "DataGenerator" in code
   assert any(method in code for method in NEW_METHODS - {"constant"})
 
@@ -313,10 +328,10 @@ def test_spark_method_inventory_matches_live_validation():
 
   match = re.search(
       r"^\| Method \| Spark \|\n\|[-| ]+\n((?:\|.*\n)+)",
-      _text(DOCS / "2_SPARK_GENERATOR.md"),
+      _text(DOCS / "spark-generator.md"),
       re.M,
   )
-  assert match is not None, "2_SPARK_GENERATOR.md: no Method | Spark table"
+  assert match is not None, "spark-generator.md: no Method | Spark table"
   table = match.group(1)
   rows = {
       method: cells[-1]
@@ -354,7 +369,7 @@ def test_data_generator_doc_executes_digit_string_boundaries(tmp_path, monkeypat
   """The pandas guide executes both accepted and refused digit_string lengths."""
   outcomes = {
       column["length"]: refused
-      for spec, refused in documented_specs("1_DATA_GENERATOR.md", tmp_path, monkeypatch)
+      for spec, refused in documented_specs("data-generator.md", tmp_path, monkeypatch)
       for column in spec.values()
       if column["method"] == "digit_string"
   }
@@ -367,7 +382,7 @@ def test_spark_doc_executes_integer_boundaries(tmp_path, monkeypatch, spark_sess
   """The Spark guide executes its exact digit, carrier and width partitions."""
   outcomes = [
       (column, refused)
-      for spec, refused in documented_spark_specs("2_SPARK_GENERATOR.md", tmp_path, monkeypatch)
+      for spec, refused in documented_spark_specs("spark-generator.md", tmp_path, monkeypatch)
       for column in spec.values()
   ]
   assert {
@@ -392,7 +407,7 @@ def test_spark_doc_refuses_the_four_correlated_methods(tmp_path, monkeypatch, sp
   """The Spark guide's executed block shows SparkGenerator refusing each correlated method."""
   refused = {
       column["method"]
-      for spec, raised in documented_spark_specs("2_SPARK_GENERATOR.md", tmp_path, monkeypatch)
+      for spec, raised in documented_spark_specs("spark-generator.md", tmp_path, monkeypatch)
       if raised
       for column in spec.values()
   }
@@ -433,7 +448,7 @@ def documented_builder_calls(tmp_path, monkeypatch):
 
   monkeypatch.setattr(RandSpecs, "faker_pool", record_faker)
   monkeypatch.setattr(RandSpecs, "from_schema", record_schema)
-  run_python_blocks(DOCS / "5_RECIPES.md", tmp_path, monkeypatch)
+  run_python_blocks(DOCS / "recipes.md", tmp_path, monkeypatch)
   return calls
 
 
@@ -495,7 +510,7 @@ def test_recipes_render_the_current_common_and_advanced_factory_surfaces():
   common = factories(CommonRandSpecs) - {"faker_pool", "from_schema"}
   advanced = factories(AdvancedRandSpecs)
   assert len(common) == len(advanced) == 10
-  assert set(_directives(DOCS / "5_RECIPES.md")) >= {
+  assert set(_directives(DOCS / "recipes.md")) >= {
       f"{CommonRandSpecs.__module__}.{CommonRandSpecs.__qualname__}",
       f"{AdvancedRandSpecs.__module__}.{AdvancedRandSpecs.__qualname__}",
   }
@@ -503,11 +518,11 @@ def test_recipes_render_the_current_common_and_advanced_factory_surfaces():
 
 @pytest.mark.parametrize("relative_staging", [False, True], ids=["absolute-staging", "relative-staging"])
 def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative_staging):
-  """3_WRITING_FILES.md executes maxRowsPerBatch and mode("append") (new parts beside the old ones)."""
+  """writing-files.md executes maxRowsPerBatch and mode("append") (new parts beside the old ones)."""
   from rand_engine.file_handlers._writer_batch import FileBatchWriter
   from rand_engine.file_handlers._writer_stream import FileStreamWriter
 
-  code = block_text("3_WRITING_FILES.md")
+  code = block_text("writing-files.md")
   assert "maxRowsPerBatch" in code and 'mode("append")' in code
 
   batch, stream, stream_attempts, staged = [], [], [], []
@@ -536,7 +551,7 @@ def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative
   monkeypatch.setattr(FileStreamWriter, "start", record_start)
   monkeypatch.setattr(FileBatchWriter, "_stage_files", record_stage)
   monkeypatch.setattr(tempfile, "mkdtemp", return_requested_staging_shape)
-  run_python_blocks(DOCS / "3_WRITING_FILES.md", tmp_path, monkeypatch)
+  run_python_blocks(DOCS / "writing-files.md", tmp_path, monkeypatch)
 
   assert {format for format, _, _, _ in batch} == {"csv", "json", "parquet", "sqlite"}
   assert {mode for _, mode, _, _ in batch} == {"append", "overwrite"}
@@ -560,9 +575,9 @@ def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative
 
 def _writer_option_table() -> dict[str, str]:
   """The writing guide's format and writer option rows."""
-  text = _text(DOCS / "3_WRITING_FILES.md")
+  text = _text(DOCS / "writing-files.md")
   match = re.search(r"^\| Format \| Options \|\n\|[-| ]+\n((?:\|.*\n)+)", text, re.M)
-  assert match is not None, "3_WRITING_FILES.md: no Format | Options table"
+  assert match is not None, "writing-files.md: no Format | Options table"
   table = match.group(1)
   return {cells[0].replace("`", ""): cells[1] for row in table.splitlines()
           for cells in [[cell.strip() for cell in row.strip("|").split("|")]]}
@@ -588,7 +603,7 @@ def test_writing_doc_inventory_matches_the_accepted_writer_options():
 def test_key_guides_execute_the_event_time_fk_mapping_and_zero_eligible_refusal(tmp_path, monkeypatch):
   """The human and agent key examples execute valid and zero-eligible event-time foreign keys."""
   required = {"born_before", "parent_start", "parent_rate", "child_start", "child_rate"}
-  for guide in (DOCS / "4_CONSTRAINTS.md", SKILL):
+  for guide in (DOCS / "keys.md", SKILL):
     guide_tmp = tmp_path / guide.stem
     guide_tmp.mkdir()
     namespace = run_python_blocks(guide, guide_tmp, monkeypatch)
@@ -603,16 +618,16 @@ def test_key_guides_execute_the_event_time_fk_mapping_and_zero_eligible_refusal(
 
 def test_stream_guidance_executes_scalar_and_nested_records(tmp_path, monkeypatch):
   """The stream guide exposes real scalar and nested-value records from its examples."""
-  namespace = run_python_blocks(DOCS / "1_DATA_GENERATOR.md", tmp_path, monkeypatch)
+  namespace = run_python_blocks(DOCS / "data-generator.md", tmp_path, monkeypatch)
   assert namespace["scalar_records"] and namespace["nested_records"]
   assert all(isinstance(record, dict) for record in namespace["scalar_records"])
   assert any(any(isinstance(value, (dict, list, tuple)) for value in record.values())
              for record in namespace["nested_records"])
 
 
-def test_comparison_route_is_sourced_and_marks_benchmarks_as_internal_only():
-  """The capability comparison has primary sources and does not present rand-engine measurements as competitor timings."""
-  page = DOCS / "comparison.md"
+def test_why_page_is_sourced_and_links_the_benchmark_page():
+  """The Why page cites primary sources, links the measured page, and is in the navigation and llms.txt."""
+  page = DOCS / "why.md"
   text = _text(page)
   urls = set(re.findall(r"https://[^)\s]+", text))
   assert {
@@ -622,16 +637,15 @@ def test_comparison_route_is_sourced_and_marks_benchmarks_as_internal_only():
   } <= urls
   links = LINK.findall(text)
   assert "BENCHMARKS.md" in links
-  assert any("benchmarks/speed.py" in link for link in links)
   nav = _text(ROOT / "mkdocs.yml")
   llms = _text(ROOT / "rand_engine" / "llms.txt")
-  assert "comparison.md" in nav
-  assert f"{SITE}comparison/" in llms
+  assert "why.md" in nav
+  assert f"{SITE}why/" in llms
 
 
 def test_recipes_run_the_helpers():
-  """5_RECIPES.md builds specs with RandSpecs.faker_pool and RandSpecs.from_schema."""
-  code = block_text("5_RECIPES.md")
+  """recipes.md builds specs with RandSpecs.faker_pool and RandSpecs.from_schema."""
+  code = block_text("recipes.md")
   assert "faker_pool(" in code and "from_schema(" in code
 
 
@@ -775,7 +789,7 @@ def test_returned_writer_reference_resolves_the_live_class_and_callable_inventor
     "rand_engine.file_handlers._writer_stream.FileStreamWriter": {"format", "mode", "option", "options", "trigger", "start"},
   }
   assert _writer_reference_surface() == expected
-  assert _directives(DOCS / "3_WRITING_FILES.md") == list(expected)
+  assert _directives(DOCS / "writing-files.md") == list(expected)
 
 
 def test_error_reference_resolves_the_caller_facing_family():
@@ -805,15 +819,51 @@ def test_the_retired_public_names_are_gone():
 def test_reference_navigation_exposes_the_main_writer_and_error_destinations():
   """The docs navigation links to the main API and to separate returned-writer and error references."""
   nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-  assert [path for path in ("reference.md", "3_WRITING_FILES.md", "errors.md") if path not in nav] == []
+  assert [path for path in ("reference.md", "writing-files.md", "errors.md") if path not in nav] == []
   reference = re.search(r"^  - Reference:\n((?:^      - .+\n)+)", nav, re.M)
   assert reference is not None, "mkdocs.yml: no Reference nav block"
   children = re.findall(r"^      - (.*): (.*)$", reference.group(1), re.M)
   assert children == [
     ("Main API", "reference.md"),
-    ("Returned writers", "3_WRITING_FILES.md"),
+    ("Methods", "methods.md"),
+    ("Returned writers", "writing-files.md"),
     ("Errors", "errors.md"),
   ]
+
+
+def test_methods_page_has_one_section_per_catalog_method():
+  """methods.md holds one `## `name`` section per catalog method, in catalog order."""
+  from rand_engine.validators.catalog import METHOD_CATALOG
+
+  headings = re.findall(r"^## `(\w+)`$", (DOCS / "methods.md").read_text(encoding="utf-8"), re.M)
+  assert headings == list(METHOD_CATALOG)
+
+
+PUBLISHED_URLS = ["", "1_DATA_GENERATOR/", "2_SPARK_GENERATOR/", "3_WRITING_FILES/", "4_CONSTRAINTS/", "5_RECIPES/",
+                  "BENCHMARKS/", "comparison/", "compatibility/", "errors/", "explanation/", "getting-started/",
+                  "reference/", "tutorials/databricks/", "tutorials/faker/", "tutorials/kafka/", "tutorials/lake/",
+                  "tutorials/test-data/"]
+RENAMED = {"1_DATA_GENERATOR": "data-generator", "2_SPARK_GENERATOR": "spark-generator", "3_WRITING_FILES": "writing-files",
+           "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes", "comparison": "why"}
+
+
+def test_every_published_url_still_answers():
+  """Each URL the site has published is the Home, a page of docs/ or a redirect whose target is a page of docs/."""
+  nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+  block = re.search(r"^      redirect_maps:\n((?:^        \S+: \S+\n)+)", nav, re.M)
+  assert block is not None, "mkdocs.yml: no redirect_maps"
+  redirects = dict(re.findall(r"^        (\S+): (\S+)$", block.group(1), re.M))
+  pages = [url.removesuffix("/") + ".md" for url in PUBLISHED_URLS if url]
+  assert [page for page in pages if not (DOCS / page).is_file() and page not in redirects] == []
+  assert [target for target in redirects.values() if not (DOCS / target).is_file()] == []
+
+
+def test_docs_preparation_serves_every_renamed_page_under_its_old_raw_name(tmp_path):
+  """The published raw files hold, under each old name, the text of the page that replaced it."""
+  _, public_root = _prepare_docs(tmp_path)
+  served = public_root / "docs"
+  assert [old for old, new in RENAMED.items()
+          if not (served / f"{old}.md").is_file() or (served / f"{old}.md").read_bytes() != (DOCS / f"{new}.md").read_bytes()] == []
 
 
 def test_docstrings_of_this_file_carry_no_ac_id():
@@ -903,11 +953,11 @@ def test_llms_points_agents_at_the_api_writer_error_builder_domain_and_case_dest
   links = set(LINK.findall(_text(ROOT / "rand_engine" / "llms.txt")))
   assert {
       f"{SITE}reference/",
-      f"{SITE}3_WRITING_FILES/",
+      f"{SITE}writing-files/",
       f"{SITE}errors/",
-      f"{SITE}5_RECIPES/",
-      f"{SITE}1_DATA_GENERATOR/",
-      f"{SITE}2_SPARK_GENERATOR/",
+      f"{SITE}recipes/",
+      f"{SITE}data-generator/",
+      f"{SITE}spark-generator/",
   } <= links
   cases = runnable_cases()
   assert set(cases) == RUNNABLE_SLUGS
@@ -1001,7 +1051,7 @@ def test_docs_site_preparation_works_without_tomllib_or_tomli(tmp_path):
 
 
 def test_compatibility_docs_state_the_supported_bounds():
-  """compatibility.md and 2_SPARK_GENERATOR.md state the Python range, the dependency bounds, the Spark legs and the refused methods."""
+  """compatibility.md and spark-generator.md state the Python range, the dependency bounds, the Spark legs and the refused methods."""
   words = lambda path: " ".join(_text(path).split())
   page = words(DOCS / "compatibility.md")
   for expected in [
@@ -1011,7 +1061,7 @@ def test_compatibility_docs_state_the_supported_bounds():
       "`choice_map`, `weighted_choice_map`, `choice_levels`, and `compose` are refused"]:
     assert expected in page
   assert "Python 3.10" not in page
-  spark = words(DOCS / "2_SPARK_GENERATOR.md")
+  spark = words(DOCS / "spark-generator.md")
   assert "Python 3.11–3.14" in spark and "Python 3.10" not in spark
 
 
@@ -1029,7 +1079,7 @@ def test_docs_workflow_deploys_pages_from_master_only():
 
 
 SPEED_SCAN = ["README.md", "rand_engine/llms.txt", "rand_engine/cli.py", "rand_engine/cases/faker.py.txt",
-              "docs/explanation.md", "docs/5_RECIPES.md", "docs/comparison.md", "mkdocs.yml",
+              "docs/explanation.md", "docs/recipes.md", "docs/why.md", "mkdocs.yml",
               "skills/rand-engine/SKILL.md", "pyproject.toml", "rand_engine/__init__.py", "AGENTS.md"]
 SPEED_WORDS = re.compile(r"\bfastest\b|\bvery fast\b|\bfast\b|numpy speed|\bslow\b", re.I)
 
@@ -1052,7 +1102,7 @@ def test_every_nav_page_but_home_has_its_own_search_description():
   assert match is not None, "mkdocs.yml: no site_description line"
   site = match.group(1)
   pages = nav_pages()
-  assert len(pages) == 17
+  assert len(pages) == 21
   descriptions = {}
   for page in pages:
     match = re.match(r"---\n(.*?)\n---\n", (DOCS / page).read_text(encoding="utf-8"), re.S)
@@ -1064,16 +1114,17 @@ def test_every_nav_page_but_home_has_its_own_search_description():
     assert value[0] in "\"'" or not re.search(r": | #", value), f"{page}: an unquoted description holding ': ' or ' #' is not one YAML value"
     descriptions[page] = value.strip("\"'")
   assert {page: 50 <= len(text) <= 160 for page, text in descriptions.items()} == dict.fromkeys(pages, True)
-  assert len(set(descriptions.values()) | {site}) == 18
+  assert len(set(descriptions.values()) | {site}) == 22
 
 
 GENERATOR = ROOT / "scripts" / "catalog_artifacts.py"
 SCHEMA = ROOT / "rand_engine" / "randspec.schema.json"
 MARKED = {
-    "docs/1_DATA_GENERATOR.md": "methods",
-    "docs/2_SPARK_GENERATOR.md": "spark-methods",
+    "docs/data-generator.md": "methods",
+    "docs/spark-generator.md": "spark-methods",
     "skills/rand-engine/SKILL.md": "skill-methods",
     "rand_engine/llms.txt": "grammar",
+    "docs/methods.md": "reference",
 }
 ARTIFACTS = ["rand_engine/randspec_types.py", "rand_engine/randspec.schema.json", *MARKED]
 
@@ -1140,13 +1191,13 @@ def _card_params(line: str) -> tuple[set[str], set[str]]:
 
 
 def test_generated_tables_and_card_list_every_method_once_with_the_catalog_parameters():
-  """docs/1's table, SKILL.md's table and the llms.txt card name each catalog method exactly once; each table row's required, optional and column-fields cells, and each card's parameter names, are the catalog's."""
+  """data-generator.md's table, SKILL.md's table and the llms.txt card name each catalog method exactly once; each table row's required, optional and column-fields cells, and each card's parameter names, are the catalog's."""
   from rand_engine.validators.catalog import METHOD_CATALOG
 
   expected = {name: ({p.name for p in m.params if p.required}, {p.name for p in m.params if not p.required},
                      "`cols`" if m.cols_required else "—")
               for name, m in METHOD_CATALOG.items()}
-  for path, headers in ((DOCS / "1_DATA_GENERATOR.md", HUMAN_HEADERS), (SKILL, SKILL_HEADERS)):
+  for path, headers in ((DOCS / "data-generator.md", HUMAN_HEADERS), (SKILL, SKILL_HEADERS)):
     rows = _table_rows(path, headers)
     assert sorted(cells[0].strip("`") for cells in rows) == sorted(METHOD_CATALOG), path.name
     assert {cells[0].strip("`"): (_cell_names(cells[1]), _cell_names(cells[2]), cells[3]) for cells in rows} == expected, path.name
