@@ -4,6 +4,7 @@ from decimal import Decimal
 from itertools import islice
 import time
 from types import SimpleNamespace
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -323,6 +324,18 @@ def test_stream_dict_sleep_shrinks_by_the_consumer_time_and_never_below_zero(clo
   next(stream)
   next(stream)
   assert clock.sleeps == pytest.approx([0.01, 0])
+
+
+@pytest.mark.parametrize("rate", [np.float32(10), np.float16(10)], ids=["float32", "float16"])
+def test_stream_dict_takes_a_numpy_float_rate(rate, monkeypatch):
+  sleeps = []
+  fake_time = SimpleNamespace(monotonic=time.monotonic, sleep=lambda s: (sleeps.append(s), time.sleep(s)))
+  monkeypatch.setattr(stream_handler_module, "time", fake_time)
+  with warnings.catch_warnings():
+    warnings.simplefilter("error")
+    records = list(islice(DataGenerator(_PK).size(2).stream_dict(rate), 3))
+  assert [record["id"] for record in records] == [1, 2, 3]
+  assert len(sleeps) == 1
 
 
 @pytest.mark.parametrize("low, high", [(0, 10), (-1, 1), (10, 5)])
