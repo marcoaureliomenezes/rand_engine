@@ -1,7 +1,7 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
 import re
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Self
 
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -54,7 +54,7 @@ class FileWriter:
     return [p for p in folder.iterdir() if pattern.fullmatch(p.name) and not p.is_symlink() and p.is_file()]
 
 
-  def mode(self, write_mode: str) -> Callable:
+  def mode(self, write_mode: str) -> Self:
     """
     Set the write mode of the next ``save`` or ``start``.
 
@@ -93,7 +93,7 @@ class FileWriter:
     return self
 
 
-  def format(self, format: str) :
+  def format(self, format: str) -> Self:
     """
     Set the output file format of the next ``save`` or ``start``.
 
@@ -122,7 +122,7 @@ class FileWriter:
     return self
   
 
-  def option(self, key: str, value: Any):
+  def option(self, key: str, value: Any) -> Self:
     """
     Set one write option of the next ``save`` or ``start``.
 
@@ -154,7 +154,7 @@ class FileWriter:
     return self
   
 
-  def options(self, **kwargs):
+  def options(self, **kwargs) -> Self:
     """
     Set several write options of the next ``save`` or ``start`` at once.
 

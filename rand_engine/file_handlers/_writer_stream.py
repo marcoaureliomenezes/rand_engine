@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 import time
-from typing import Generator
+from typing import Generator, Self
 import uuid
 from rand_engine.file_handlers._memory import chunk_rows
 from rand_engine.file_handlers.file_handler import FileHandler
@@ -31,7 +31,7 @@ class FileStreamWriter(FileWriter):
     self._freq = 1
   
 
-  def trigger(self, interval: float):
+  def trigger(self, interval: float) -> Self:
     """
     Set the pause between two microbatch writes of the next ``start``.
 
