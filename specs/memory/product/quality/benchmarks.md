@@ -23,13 +23,13 @@ sources:
 
 - Base and head run in separate long-lived worker processes on the same CI runner. For every comparable row, the coordinator alternates three requests per side and judges each side by its quickest sample, since runner noise only adds time; a row exceeds its limit only when every head sample is slow.
 - Untimed method-only passes record core time and peak memory after all timed rows. Throughput is reported as rows per microsecond.
-- The comparison base is the commit of the highest bare `M.m.p` release tag, the latest closed release, never a mid-release commit or a release candidate; the job summary names that tag and its commit, and a repository without such a tag fails the job. A row absent from the base, or a base failure, is reported, while a head failure is fatal.
+- The comparison base is the commit of the highest bare `M.m.p` release tag, the latest closed release, never a mid-release commit or a release candidate; the job summary names that tag and its commit, and a repository without such a tag fails the job. The base runs every row its tree can: a plain row imports only `DataGenerator` there. A row absent from the base, or a base failure, is reported with one line of the base's error, while a head failure is fatal. A base whose spec grammar differs compares only the rows both grammars spell alike.
 
 ## Delivery and gate
 
 - Pull requests to the principal or integration branch, and a manual dispatch, run stress tests and the speed benchmark in one CI job.
 - The generated Markdown is placed in the job summary and one updated pull-request comment; Markdown and JSON are uploaded as artifacts.
-- Any comparable method or sink row slower than 1.3 times its base fails the job, but the rows of the named set `EXEMPT` (`weighted_choice`, `weighted_choice_map`), which the rendered page states, until the 1.0.0 tag is the base.
+- Any comparable method or sink row slower than 1.3 times its base fails the job, but the rows of the named set `EXEMPT` (`weighted_choice`, `weighted_choice_map`), timed and reported, never gated; a run that compares no row with the base fails.
 - A modifier's overhead (its row time minus the unmodified `integer` time) may be at most 1.75 times that unmodified time for `null_rate` and 2.5 times for `anomaly_rate`; a modified column therefore costs at most 2.75 and 3.5 times the plain column. Modifier rows have no base comparison.
 
 ## Bounded cross-library observation
@@ -42,5 +42,5 @@ sources:
 ## Benchmark record
 
 - A candidate whose code touches a measured path records the CI artifact of its last measured head byte for byte as `docs/benchmarks.json` and `docs/BENCHMARKS.md`; the record commit adds only `docs/` and `tests/`, so the measured paths stay at the recorded head.
-- The committed JSON names its head and base commits; while its `note` key is present, its row keys carry the catalog's method names over the recorded numbers, not re-measured, until the next CI record replaces the file; tests check that it names the recorded commits, holds every inventory row at both sizes but the named set `UNRECORDED` of rows added since its recorded head, and passes every repo limit.
+- The committed JSON names its head and base commits; tests check that it names the recorded commits, holds every inventory row at both sizes but the named set `UNRECORDED` of rows added since its recorded head, and passes every repo limit.
 - The renderer opens `docs/BENCHMARKS.md` with its front-matter search description, and the docs site serves it as its Benchmarks page ([[documentation]]).

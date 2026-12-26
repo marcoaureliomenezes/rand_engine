@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T07:44:13Z",
+  "generated_at": "2026-12-26T13:15:32Z",
   "features": [
     {
       "rank": 1,
@@ -14,7 +14,7 @@
         "package",
         "exceptions"
       ],
-      "token_estimate": 1013,
+      "token_estimate": 1049,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -47,7 +47,7 @@
         "faker",
         "arrow"
       ],
-      "token_estimate": 591,
+      "token_estimate": 670,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -65,7 +65,7 @@
       "title": "DataGenerator",
       "area": "generation",
       "tldr": "The pandas generator builds a RandSpec or a dataset table, proves one row per column, seeds each column apart, and returns DataFrames, files or streams.",
-      "summary": "DataGenerator(spec, seed) is the pandas composition root, and DataGenerator.from_dataset(dataset, table, seed) builds one table of a dataset with the table's rows and its own seed; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, stream_dict, write and writeStream, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
+      "summary": "DataGenerator(spec, seed, max_memory) is the pandas composition root, and DataGenerator.from_dataset(dataset, table, seed, max_memory) builds one table of a dataset with the table's rows and its own seed; construction refuses a spec that validates but cannot generate one row; size, resolved by one decider, and transformers feed get_df, plan, stream_dict, write and writeStream under one memory budget, with four NumPy streams per column keyed by the seed and the column name, a fixed column-to-modifier order, continuous key offsets and one normalized pandas record path that preserves public Python values.",
       "path": "specs/memory/product/generation/data-generator.md",
       "tags": [
         "pandas",
@@ -73,7 +73,7 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 1342,
+      "token_estimate": 1847,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
@@ -103,7 +103,7 @@
         "distributions",
         "modifiers"
       ],
-      "token_estimate": 2160,
+      "token_estimate": 2199,
       "depends_on": [
         "rand-spec-grammar",
         "data-generator",
@@ -130,7 +130,7 @@
         "pyspark",
         "generator"
       ],
-      "token_estimate": 1150,
+      "token_estimate": 1168,
       "depends_on": [
         "data-generator",
         "pk-fk-constraints",
@@ -157,17 +157,17 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 2182,
+      "token_estimate": 2298,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
         "benchmarks",
         "get-started-cli",
+        "data-generator",
         "pk-fk-constraints",
         "generation-methods",
         "rand-spec-grammar",
         "spark-generator",
-        "data-generator",
         "templates-and-examples"
       ],
       "sources": [
@@ -187,7 +187,7 @@
       "slug": "get-started-cli",
       "title": "The rand-engine CLI",
       "area": "onboarding",
-      "tldr": "The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map.",
+      "tldr": "The rand-engine console script lists six starters, scaffolds one without overwriting, generates a JSON dataset's files and times writes under a memory budget.",
       "summary": "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance. generate reads a JSON document, judges it whole and writes one Parquet, CSV or JSON-lines file per table of a dataset, or one file of a column map with --rows, replacing a same-named file and deleting nothing.",
       "path": "specs/memory/product/onboarding/get-started-cli.md",
       "tags": [
@@ -197,7 +197,7 @@
         "examples",
         "generate"
       ],
-      "token_estimate": 1214,
+      "token_estimate": 1312,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -221,7 +221,7 @@
       "title": "Writers and streaming",
       "area": "output",
       "tldr": "DataGenerator writes CSV, JSON lines, Parquet or an output-only SQLite table through a Spark-style builder; file streams support the three file formats.",
-      "summary": "The batch writer distributes file output across numFiles with optional row batching, or atomically persists one generated frame to a selected SQLite table; the modes are overwrite and append only, and a folder overwrite removes only the part files the writers own. CSV and Parquet use PyArrow, JSON uses pandas, SQLite uses the standard library, every format accepts only documented options, and the text formats write date, timestamp and decimal columns in one text form.",
+      "summary": "The batch writer distributes file output across numFiles with optional row batching, or atomically persists one generated frame to a selected SQLite table; the modes are overwrite and append only, and a folder overwrite removes only the part files the writers own. CSV and Parquet use PyArrow, JSON uses pandas, SQLite uses the standard library, every format accepts only documented options, and the text formats write date, timestamp and decimal columns in one text form. Above the generator's memory budget every sink generates its output in near-equal chunks, in order, in one thread, and refuses a chunk whose type would write other values than one frame.",
       "path": "specs/memory/product/output/writers-and-streaming.md",
       "tags": [
         "writers",
@@ -232,7 +232,7 @@
         "parquet",
         "sqlite"
       ],
-      "token_estimate": 1646,
+      "token_estimate": 2306,
       "depends_on": [
         "data-generator"
       ],
@@ -286,7 +286,7 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 976,
+      "token_estimate": 991,
       "depends_on": [
         "pk-fk-constraints",
         "documentation"
@@ -344,7 +344,7 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 2341,
+      "token_estimate": 2352,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",

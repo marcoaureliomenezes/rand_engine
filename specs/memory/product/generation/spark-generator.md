@@ -11,7 +11,7 @@ sources:
 
 ## Role and use
 
-- `SparkGenerator(spark, F, spec).size(n).get_df()` builds a Spark DataFrame; PySpark is supplied by the caller and is not a runtime dependency.
+- `SparkGenerator(spark, F, random_spec, seed=None).size(n).get_df()` builds a Spark DataFrame; the generator holds the spec as `random_spec`; PySpark is supplied by the caller and is not a runtime dependency. It takes no memory budget.
 - CI runs the Spark tests on PySpark 3.5 with Python 3.11 and on PySpark 4.x with Python 3.12 to 3.14, on Linux and macOS; on Windows they run with Python 3.11 and skip with Python 3.12 or later.
 - On a constructor's generator, `.size(n)` takes a non-negative integer or a callable returning one, called once per `get_df`. `get_df()` resolves it through the decider `DataGenerator` uses: unset, or not a non-negative integer, it raises `RandEngineError` before any Spark work ([[data-generator]]); a size of 0 gives an empty frame.
 - Construction validates the spec with one call, `check(spec, "spark")`, raising `SpecValidationError` with every record; unlike `DataGenerator`, it generates no row to check it. Each column is then named `str(key)`, key columns included. An `fk` in a constructor's spec is refused (`key_rule`, fix naming `from_dataset`).

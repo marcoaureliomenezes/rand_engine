@@ -1,7 +1,7 @@
 ---
 slug: get-started-cli
 title: The rand-engine CLI
-tldr: "The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map."
+tldr: "The rand-engine console script lists six starters, scaffolds one without overwriting, generates a JSON dataset's files and times writes under a memory budget."
 summary: "rand-engine list prints six starter slugs; one Case descriptor owns each description, packaged resource, output filename and kind. get-started copies the chosen resource without overwriting: five starters produce runnable <slug>-example.py files, while agent produces AGENTS.md package-use guidance. generate reads a JSON document, judges it whole and writes one Parquet, CSV or JSON-lines file per table of a dataset, or one file of a column map with --rows, replacing a same-named file and deleting nothing."
 tags: [cli, onboarding, scaffolds, examples, generate]
 sources:
@@ -12,7 +12,7 @@ sources:
 
 ## Commands
 
-- `rand-engine` (console script) and `python -m rand_engine` run the same parser, with the subcommands `list`, `get-started` and `generate`; it imports only the standard library and `rand_engine`, and never reads stdin ([[public-api]]).
+- `rand-engine` (console script) and `python -m rand_engine` run the same parser, with the subcommands `list`, `get-started`, `generate` and `benchmark`; it imports only the standard library and `rand_engine`, and never reads stdin ([[public-api]]).
 - A path the console's encoding cannot write is printed escaped (stdout's error handler is `backslashreplace`), so printing a written path never fails, for `get-started` and `generate` alike.
 - `rand-engine list` prints one line per case, `<slug>  <description>`, in a fixed order, and exits 0.
 - `rand-engine get-started <slug> [--out DIR]` writes the starter's declared filename under `DIR` (default `DIR` is the current directory, created when missing), prints the written path and exits 0. The five runnable starters use `<slug>-example.py`; the Agent starter uses `AGENTS.md`.
@@ -28,6 +28,10 @@ sources:
 - stdout lists each written path, one per line; exit 0. Two runs with one seed give byte-identical `csv` and `json` files and equal Parquet read-backs.
 - A refused document exits 1, writes no file and prints one stderr line per record of `str(SpecValidationError)`; an unreadable file, one that is not JSON, one nested past the decoder's depth, or a write error exits 1 with one stderr line starting `error:`; no Traceback is printed. A `--format` outside the three, or a missing `--out`, exits 2.
 - `DIR` is created when missing; an existing same-named file is replaced and nothing is deleted: a file in `DIR` the run does not write is left byte for byte. `generate --help` says so. A table name holding `..`, `/` or `\` is refused by the dataset check, so no file is created inside or outside `DIR`.
+
+## benchmark
+
+- `rand-engine benchmark [--max-memory 1GB]` writes `RandSpecs.customers()` at seed 42 as Parquet (2,000,000 rows), CSV (2,000,000) and JSON lines (500,000) into a temporary folder it removes, and prints one line per format: `<format> rows=<n> chunk_rows=<n> rows_per_us=<rate> est_peak_mb=<n>`, its chunk rows and peak those of `plan(format)` at that budget. It reads no process memory. `--max-memory` takes `<n>KB`, `<n>MB` or `<n>GB`; a value outside those forms exits 1 with one `error:` line.
 
 ## Cases
 

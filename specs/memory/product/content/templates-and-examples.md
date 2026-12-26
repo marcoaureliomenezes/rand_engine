@@ -27,12 +27,13 @@ sources:
 | signed and unsigned integers | `integer` from 0 to 100 with the matching `int_type` |
 | floating point | `float` from 0 to 1, two decimals |
 | `string`, `large_string` | `uuid4` |
-| `date32`, `date64` | `date_text` spanning years 2000 to 2030 as `%Y-%m-%d` |
-| timezone-free `timestamp` | `date_text` over the same range as `%Y-%m-%d %H:%M:%S` |
+| `date32`, `date64` | `date` spanning years 2000 to 2030 |
+| `timestamp`, any unit, with or without a zone | `timestamp` over the same range, `timestamp[us, tz=UTC]` |
+| `decimal32`, `decimal64`, `decimal128` with scale 0 to 18 | `decimal` at that `scale`, `min` 0, `max` `min(1000, (10**min(p, 15) - 1) / 10**scale)`; the precision follows the bounds |
 | `null` | `constant` of `None` |
 
-- Every other type (decimal, binary, time, duration, nested, dictionary, timezone-bearing timestamp) has no default and needs a complete override carrying `method`.
-- Overrides are flat, like a column: an override with `method` replaces the whole column; one without it keeps the default recipe and replaces each parameter or column key it supplies (`{"id": {"max": 9}}` sets `max`). Nullability adds no null rate.
+- Every other type (`decimal256`, a decimal scale outside 0 to 18, binary, time, duration, interval, nested, dictionary, extension) has no default and needs a complete override carrying `method`.
+- Overrides are flat, like a column: an override with `method` replaces the whole column; one without it keeps the default recipe and replaces each parameter or column key it supplies (`{"id": {"max": 9}}` sets `max`); a `date_format` on a `date` or `timestamp` field reads only `start` and `end`, so it shapes no output. Nullability adds no null rate.
 
 ## Templates
 

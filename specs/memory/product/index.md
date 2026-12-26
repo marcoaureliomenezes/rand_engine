@@ -55,7 +55,7 @@ command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent ski
 | slug | title | tldr |
 |------|-------|------|
 | `documentation` | Documentation site, llms.txt and agent skill | Strict-built docs, README, llms.txt and Agent guidance cover APIs, tutorials, compatibility, migration, support and security routes. |
-| `get-started-cli` | The rand-engine CLI | The rand-engine console script lists six starters, scaffolds one without overwriting, and generates the files of a JSON dataset or column map. |
+| `get-started-cli` | The rand-engine CLI | The rand-engine console script lists six starters, scaffolds one without overwriting, generates a JSON dataset's files and times writes under a memory budget. |
 
 ### output
 
@@ -120,4 +120,4 @@ graph TD
 - A `numFiles` or stream overwrite is not atomic: a killed process, or a failure while the earlier parts are removed, leaves old parts beside the new ones; a raised failure while the parts move in is rolled back.
 - PK/FK relations are stateless: parent and child link through one dataset document, its definitions and rows, seeds and row indexes, including optional event-time eligibility, with no stored keys or database lookup. A table's rows live in the document, so another scale means editing it; an `fk` exists only inside a dataset, and an int-named `pk` column cannot be referenced from JSON.
 - Built-in sinks are CSV, JSON-lines and Parquet files plus an output-only SQLite batch table. Queues, object storage and other databases are reached by forwarding DataFrames or `stream_dict` records.
-- pandas generation runs in one process and holds one frame in memory: the whole size for `get_df`, one row batch at a time per file when `maxRowsPerBatch` is set.
+- pandas generation runs in one process and one thread. `get_df` holds the whole size and refuses it above `max_memory` (default 1 GB); writers and `stream_dict` hold one chunk at a time above it, or one row batch when `maxRowsPerBatch` is set. The budget is an estimate from factors measured on one machine, not a limit.
