@@ -1,0 +1,71 @@
+import json
+
+import pytest
+
+import benchmarks.endtoend as harness
+
+ALL = ("parquet", "csv", "json", "records")
+PLANNED = {
+  "rand-engine": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv")},
+  "duckdb": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv")},
+  "numpy": {10**6: ALL, 10**7: ALL, 10**8: ()},
+  "faker": {10**6: ALL, 10**7: (), 10**8: ()},
+  "mimesis": {10**6: ALL, 10**7: (), 10**8: ()},
+}
+
+
+@pytest.mark.parametrize("output", ALL)
+@pytest.mark.parametrize("tool", ["rand-engine", "numpy"])
+def test_a_cell_is_timed_weighed_and_counted_in_its_own_child(tool, output):
+  cell = harness.run_cell(tool, output, 1000)
+  assert cell["reason"] is None
+  [sample] = cell["samples"]
+  assert sample["seconds"] > 0 and sample["rows"] == 1000
+  assert sample["peak_bytes"] > 0 if harness.resource else sample["peak_bytes"] is None
+
+
+def test_a_child_that_fails_gives_a_reason_and_the_run_still_writes_its_json(tmp_path):
+  harness.run([("nope", "csv", 10, None)], [], tmp_path, 5)
+  [cell] = json.loads((tmp_path / "benchmark.json").read_text(encoding="utf-8"))["cells"]
+  assert cell["samples"] == [] and cell["reason"] == "KeyError: 'nope'"
+
+
+def test_a_spent_budget_names_every_cell_it_did_not_start(tmp_path):
+  harness.run([("rand-engine", "csv", 10, None)], [None], tmp_path, 0)
+  data = json.loads((tmp_path / "benchmark.json").read_text(encoding="utf-8"))
+  spent = "not run: the run's time budget was spent"
+  assert [(c["samples"], c["reason"]) for c in data["cells"] + data["curve"]] == [([], spent)] * 2
+
+
+def test_the_planned_grid_is_every_tool_output_and_size_with_a_reason_for_each_gap():
+  grid = harness.grid()
+  assert len(grid) == 60
+  assert {(tool, output, rows) for tool, output, rows, _ in grid} == {
+    (tool, output, rows) for tool in PLANNED for output in ALL for rows in (10**6, 10**7, 10**8)}
+  assert {(tool, output, rows) for tool, output, rows, reason in grid if reason is None} == {
+    (tool, output, rows) for tool, sizes in PLANNED.items() for rows, outputs in sizes.items() for output in outputs}
+  assert all(reason for tool, output, rows, reason in grid if output not in PLANNED[tool][rows])
+
+
+def _cell(tool, output, seconds=None, reason=None, rows=10**6, chunk=None):
+  samples = [] if seconds is None else [{"seconds": seconds, "peak_bytes": 250_000_000, "rows": rows}]
+  return {"tool": tool, "output": output, "rows": rows, "chunk_rows": chunk, "samples": samples, "reason": reason}
+
+
+def test_the_page_prints_who_was_quicker_each_gap_the_settings_and_the_machine():
+  data = {
+    "commit": "abc123",
+    "machine": {"cpu": "Example CPU 9000", "cores": 4, "memory_bytes": 16_000_000_000, "os": "Linux-x", "runner": "local"},
+    "versions": {"python": "3.12.0", "rand-engine": "0.8.2", "duckdb": "2.0.1"},
+    "tools": {"rand-engine": {"threads": 1, "memory_limit": "1GB"}, "duckdb": {"threads": 4, "memory_limit": "1GB"}},
+    "cells": [_cell("rand-engine", "parquet", 3.0), _cell("duckdb", "parquet", 1.0),
+              _cell("numpy", "parquet", reason="killed (exit -9)")],
+    "curve": [_cell("rand-engine", "parquet", 3.0, chunk=10_000)],
+  }
+  page = harness.render(data)["benchmark.md"]
+  assert "| DuckDB SQL | 1,000,000 | 1 | 1.00 | 1.000 | 250 |" in page
+  assert "DuckDB SQL was 3.0× quicker than rand-engine at 1,000,000 rows." in page
+  assert "- hand-written NumPy + pyarrow, 1,000,000 rows: killed (exit -9)" in page
+  assert "| rand-engine | 1 | 1GB |" in page and "| DuckDB SQL | 4 | 1GB |" in page
+  for text in ("abc123", "Example CPU 9000", "16.0 GB", "3.12.0", "0.8.2", "2.0.1"):
+    assert text in page
