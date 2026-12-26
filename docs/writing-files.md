@@ -27,8 +27,6 @@ assert len(os.listdir("out/clients_json")) == 4
 
 ## Writer contract
 
-<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
-
 - `csv` and `parquet` are written by pyarrow; `json` by pandas (`orient="records"`, one record per line).
 - Only the options below are accepted. Any other raises `RandEngineError` naming it and listing the
   accepted ones, before any file is deleted or written.
@@ -66,7 +64,7 @@ Spark: a text column with nulls holds `pd.NA`. To convert such a frame with `spa
 
 ## Memory budget and chunks
 
-Above the [memory budget](1_DATA_GENERATOR.md#memory-budget) (`"1GB"` by default), `write`, `writeStream`
+Above the [memory budget](data-generator.md#memory-budget) (`"1GB"` by default), `write`, `writeStream`
 and `stream_dict` generate the output in chunks of near-equal size, in order. Below it, chunking changes nothing. `maxRowsPerBatch`, when set, decides the batch instead.
 `max_memory=None` turns chunking off, and `plan()` shows the split before you run.
 
@@ -102,8 +100,6 @@ so check yours with `plan()`.
 table on your machine and prints each format's chunk rows and estimated peak.
 
 ## Batch: `write`
-
-<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 - `save(path)` with `numFiles` 1 writes one file at `path`, the format and compression extension
   added when missing (`out/clients.csv` + `gzip` → `out/clients.csv.gz`; parquet never gets one).
@@ -173,8 +169,6 @@ else:
 
 ## Stream: `writeStream`
 
-<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
-
 `trigger(interval)` only configures the pause after each write and returns the stream writer.
 `start(path)` writes one microbatch of `size` rows to `path/part-<uuid>.<ext>`, sleeps the
 configured number of seconds and repeats until `timeout` seconds have passed. A relative `path`, a
@@ -189,8 +183,6 @@ assert len(files) >= 2
 ```
 
 ## CSV written by pyarrow
-
-<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
 
 CSV output differs from `pandas.DataFrame.to_csv`:
 

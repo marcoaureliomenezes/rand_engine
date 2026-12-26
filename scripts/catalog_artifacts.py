@@ -185,7 +185,7 @@ def grammar() -> str:
 
 # path -> (function returning the text, marker-block name or None for a file the generator owns whole)
 ARTIFACTS = {"rand_engine/randspec.schema.json": (schema, None), "rand_engine/randspec_types.py": (types, None),
-             "docs/1_DATA_GENERATOR.md": (methods, "methods"), "docs/2_SPARK_GENERATOR.md": (spark_methods, "spark-methods"),
+             "docs/data-generator.md": (methods, "methods"), "docs/spark-generator.md": (spark_methods, "spark-methods"),
              "skills/rand-engine/SKILL.md": (skill_methods, "skill-methods"), "rand_engine/llms.txt": (grammar, "grammar")}
 
 

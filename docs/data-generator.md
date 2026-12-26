@@ -21,8 +21,6 @@ assert df["age"].between(18, 80).all()
 
 ## API
 
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
-
 | Call | Does |
 |---|---|
 | `DataGenerator(spec, seed=None, max_memory="1GB")` | validates the spec and generates one row of each column at once (`SpecValidationError`); owns one `np.random.default_rng(seed)`; `max_memory` is the [memory budget](#memory-budget) |
@@ -30,13 +28,11 @@ assert df["age"].between(18, 80).all()
 | `.transformers([f, ...])` | functions `DataFrame -> DataFrame`, applied in order after generation |
 | `.get_df()` | one DataFrame of `size` rows |
 | `.stream_dict(min_throughput=None, max_throughput=None)` | an infinite generator of dicts; a rate in records/s is drawn per microbatch of `size` rows, with one sleep after each; no limit by default |
-| `.write` / `.writeStream` | file writers, see [3_WRITING_FILES.md](3_WRITING_FILES.md) |
+| `.write` / `.writeStream` | file writers, see [writing-files.md](writing-files.md) |
 
 Calling `get_df` without `.size` raises `RandEngineError`; so does a size, or a callable's return, that is not a non-negative integer.
 
 ## Seeds
-
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
 
 A seed fixes the output: the same spec, seed and size give the same frame. Each generator owns
 its own `numpy.random.Generator` (PCG64), so generators never share or reset NumPy's global state.
@@ -52,8 +48,6 @@ assert not gen.get_df().equals(gen.get_df())
 ```
 
 ## Methods
-
-<!-- derived-from: generation-methods sha256:882f79034f7d -->
 
 Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters sit beside `method`. Bounds of `integer` are inclusive. A method that generates text gives a `string[pyarrow]` column (`pd.ArrowDtype(pa.string())`) whose nulls are `pd.NA`; numeric, boolean and datetime columns keep their pandas dtype. An embedded transformer's output dtype is pandas' inference of what the transformer returns.
 
@@ -91,7 +85,7 @@ methods require `cols`; the global optional modifiers are documented separately 
 
 A weight is a finite `int` or `float`, never negative and never a `bool`; at least one weight must be above 0, and their sum must be finite. Weights are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`, and a weight of 0 is never drawn: its value is not in the pool on any engine, so the column's type comes from the values that can be drawn. This rule holds for `weighted_choice` and for the `(value, weight)` pairs of `weighted_choice_map`, where each key needs a weight above 0 and the sum is judged over every pair of the map. A `bool` or text weight is refused as `wrong_type`; a negative or non-finite weight, all weights at 0, or a sum past the float range is refused as `out_of_domain`.
 
-The `pk` and `fk` parameters are explained on the [keys page](4_CONSTRAINTS.md).
+The `pk` and `fk` parameters are explained on the [keys page](keys.md).
 
 Annotate a spec with `RandSpec` to have an editor or type checker check it, and the packaged JSON Schema checks the column grammar; `DataGenerator` accepts any dict, and the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
 
@@ -254,8 +248,6 @@ assert set(zip(df["device"], df["os"])) <= {("phone", "android"), ("phone", "ios
 
 ## Transformers
 
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
-
 A column may carry `"apply"`: functions applied value by value. `.transformers([...])` takes
 whole-frame functions, run after the column ones.
 
@@ -280,8 +272,6 @@ assert df["name"].dtype == pd.Series([str.upper("ana")]).dtype  # a transformer'
 
 ## Validation
 
-<!-- derived-from: rand-spec-grammar sha256:c7ad622db474 -->
-
 An invalid spec raises `SpecValidationError` (a `RandEngineError`) on construction, listing every
 error as a record, and each record's `fix`, when it has one, names the action; a misspelled method or parameter name sets the
 record's `did_you_mean` to the name it resembles.
@@ -296,8 +286,6 @@ else:
 ```
 
 ## Memory budget
-
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
 
 `max_memory` is the budget for the peak memory of the whole Python process: `"1GB"` by default, a
 positive number of bytes, a text such as `"512MB"` or `"2GB"` (decimal units), or `None` for no budget.
@@ -317,7 +305,7 @@ assert set(plan) == {"rows", "row_bytes", "chunk_rows", "chunks", "peak_bytes"}
 
 Above the budget, `get_df` raises `RandEngineError`: lower `size`, raise the budget, pass `None`, or
 use `write`. `write`, `writeStream` and `stream_dict` instead
-[cut the output into chunks](3_WRITING_FILES.md#memory-budget-and-chunks). A `get_df` call, file or
+[cut the output into chunks](writing-files.md#memory-budget-and-chunks). A `get_df` call, file or
 microbatch of 100,000 rows or fewer is never refused or cut.
 
 What to expect from the estimate:
@@ -331,8 +319,6 @@ What to expect from the estimate:
   goes over it, `get_df` above 100,000 rows is refused, and writes run in 1,000-row chunks, much slower.
 
 ## Streaming dicts
-
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
 
 `stream_dict` never ends: it generates `size` rows per microbatch, converts datetime columns to
 strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself. A microbatch

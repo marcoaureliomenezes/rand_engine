@@ -42,5 +42,5 @@ The producer is off by default. To send the events to a topic named `events`:
 
 ## Next steps
 
-- [Data generator](../1_DATA_GENERATOR.md): `stream_dict` and the other ways to generate.
+- [Data generator](../data-generator.md): `stream_dict` and the other ways to generate.
 - [Reference](../reference.md): the `DataGenerator` API.

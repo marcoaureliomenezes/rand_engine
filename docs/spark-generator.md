@@ -33,8 +33,6 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 
 ## API
 
-<!-- derived-from: spark-generator sha256:c7ce7555b0bc -->
-
 | Call | Does |
 |---|---|
 | `SparkGenerator(spark, F, random_spec, seed=None)` | validates the spec at once (`SpecValidationError`); 0.8's `metadata` keyword is gone, see [compatibility](compatibility.md#breaking-and-seeded-value-changes) |
@@ -45,9 +43,6 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 `.transformers` or `.write`: use Spark's own `withColumn` and `df.write`.
 
 ## Methods
-
-<!-- derived-from: spark-generator sha256:c7ce7555b0bc -->
-<!-- derived-from: generation-methods sha256:882f79034f7d -->
 
 The table records validation's current outcome for every RandSpec method. `yes` means Spark produces
 the column; `refused` means use `DataGenerator`.
@@ -81,7 +76,7 @@ the column; `refused` means use `DataGenerator`.
 | `fk` | yes |
 <!-- catalog:spark-methods:end -->
 
-The accepted ordinary methods take the same parameters as [1_DATA_GENERATOR.md](1_DATA_GENERATOR.md).
+The accepted ordinary methods take the same parameters as [data-generator.md](data-generator.md).
 `pk` and `fk` use the same stateless definitions as `DataGenerator`; a Spark `seed` affects those
 key columns only. A `date_text` `date_format` is limited to `%Y %m %d %H %M %S %f`, as on the NumPy
 engine. The five NumPy-only distributions/constants, and `null_rate` / `anomaly_rate`, are refused.
@@ -98,7 +93,7 @@ whose inclusive width exceeds 2**53 because it uses an exact double carrier for 
 column. A range past int32 without `int_type` is refused with `out_of_domain`.
 
 `date`, `timestamp` and `decimal` run on Spark as `DateType`, `TimestampType` and `DecimalType(p, s)`,
-with the precision rule of [DataGenerator](1_DATA_GENERATOR.md). They take no `null_rate` and no
+with the precision rule of [DataGenerator](data-generator.md). They take no `null_rate` and no
 anomaly keys on Spark: each refusal is `unknown_param`; for `null_rate` the fix is `use DataGenerator for null_rate`, and for each anomaly key it is `remove anomaly_rate` or `remove anomaly_values`.
 With Arrow on or off the schema is the same. `toPandas()` gives a `date` column of `datetime.date`
 objects and a `decimal` column of `Decimal` objects (both dtype `object`), and a `timestamp` column
@@ -176,7 +171,5 @@ else:
 ```
 
 ## Writing
-
-<!-- derived-from: spark-generator sha256:c7ce7555b0bc -->
 
 Use Spark's own `df.write`; rand-engine does not own Spark writing.

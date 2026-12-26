@@ -116,8 +116,8 @@ The same spec can be refused by one engine and accepted by the other.
 ## Memory budget and rate errors
 
 These are `RandEngineError` messages, not spec codes. When each is raised is in
-[Memory budget](1_DATA_GENERATOR.md#memory-budget), [Writing files](3_WRITING_FILES.md#memory-budget-and-chunks)
-and [Streaming dicts](1_DATA_GENERATOR.md#streaming-dicts).
+[Memory budget](data-generator.md#memory-budget), [Writing files](writing-files.md#memory-budget-and-chunks)
+and [Streaming dicts](data-generator.md#streaming-dicts).
 
 - `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`
 - `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`
@@ -136,7 +136,7 @@ list of allowed values, and that no other key is accepted. A JSON document canno
 
 - a rule between two keys: `anomaly_rate` needs `anomaly_values`;
 - a rule about a nested column: a `compose` part cannot be `pk`;
-- a check on the contents of a value: the weight rule of the [DataGenerator guide](1_DATA_GENERATOR.md) (finite, not negative, not a `bool`, at least one above 0); a weight of 0 is not in the pool on any engine, so the column type comes from the values that can be drawn; the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
+- a check on the contents of a value: the weight rule of the [DataGenerator guide](data-generator.md) (finite, not negative, not a `bool`, at least one above 0); a weight of 0 is not in the pool on any engine, so the column type comes from the values that can be drawn; the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
 - a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
 - the key rules, duplicate output names and `cannot_generate` named above.
 

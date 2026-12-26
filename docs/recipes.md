@@ -7,9 +7,6 @@ Short, runnable patterns. Every `python` block runs in CI, in order, in one name
 
 ## Faker pools
 
-<!-- derived-from: generation-methods sha256:882f79034f7d -->
-<!-- derived-from: templates-and-examples sha256:fa66c7f7252b -->
-
 In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts against rand-engine's 0.159 s; `RandSpecs.faker_pool` draws a pool once and returns a `choice` spec.
 Install the optional extra first: `pip install "rand-engine[faker]"`. It accepts a Faker provider
 such as `name` or `email`, a locale (default `en_US`), a positive `pool_size` (default 100), and
@@ -38,8 +35,6 @@ else:
 ```
 
 ## Spec from an Arrow schema
-
-<!-- derived-from: templates-and-examples sha256:fa66c7f7252b -->
 
 `RandSpecs.from_schema` maps Arrow metadata to a validated RandSpec. Boolean fields become
 `boolean(true_rate=0.5)`; integer fields become `integer(min=0, max=min(100, type maximum),
@@ -103,8 +98,6 @@ then run a returned spec with the generator that family supports.
 
 ## Kafka or any queue
 
-<!-- derived-from: data-generator sha256:59bf93827df7 -->
-
 `stream_dict` yields Python record dicts; send them with your client. Pass a rate in records per
 second to bound it.
 After normalization, every microbatch uses pandas records so its public Python representation is
@@ -135,8 +128,6 @@ for record in events.stream_dict(min_throughput=10, max_throughput=50):
 
 ## Parquet lake
 
-<!-- derived-from: writers-and-streaming sha256:a1bf2326d735 -->
-
 One folder per partition value, several files each.
 
 ```python
@@ -155,9 +146,7 @@ assert len(lake) == 2_000 and lake["sale_id"].is_unique
 
 ## Related tables
 
-<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
-
-Declare the tables in one dataset and point each `fk` at a parent column with `references: "table.column"`; see [4_CONSTRAINTS.md](4_CONSTRAINTS.md).
+Declare the tables in one dataset and point each `fk` at a parent column with `references: "table.column"`; see [keys.md](keys.md).
 
 ```python
 dataset = {"tables": {

@@ -34,7 +34,7 @@ ordinary Spark columns, `date`, `timestamp` and `decimal` included, remain unsee
 distributions such as `poisson`, and modifiers such as `null_rate`. The four correlated
 methods `choice_map`, `weighted_choice_map`, `choice_levels`, and `compose`
 are refused too: Spark raises `SpecValidationError` and points at `DataGenerator`. See the
-[Spark method table](2_SPARK_GENERATOR.md#methods) for the supported surface rather than
+[Spark method table](spark-generator.md#methods) for the supported surface rather than
 copying an exhaustive grammar into a job.
 
 `integer` without `int_type` is int32 on both engines. On `SparkGenerator`, `"int_type": "int64"`
@@ -43,7 +43,7 @@ gives a 64-bit column, and a range past int32 without `int_type` is refused with
 `digit_string` accepts an integer `length` from 1 through 18 in `DataGenerator`; invalid
 lengths fail validation before generation. SQLite is one batch output table through
 `write.format("sqlite")`; it is not a database lookup or a production database integration.
-See [Writing files](3_WRITING_FILES.md#sqlite-table-sink) for its table, append and overwrite
+See [Writing files](writing-files.md#sqlite-table-sink) for its table, append and overwrite
 semantics.
 
 ## Move from 0.7 to 0.8
@@ -170,7 +170,7 @@ These change a result without an error:
 
 - **A stateful `apply`.** It was called once per row. Above 100,000 rows it now also gets 100 extra
   rows, so its values shift. Pass `max_memory=None` to keep them.
-- **`transformers()` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** A function
+- **`transformers()` above the [memory budget](writing-files.md#memory-budget-and-chunks).** A function
   got the whole file or microbatch in one call; a write or stream above the budget now calls it once per chunk, so
   one that uses the whole frame (a total, a rank, a sort) gives another result. Pass `max_memory=None`
   to keep the old call.
@@ -182,10 +182,10 @@ These change a result without an error:
 - **`stream_dict` speed.** It gave 1 to 10 records per second; now it has no limit. A rate you pass now
   pauses once per `size` records, not after each one. One bound alone now sets both: `stream_dict(5)` gave
   5 to 10 per second and now gives 5. Use `.size(1).stream_dict(1, 10)` for the old pace.
-- **`zipf` and `compose` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** Written
+- **`zipf` and `compose` above the [memory budget](writing-files.md#memory-budget-and-chunks).** Written
   or streamed values can differ from `get_df`. Pass `max_memory=None` if they must match.
 - **Datetimes made by `apply` or a transformer, above the budget.** In `stream_dict`, and in CSV for a
-  time-zoned one, their text can [differ from chunk to chunk](3_WRITING_FILES.md#memory-budget-and-chunks).
+  time-zoned one, their text can [differ from chunk to chunk](writing-files.md#memory-budget-and-chunks).
   Pass `max_memory=None`.
 
 These raise an error:
@@ -193,7 +193,7 @@ These raise an error:
 - **Large `get_df`.** It returned any size; now it refuses one above 1 GB, from a few million rows.
   Use `write.save()`, a smaller `size`, a larger `max_memory` or `None`.
 - **A large write or stream with a rare second type.** It can now be
-  [refused](3_WRITING_FILES.md#memory-budget-and-chunks). Pass `max_memory=None`.
+  [refused](writing-files.md#memory-budget-and-chunks). Pass `max_memory=None`.
 - **A `stream_dict` rate that is not valid**, such as 0 or text, raises `RandEngineError`. Pass a positive number.
 - **`from_schema` `anomaly_rate` or `anomaly_values` on a date or timestamp field** is refused. Use the
   `date_text` override above.
@@ -308,6 +308,6 @@ and five rows, `amount` (`integer`, 0 to 9000) from `DataGenerator.from_dataset`
 | --- | --- | --- |
 | `faker` cannot be imported | Faker is optional. | Install `pip install "rand-engine[faker]"`, then rebuild the pool with `RandSpecs.faker_pool`. |
 | Spark cannot start or Java is missing | Spark and its JDK are supplied by the caller. | Install/configure PySpark and a compatible Java runtime; use Java 17 for the tested setup, or use `DataGenerator` for a pandas path. |
-| A Spark spec raises `SpecValidationError` | The method or boundary is unsupported by Spark. | Use the [Spark table](2_SPARK_GENERATOR.md#methods); generate the unsupported portion with `DataGenerator` and create a Spark DataFrame when that suits the workload. |
+| A Spark spec raises `SpecValidationError` | The method or boundary is unsupported by Spark. | Use the [Spark table](spark-generator.md#methods); generate the unsupported portion with `DataGenerator` and create a Spark DataFrame when that suits the workload. |
 | A RandSpec is invalid | Construction validates the whole spec. | Read every reported record and its `fix`, fix the spec, then construct a new generator. |
 | A starter target already exists | Starters create files exclusively to protect project work. | Keep the existing file, choose a different `--out` directory, or review and merge the starter manually. |

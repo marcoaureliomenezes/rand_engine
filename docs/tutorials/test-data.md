@@ -33,5 +33,5 @@ created when missing. An existing file is never overwritten. Running it prints t
 
 ## Next steps
 
-- [Data generator](../1_DATA_GENERATOR.md): every method, and the null and anomaly rates.
+- [Data generator](../data-generator.md): every method, and the null and anomaly rates.
 - [Reference](../reference.md): the `DataGenerator` API.

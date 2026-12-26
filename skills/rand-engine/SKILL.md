@@ -103,7 +103,7 @@ Every method below runs on `DataGenerator` (NumPy). The last column says whether
 
 Weights of `weighted_choice` and of the `(value, weight)` pairs of `weighted_choice_map` are finite `int` or `float` numbers, never `bool` and never negative, with at least one above 0. They are relative, and a weight of 0 is never drawn; a `bool`, a negative weight or an all-zero set is refused.
 
-`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `cols`, `apply`, `null_rate`, `anomaly_rate` and `anomaly_values` are NumPy only; Spark refuses them. `integer` without `int_type` is int32 on Spark as on NumPy; `"int_type": "int64"` gives a 64-bit column. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/1_DATA_GENERATOR/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/5_RECIPES/).
+`date_text` `date_format` accepts `%Y %m %d %H %M %S %f` only. Spark refuses `uint64` and integer domains wider than 2**53; it also refuses `digit_string` length 16 or above. The four correlated methods are refused by Spark with `SpecValidationError`. `cols`, `apply`, `null_rate`, `anomaly_rate` and `anomaly_values` are NumPy only; Spark refuses them. `integer` without `int_type` is int32 on Spark as on NumPy; `"int_type": "int64"` gives a 64-bit column. `RandSpecs.faker_pool("name", locale="pt_BR", pool_size=500, seed=0)` returns a `choice` spec and needs `rand-engine[faker]`; `RandSpecs.from_schema(arrow_schema, overrides={...})` builds a validated RandSpec from supported Arrow families. For the complete boundaries, factory inventory and runnable examples, see the [method guide](https://marcoaureliomenezes.github.io/rand_engine/data-generator/) and [recipes](https://marcoaureliomenezes.github.io/rand_engine/recipes/).
 
 ## Related tables: pk and fk
 
@@ -214,7 +214,7 @@ df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 
 ## Memory budget
 
-`DataGenerator(spec, max_memory="1GB")` is the default budget for the process: above it, `get_df` refuses and `write` and `stream_dict` work in chunks, which can change some values or refuse a rare type. `max_memory=None` turns it off. Before running, `gen.plan("parquet")` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. See [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/#memory-budget-and-chunks).
+`DataGenerator(spec, max_memory="1GB")` is the default budget for the process: above it, `get_df` refuses and `write` and `stream_dict` work in chunks, which can change some values or refuse a rare type. `max_memory=None` turns it off. Before running, `gen.plan("parquet")` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. See [Writing files](https://marcoaureliomenezes.github.io/rand_engine/writing-files/#memory-budget-and-chunks).
 
 ## Getting started
 

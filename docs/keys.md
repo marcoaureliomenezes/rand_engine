@@ -34,8 +34,6 @@ spec and the same `seed` draw different values.
 
 ## `pk`
 
-<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
-
 | kwarg | Default | Meaning |
 |---|---|---|
 | `style` | `"sequence"` | `"sequence"`: `start + i * step`; `"permuted"`: `start` + a bijection of `i` over `[0, domain)` |
@@ -61,8 +59,6 @@ assert DataGenerator(spec, seed=99).size(1_000).get_df().equals(df)
 ```
 
 ## `fk`
-
-<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
 
 | kwarg | Meaning |
 |---|---|
@@ -97,8 +93,6 @@ assert top_share > 1 / 200 * 10  # a few parents take most of the rows
 ```
 
 ### Event-time eligibility
-
-<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
 
 `born_before` is an optional FK mapping with exactly four fields: `parent_start`, `parent_rate`,
 `child_start`, and `child_rate`. Each is a finite built-in `int` or `float` (never `bool`), and
@@ -141,8 +135,6 @@ assert event_time_orders["customer_id"].isin(event_time_parents["customer_id"]).
 
 ## Streams and multi-file writes continue the row index
 
-<!-- derived-from: pk-fk-constraints sha256:ab5a08f95c80 -->
-
 Each microbatch of `stream_dict`, `writeStream`, and each part of `write` with `numFiles` starts at
 the row index where the previous one ended, so `pk` values never repeat across batches.
 
@@ -155,8 +147,6 @@ assert [r["event_id"] for r in records] == list(range(1, 26))
 ```
 
 ## Spark
-
-<!-- derived-from: spark-generator sha256:c7ce7555b0bc -->
 
 `SparkGenerator.from_dataset(spark, F, dataset, table, seed=None)` builds one table of a dataset on Spark, with the same
 `pk` and `fk` rules as the pandas form. An explicit seed controls those keys only; ordinary Spark columns remain native and unseeded.

@@ -16,15 +16,15 @@ nav:
       - Databricks: tutorials/databricks.md
       - Faker: tutorials/faker.md
   - How-to:
-      - Data generator: 1_DATA_GENERATOR.md
-      - Spark generator: 2_SPARK_GENERATOR.md
-      - Writing files: 3_WRITING_FILES.md
-      - Constraints: 4_CONSTRAINTS.md
-      - Recipes: 5_RECIPES.md
+      - Data generator: data-generator.md
+      - Spark generator: spark-generator.md
+      - Writing files: writing-files.md
+      - Constraints: keys.md
+      - Recipes: recipes.md
       - Comparison: comparison.md
   - Reference:
       - Main API: reference.md
-      - Returned writers: 3_WRITING_FILES.md
+      - Returned writers: writing-files.md
       - Errors: errors.md
   - Explanation: explanation.md
   - Benchmarks: BENCHMARKS.md
@@ -33,6 +33,13 @@ nav:
 
 plugins:
   - search
+  - redirects:
+      redirect_maps:
+        1_DATA_GENERATOR.md: data-generator.md
+        2_SPARK_GENERATOR.md: spark-generator.md
+        3_WRITING_FILES.md: writing-files.md
+        4_CONSTRAINTS.md: keys.md
+        5_RECIPES.md: recipes.md
   - mkdocstrings:
       handlers:
         python:

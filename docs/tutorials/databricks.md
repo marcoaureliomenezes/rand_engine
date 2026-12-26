@@ -43,5 +43,5 @@ The file is in Databricks notebook source format: its first line is `# Databrick
 
 ## Next steps
 
-- [Spark generator](../2_SPARK_GENERATOR.md): the methods `SparkGenerator` supports and the refusals it raises.
+- [Spark generator](../spark-generator.md): the methods `SparkGenerator` supports and the refusals it raises.
 - [Reference](../reference.md): the `SparkGenerator` API.

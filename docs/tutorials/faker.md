@@ -31,5 +31,5 @@ rows of a 10,000-row DataFrame and the distinct-name count from the configured p
 
 ## Next steps
 
-- [Recipes](../5_RECIPES.md): `faker_pool` beside `from_schema`, and the other recipes.
+- [Recipes](../recipes.md): `faker_pool` beside `from_schema`, and the other recipes.
 - [Reference](../reference.md): the `RandSpecs` API.

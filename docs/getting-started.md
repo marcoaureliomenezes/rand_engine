@@ -86,6 +86,6 @@ rand-engine get-started agent --out PROJECT
 
 It writes only `PROJECT/AGENTS.md`. This starter begins in 0.8.0. Existing project instructions are preserved: review both files and merge the package-use context into the project's own rules.
 
-Choose [Writing files](3_WRITING_FILES.md) for a direct file writer, [Keys](4_CONSTRAINTS.md) for
-related tables, and [Recipes](5_RECIPES.md) for the runnable Kafka-or-queue and Parquet patterns.
+Choose [Writing files](writing-files.md) for a direct file writer, [Keys](keys.md) for
+related tables, and [Recipes](recipes.md) for the runnable Kafka-or-queue and Parquet patterns.
 For Python, Spark, migration and recovery boundaries, read [Compatibility](compatibility.md).
