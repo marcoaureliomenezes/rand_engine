@@ -1,9 +1,11 @@
 """Memory budget: ``max_memory`` decides the rows per frame of a write or a stream, ``get_df`` refuses above it, ``plan`` reports it."""
 from contextlib import closing
 import itertools
+import os
 import sqlite3
 import tracemalloc
 
+import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
@@ -224,7 +226,7 @@ def test_sqlite_above_the_budget_writes_its_chunks(tmp_path):
 @pytest.mark.parametrize("mode", ["overwrite", "append"])
 @pytest.mark.parametrize("later, message", [
   (lambda df: 1 / 0, "division by zero"),
-  (lambda df: df.assign(x="text"), "sqlite batches differ in schema; max_memory=None writes one frame"),
+  (lambda df: df.assign(x="text"), "sqlite batches differ in schema; max_memory=None judges the whole column in one frame"),
 ])
 def test_sqlite_failure_in_a_later_chunk_leaves_the_existing_table(mode, later, message, tmp_path):
   path = str(tmp_path / "out.db")
@@ -314,9 +316,82 @@ def test_above_the_budget_a_type_that_differs_between_chunks_raises(tmp_path):
 
   with pytest.raises(RandEngineError, match="schema drift") as error:
     DataGenerator(spec, seed=1, max_memory="151MB").size(200_000).write.format("parquet").save(str(tmp_path / "chunked.parquet"))
-  assert str(error.value).endswith("; max_memory=None writes one frame")
+  assert str(error.value).endswith("; max_memory=None judges the whole column in one frame")
   with pytest.raises(RandEngineError, match="schema drift") as error:
     DataGenerator(spec, seed=1).size(200_000).write.format("parquet").option("maxRowsPerBatch", 100_000).save(str(tmp_path / "explicit.parquet"))
   assert "max_memory" not in str(error.value)
   DataGenerator(spec, seed=1, max_memory=None).size(200_000).write.format("parquet").save(str(tmp_path / "none.parquet"))
   assert pq.read_table(tmp_path / "none.parquet").column("x").to_pylist()[99_999:100_001] == [None, "x"]
+
+
+LARGE = 2**60
+
+
+def _by_row(head, tail):
+  """A spec and transformer giving row ``i`` of one save ``head(i)`` below 55000 and ``tail(i)`` from there on."""
+  seen = [0]
+
+  def values(df):
+    start, seen[0] = seen[0], seen[0] + len(df)
+    return df.assign(x=pd.Series([head(i) if i < 55_000 else tail(i) for i in range(start, seen[0])], index=df.index))
+
+  return [values]
+
+
+def _mixed_rows(i):
+  return "s" if i % 50 == 0 else None if i % 3 == 0 else LARGE + i
+
+
+def _save(fmt, head, tail, path, **kwargs):
+  generator = _generator(rows=100_001, **kwargs).transformers(_by_row(head, tail))
+  if fmt == "stream":
+    generator.writeStream.format("json").trigger(0.01).option("timeout", 0).start(path)
+    return
+  writer = generator.write.format(fmt)
+  (writer.option("table", "t") if fmt == "sqlite" else writer).save(path)
+
+
+ALL_NULL_THEN_INT = (lambda i: None, lambda i: LARGE + i)
+MIXED_THEN_LARGE = (_mixed_rows, lambda i: None if i % 3 == 0 else LARGE + i)
+# csv and parquet take no mixed column with or without a budget
+CHANGING = [(fmt, *ALL_NULL_THEN_INT) for fmt in ("csv", "json", "parquet", "sqlite", "stream")] + [
+  (fmt, *MIXED_THEN_LARGE) for fmt in ("json", "sqlite", "stream")
+]
+
+
+@pytest.mark.parametrize("fmt, head, tail", CHANGING, ids=[
+  f"{fmt}-{'mixed_then_large' if head is _mixed_rows else 'all_null_then_int'}" for fmt, head, _ in CHANGING
+])
+def test_a_chunk_that_would_change_a_value_is_refused_and_the_destination_stays(fmt, head, tail, tmp_path):
+  path = str(tmp_path / {"sqlite": "out.db", "stream": "out"}.get(fmt, f"out.{fmt}"))
+  if fmt != "stream":
+    _save(fmt, lambda i: 1, lambda i: 1, path, max_memory=None)
+  before = None if fmt == "stream" else (tmp_path / os.path.basename(path)).read_bytes()
+  with pytest.raises(RandEngineError) as error:
+    _save(fmt, head, tail, path, max_memory="151MB")
+  assert str(error.value).endswith("max_memory=None judges the whole column in one frame")
+  if fmt == "stream":
+    assert list((tmp_path / "out").iterdir()) == []
+  else:
+    assert (tmp_path / os.path.basename(path)).read_bytes() == before
+    assert list(tmp_path.iterdir()) == [tmp_path / os.path.basename(path)]
+
+
+@pytest.mark.parametrize("tail", [
+  lambda i: "s",
+  lambda i: i % 2 == 0,
+  lambda i: LARGE + i,
+  lambda i: None,
+], ids=["text", "bool", "int", "null"])
+def test_a_mixed_json_column_with_a_tail_of_one_kind_saves_the_bytes_of_no_budget(tail, tmp_path):
+  _save("json", _mixed_rows, tail, str(tmp_path / "chunked.json"), max_memory="151MB")
+  _save("json", _mixed_rows, tail, str(tmp_path / "none.json"), max_memory=None)
+  assert (tmp_path / "chunked.json").read_bytes() == (tmp_path / "none.json").read_bytes()
+
+
+def test_a_failed_sqlite_append_to_a_symlink_loop_raises_rand_engine_error(tmp_path):
+  (tmp_path / "a.db").symlink_to(tmp_path / "b.db")
+  (tmp_path / "b.db").symlink_to(tmp_path / "a.db")
+  with pytest.raises(RandEngineError, match="sqlite write failed"):
+    _generator(rows=3).write.format("sqlite").option("table", "t").mode("append").save(str(tmp_path / "a.db"))
+  assert (tmp_path / "a.db").is_symlink()
