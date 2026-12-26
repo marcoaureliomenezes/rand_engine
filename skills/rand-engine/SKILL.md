@@ -29,7 +29,7 @@ It writes `PROJECT/AGENTS.md` for rand-engine use only. If the project already h
 
 ## The RandSpec grammar
 
-A spec maps each column name to `{"method": ..., <parameters>}`. Build with `DataGenerator(spec, seed=None)`, set rows with `.size(n)`, then `.get_df()` (pandas), `.stream_dict(min_throughput, max_throughput)` (endless dicts) or `.write` / `.writeStream`.
+A spec maps each column name to `{"method": ..., <parameters>}`. Build with `DataGenerator(spec, seed=None, max_memory="1GB")`, set rows with `.size(n)`, then `.get_df()` (pandas), `.stream_dict(min_throughput, max_throughput)` (endless dicts) or `.write` / `.writeStream`.
 
 Optional column keys:
 
@@ -184,7 +184,7 @@ import os
 assert os.path.exists("out/clients.parquet") and len(os.listdir("out/clients")) == 2
 ```
 
-For Kafka or any queue, iterate `.stream_dict(min_throughput=..., max_throughput=...)`: each record is a dict with `timestamp_created` added; send it with your own client. It never ends, so stop it yourself.
+For Kafka or any queue, iterate `.stream_dict(min_throughput=..., max_throughput=...)`: each record is a dict with `timestamp_created` added; send it with your own client. It never ends, so stop it yourself. Without rates it does not pace; `stream_dict(1, 10)` paces 1 to 10 records per second, and a zero, negative, NaN or infinite rate raises `RandEngineError`.
 Each microbatch converts to pandas records, preserving public Python values.
 
 ```python
@@ -211,6 +211,12 @@ spark = SparkSession.builder.getOrCreate()
 spec = {"age": {"method": "integer", "min": 18, "max": 80}}
 df = SparkGenerator(spark, F, spec).size(1_000).get_df()
 ```
+
+## Memory budget
+
+`max_memory` (default `"1GB"`, or bytes, `"512MB"`-style text, or `None`) bounds the estimated process peak. `get_df` refuses a size above it, with the advice in the message. `write` and `stream_dict` cut output above it into chunks; a `zipf` or multi-part `compose` value can then differ from `get_df`, and a column whose type changes between chunks is refused. `max_memory=None` restores budget-free output.
+
+`gen.plan("parquet")` returns `rows`, `row_bytes`, `chunk_rows`, `chunks` and `peak_bytes` before a write. `rand-engine benchmark --max-memory 1GB` times this machine's Parquet, CSV and JSON writes under a budget.
 
 ## Getting started
 

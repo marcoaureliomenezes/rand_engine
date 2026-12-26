@@ -82,6 +82,13 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 - writers: `mode` is `overwrite` (the default) or `append`; any other value is refused.
 - CSV, JSON and SQLite write `date`, `timestamp` and `decimal` as text (`2024-01-02`, `2024-01-02T03:04:05Z`, `12.30`); Parquet keeps the native types.
 
+## Memory budget and rates
+
+- `DataGenerator(spec, seed=None, max_memory="1GB")`: the budget bounds the estimated process peak, and `None` removes it. `get_df` refuses a size above it; `write` and `stream_dict` cut the output into chunks above it, and `zipf` and multi-part `compose` values can then differ from `get_df`.
+- `plan(format="parquet")` returns `rows`, `row_bytes`, `chunk_rows`, `chunks` and `peak_bytes` before a write; `rand-engine benchmark --max-memory 1GB` times this machine's Parquet, CSV and JSON writes.
+- `stream_dict()` has no rate by default; `stream_dict(min_throughput, max_throughput)` paces records per second per microbatch, and a zero, negative, NaN or infinite rate raises `RandEngineError`.
+- In 1.0 `trigger(frequency=)` is `trigger(interval=)`, and `SparkGenerator(metadata=)` is `SparkGenerator(spark, F, random_spec=)`; see the [compatibility guide](https://marcoaureliomenezes.github.io/rand_engine/compatibility/).
+
 ## Optional
 
 <!-- derived-from: benchmarks sha256:369968b636ec -->
