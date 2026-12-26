@@ -118,7 +118,7 @@ def test_writing_multiple_files_append(
 def test_stream_defaults_timeout_20s_trigger_1s(rand_spec_with_kwargs, base_path_files_test, monkeypatch):
   clock = {"now": 0.0}
   def sleep(seconds): clock["now"] += seconds
-  monkeypatch.setattr(_writer_stream, "time", SimpleNamespace(time=lambda: clock["now"], sleep=sleep))
+  monkeypatch.setattr(_writer_stream, "time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["now"], sleep=sleep))
   path = f"{base_path_files_test}/csv/streaming/defaults/clients"
   sizes = iter(range(1, 100))
   g = DataGenerator(rand_spec_with_kwargs).size(lambda: next(sizes))
@@ -126,6 +126,16 @@ def test_stream_defaults_timeout_20s_trigger_1s(rand_spec_with_kwargs, base_path
   g.writeStream.start(path)
   # one file per 1 s tick until the clock passes 20 s; the callable size is re-read per microbatch
   assert sorted(len(pd.read_csv(f)) for f in glob.glob(f"{path}/*")) == list(range(1, 22))
+
+
+def test_stream_timeout_ignores_a_wall_clock_jump(rand_spec_with_kwargs, tmp_path, monkeypatch):
+  wall, mono = {"now": 0.0}, {"now": 0.0}
+  def sleep(seconds):
+    mono["now"] += seconds
+    wall["now"] += 3600
+  monkeypatch.setattr(_writer_stream, "time", SimpleNamespace(time=lambda: wall["now"], monotonic=lambda: mono["now"], sleep=sleep))
+  DataGenerator(rand_spec_with_kwargs).size(2).writeStream.format("csv").option("timeout", 2.5).start(str(tmp_path / "out"))
+  assert len(os.listdir(tmp_path / "out")) == 3
 
 
 def test_no_size_fails_before_overwrite_deletes(rand_spec_with_kwargs, base_path_files_test):

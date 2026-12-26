@@ -371,7 +371,7 @@ def _fake_clock(monkeypatch):
   from rand_engine.file_handlers import _writer_stream
   clock = {"now": 0.0}
   def sleep(seconds): clock["now"] += seconds
-  monkeypatch.setattr(_writer_stream, "time", SimpleNamespace(time=lambda: clock["now"], sleep=sleep))
+  monkeypatch.setattr(_writer_stream, "time", SimpleNamespace(time=lambda: clock["now"], monotonic=lambda: clock["now"], sleep=sleep))
 
 
 def _read_dir(path):
