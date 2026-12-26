@@ -11,3 +11,5 @@ Wave 2; waits on Job 4. FR95 (rulings 47 and 52; the fourth rename, `wrapped_df_
 | J7.T5 | jr | AC95.3, AC95.4 | `rand_engine/validators/exceptions.py`, `docs/errors.md` | Delete `FileWriterError` and its two mentions (`errors.md:18`, `:153`). `git grep FileWriterError -- . ':!specs' ':!CHANGELOG.md'` finds nothing. | J7.T4 |
 
 The memory atom `specs/memory/product/api/public-api.md` names the class; the closure's memory pass removes it.
+
+C10: the `writeStream` docstring and doctest of `rand_engine/main/data_generator.py` call `trigger(interval=…)` in J7.T3 (`7756eba`), where the parameter is renamed.

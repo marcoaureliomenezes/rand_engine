@@ -1,6 +1,6 @@
 # Job 8 — docs, skill, `llms.txt`, CHANGELOG
 
-Wave 3; waits on Jobs 5, 6, 7. FR96. All `jr`. Hand-written sentences only (marker blocks are the generator's). Each sentence about behaviour is written after a probe on this tree, named in the hand-back. `pyproject.toml` stays 0.8.2; the CHANGELOG section is `[Unreleased]`; no id in any bullet. Done per task: `tests/test_docs.py` and `python scripts/catalog_artifacts.py --check`.
+Wave 5; waits on Jobs 5, 6, 7 and 10 (C11). FR96. All `jr`. Hand-written sentences only (marker blocks are the generator's). Each sentence about behaviour is written after a probe on this tree, named in the hand-back. `pyproject.toml` stays 0.8.2; the CHANGELOG section is `[Unreleased]`; no id in any bullet. Done per task: `tests/test_docs.py` and `python scripts/catalog_artifacts.py --check`.
 
 | task | who | AC | `W:` | outcome | waits on |
 |---|---|---|---|---|---|

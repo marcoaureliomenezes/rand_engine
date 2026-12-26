@@ -11,6 +11,8 @@ Cause: `rand_engine/core/_np_core.py:205` draws with `dtype=int_type`; for `int8
 
 A seeded literal of a small-int column outside the SPEC's assert table stops the job; the main thread asks.
 
+C5: the four seeded small-int literals (`tests/test_0_py_core.py:388`, `:389`, the pair renamed without "080"; `tests/test_1_spec_validator.py:562`, `:563`) are re-pinned in `f8b2456`, a `test(integer-small-int-values-depend-on-batch-size)` commit after the source commit (ruling 45).
+
 ## After the merge (on the `wt-rc`, not a job task)
 
 `bugs.py resolve integer-small-int-values-depend-on-batch-size`; commit shape 4.

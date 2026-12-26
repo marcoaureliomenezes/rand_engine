@@ -5,7 +5,7 @@
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-13/SPEC.md`
 
-Sources: the as-is review `.dadaia/reports/rand-engine/2026-12-24-rc13-asis.md` (read at `c66ccc4`), the grill record `.dadaia/reports/rand-engine/2026-12-24T131000Z-main-thread-grill-rc13-memory.md` (rulings 43-48, C1-C3), the chunk study `.dadaia/reports/rand-engine/2026-12-15-chunk-study/STUDY.md`, the proposed ADR 0009 (memory budget). Line numbers were read at `c66ccc4`.
+Sources: the as-is review `.dadaia/reports/rand-engine/2026-12-24-rc13-asis.md` (read at `c66ccc4`), the grill record `.dadaia/reports/rand-engine/2026-12-24T131000Z-main-thread-grill-rc13-memory.md` (rulings 43-53, C1-C15), the chunk study `.dadaia/reports/rand-engine/2026-12-15-chunk-study/STUDY.md`, the proposed ADR 0009 (memory budget). Line numbers were read at `c66ccc4`.
 
 ## 1. As-is review
 
@@ -42,14 +42,16 @@ Bug history: ledger and archive rows of the touched units (`_np_core.py` 11, `sp
 |---|---|---|---|---|---|
 | Job 1 | records and residue, speed bug | FR89 | — | 1 | `docs/benchmarks.json`, `docs/BENCHMARKS.md`, `benchmarks/speed.py`, `.github/workflows/benchmarks.yml`, `rand_engine/validators/spec_validator.py`, `tests/test_benchmarks.py`, `tests/test_9_cli.py`, `tests/test_1_spec_validator.py` |
 | Job 2 | small-int bug | FR90 | — | 1 | `rand_engine/core/_np_core.py`, `tests/test_0_np_core.py` |
-| Job 3 | `from_schema` | FR91 | — | 1 | `rand_engine/examples/common_rand_specs.py`, `tests/test_4_rand_specs_helpers.py` |
+| Job 3 | `from_schema` | FR91 | — | 1 | `rand_engine/examples/common_rand_specs.py`, `tests/test_4_rand_specs_helpers.py`, `docs/5_RECIPES.md` (C6) |
 | Job 4 | budget, chunking, refusal, `plan`, `_batch_def` | FR92, FR95 (one rename) | — | 1 | `rand_engine/file_handlers/_memory.py`, `rand_engine/file_handlers/writer.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/main/data_generator.py`, `tests/test_5_memory_budget.py`, `tests/test_2_data_generator.py`, `tests/test_8_consistency.py`, `tests/integrations/test_public_api.py` |
 | Job 5 | stream rate | FR93 | Job 4 | 2 | `rand_engine/utils/stream_handler.py`, `rand_engine/main/data_generator.py`, `tests/test_6_stream_objects.py`, `docs/1_DATA_GENERATOR.md`, `docs/5_RECIPES.md` |
 | Job 6 | `benchmark` verb | FR94 | Jobs 1, 4 | 2 | `rand_engine/cli.py`, `tests/test_9_cli.py` |
 | Job 7 | three renames and the deletion | FR95 | Job 4 | 2 | `rand_engine/main/spark_generator.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/validators/exceptions.py`, `evals/_check.py`, `tests/test_3_spark_generator.py`, `tests/test_5_files_write_stream.py`, `tests/test_docs.py`, `tests/integrations/test_public_api.py`, `tests/integrations/test_eval_check.py`, `evals/tasks/writers-and-streaming/tests/solution/solve.py`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `skills/rand-engine/SKILL.md` |
-| Job 8 | docs, skill, llms, CHANGELOG | FR96 | Jobs 5, 6, 7 | 3 | `docs/1_DATA_GENERATOR.md`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `docs/compatibility.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt`, `README.md`, `CHANGELOG.md` |
+| Job 9 | the wave-1 findings: budget chunks typed by their own values, near-equal chunks, residue | FR89, FR91, FR92 | Jobs 1, 3, 4, 5 | 3 | `benchmarks/speed.py`, `rand_engine/file_handlers/file_handler.py`, `rand_engine/file_handlers/_memory.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/main/data_generator.py`, `rand_engine/validators/spec_validator.py`, `tests/test_1_spec_validator.py`, `tests/test_4_rand_specs_helpers.py`, `tests/test_5_memory_budget.py`, `tests/test_6_stream_objects.py`, `tests/test_benchmarks.py` |
+| Job 10 | the closing residue: six private names, `writer-mode-annotated-callable`, rate and budget refusals, docstrings | FR92-FR95 | Jobs 5, 9 | 4 | `rand_engine/cli.py`, `rand_engine/file_handlers/_memory.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/file_handlers/writer.py`, `rand_engine/file_handlers/_writer_stream.py`, `rand_engine/main/data_generator.py`, `rand_engine/main/spark_generator.py`, `rand_engine/utils/stream_handler.py`, `tests/integrations/test_public_api.py`, `tests/test_1_catalog.py`, `tests/test_3_spark_generator.py`, `tests/test_5_memory_budget.py`, `tests/test_6_stream_objects.py`, `tests/test_9_cli.py`, `tests/test_docs.py` |
+| Job 8 | docs, skill, llms, CHANGELOG | FR96 | Jobs 5, 6, 7, 10 | 5 | `docs/1_DATA_GENERATOR.md`, `docs/errors.md`, `docs/3_WRITING_FILES.md`, `docs/compatibility.md`, `docs/2_SPARK_GENERATOR.md`, `skills/rand-engine/SKILL.md`, `rand_engine/llms.txt`, `README.md`, `CHANGELOG.md` |
 
-Three waves, at most four agents (wave 1: Jobs 1-4; wave 2: Jobs 5-7). The `wrapped_df_generator` rename sits in Job 4, which rewrites every caller of the method; in Job 7 it would force a fourth wave on `data_generator.py`.
+Five waves, at most four agents (wave 1: Jobs 1-4; wave 2: Jobs 5-7; wave 3: Job 9; wave 4: Job 10; wave 5: Job 8; C8, C11, C13). Two writes outside the planned sets, each ruled: C5 (Job 2 re-pins literals in `tests/test_0_py_core.py` and `tests/test_1_spec_validator.py`, beside Job 1's other lines of the latter) and C10 (Job 7 edits the `writeStream` docstring of `rand_engine/main/data_generator.py`, beside Job 5's other lines); the second to merge synced. The `wrapped_df_generator` rename sits in Job 4, which rewrites every caller of the method; in Job 7 it would force a fourth wave on `data_generator.py`.
 
 The ledger is written by no job: the two `bugs.py resolve` commits land on the `wt-rc` after Job 1 and Job 2 merge (two jobs of one wave may not share `BUGS.jsonl`).
 
