@@ -48,7 +48,7 @@ def _parser():
   gen.add_argument("--seed", type=int, help="seed for a reproducible run")
   gen.add_argument("--rows", type=int, help="row count of a column map; refused for a dataset")
   bench = commands.add_parser("benchmark", help="time parquet, csv and json writes on this machine under a memory budget")
-  bench.add_argument("--max-memory", default="1GB", help="memory budget, such as 512MB or 2GB (default: 1GB)")
+  bench.add_argument("--max-memory", default="1GB", help="memory budget as <n>KB, <n>MB or <n>GB, such as 512MB (default: 1GB)")
   return parser
 
 
@@ -93,20 +93,16 @@ def main(argv=None) -> int:
   args = parser.parse_args(argv)
   if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="backslashreplace")
-  if args.command == "generate":
+  if args.command in ("generate", "benchmark"):
     try:
-      _generate(args, parser)
+      if args.command == "generate":
+        _generate(args, parser)
+      else:
+        _benchmark(args)
     except SpecValidationError as exc:
       print(exc, file=sys.stderr)
       return 1
     except (RandEngineError, OSError, ValueError, RecursionError) as exc:
-      print(f"error: {exc}", file=sys.stderr)
-      return 1
-    return 0
-  if args.command == "benchmark":
-    try:
-      _benchmark(args)
-    except (RandEngineError, OSError) as exc:
       print(f"error: {exc}", file=sys.stderr)
       return 1
     return 0
