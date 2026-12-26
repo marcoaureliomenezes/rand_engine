@@ -152,7 +152,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 - AC95.5 (unit, `tests/integrations/test_public_api.py`): none of the six old names of D95.5 is an attribute of its object; the tests that read them read the new names.
 - AC95.6 (unit, `tests/integrations/test_public_api.py`): every chainable method of both writers is annotated as returning its writer.
 
-### FR96 — Docs, skill, `llms.txt`, CHANGELOG (a jr job after Job 7; C2)
+### FR96 — Docs, skill, `llms.txt`, CHANGELOG (Job 8; C2, C11)
 
 - AC96.1 (a read): `docs/compatibility.md` "Move from 0.8 to 1.0" states each item below under "Breaking and seeded-value changes", with its migration.
 - AC96.2 (a read): `docs/3_WRITING_FILES.md` states the budget as an estimate, `max_memory=None`, `plan()`, where chunking starts and D92.11's effects.
@@ -163,7 +163,7 @@ Labels: operator ruling, C<n> (main thread), agent default, unruled.
 ### FR97 — Closure
 
 - AC97.1 (the reconcile): `release.py check` exits 0; the Origin entries exit delivered to 0.8.2; the memory pass covers `release.py drift`'s worklist.
-- AC97.2 (the reconcile): ADR 0009, the budget default (D92.1-D92.4), is proposed by the engineer: the three legs of `specs/ADRs/AGENTS.md` §1 hold (frozen at 1.0; one decider for every sink; rulings 43 and 44 chose among options); it amends none (ADR 0004's guarantee is unchanged); acceptance is the operator's. The stream default and the renames fail the "architecturally significant" leg: no ADR.
+- AC97.2 (the reconcile): ADR 0009, the budget default (D92.1-D92.4), is accepted by the operator (ruling 54, `5f41369`), its text true of the code (`7a87ffb`): the three legs of `specs/ADRs/AGENTS.md` §1 hold (frozen at 1.0; one decider for every sink; rulings 43 and 44 chose among options); it amends none (ADR 0004's guarantee is unchanged). The stream default and the renames fail the "architecturally significant" leg: no ADR.
 - AC97.3 (the summary): quotes AC92.10, AC94.3, the merges' `verify:` runs, net lines per directory.
 
 ## Breaking and seeded-value changes (the user's terms)
@@ -235,6 +235,7 @@ During implementation (grill record, after "Approval call"):
 
 - **53** (operator, 2026-12-25): "Seis nomes internos estão públicos por descuido e a 1.0 os congelaria: SparkGenerator.map_methods, DataGenerator.lazy_random_spec e, nos writers, freq, size_def, microbatch_def e file_def. A documentação não ensina a usar nenhum. Torno os seis privados agora, com um sublinhado na frente? Os testes que leem esses nomes passam a ler o nome novo; dois já estão identificados, em map_methods." → "Tornar privados (Recomendado)" (D95.5, AC95.5, the asserts row of Job 10).
 - Main-thread rulings, each landed where it belongs: C5 (D90.2, the asserts row of Job 2), C6 (`docs/5_RECIPES.md` in Job 3), C7 (D89.5), C8 (D89.6, D92.8, D92.13; Job 9), C9 (D92.5), C10 (the `writeStream` docstring in Job 7), C11 (Job 10), C12 to C14 (D92.2, D92.12), C15 as amended (D92.14; agent default, unruled).
+- **54** (operator, 2026-12-26): "Você aceita a ADR 0009 da rand-engine, que congela na 1.0 o limite de memória padrão de 1 GB?" (with its rule and its accepted effects listed) → "Aceitar (Recomendado)" (AC97.2; ADR 0009 `accepted`, `5f41369`).
 
 ## 7. Open questions
 
