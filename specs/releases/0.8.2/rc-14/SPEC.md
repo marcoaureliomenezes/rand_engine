@@ -1,6 +1,6 @@
 # SPEC — Release: 0.8.2, candidate 14 (the docs site, the public benchmark page, the last names before the freeze)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-26
