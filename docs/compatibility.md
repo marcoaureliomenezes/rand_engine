@@ -1,5 +1,5 @@
 ---
-description: Supported Python, pandas, pyarrow, NumPy and Spark bounds, what SparkGenerator refuses, the 0.7 to 0.8 migration, and fixes for common errors.
+description: Supported Python, pandas, pyarrow, NumPy and Spark bounds, what SparkGenerator refuses, the 0.8 to 1.0 migration, and fixes for common errors.
 ---
 # Compatibility, migration and recovery
 
@@ -125,6 +125,10 @@ else:
     raise AssertionError("expected SpecValidationError")
 ```
 
+```text
+{'column': 'age', 'path': 'age.method', 'code': 'renamed', 'message': 'integers was renamed', 'fix': 'use integer', 'did_you_mean': None}
+```
+
 1.0 newly refuses these specs, which 0.8 accepted:
 
 - A number 0.8 did not look at. On `normal`, a `mean` or `std` that is `nan` or `inf`, or a
@@ -171,7 +175,7 @@ These change a result without an error:
 - **A stateful `apply`.** It was called once per row. Above 100,000 rows it now also gets 100 extra
   rows, so its values shift. Pass `max_memory=None` to keep them.
 - **`transformers()` above the [memory budget](writing-files.md#memory-budget-and-chunks).** A function
-  got the whole file or microbatch in one call; a write or stream above the budget now calls it once per chunk, so
+  got the whole output, or one part or batch with `numFiles` or `maxRowsPerBatch`, in one call; a write or stream above the budget now calls it once per chunk, so
   one that uses the whole frame (a total, a rank, a sort) gives another result. Pass `max_memory=None`
   to keep the old call.
 - **Seeded `int8`, `uint8`, `int16` and `uint16` columns.** A seed gives other values than in 0.8,
@@ -187,13 +191,20 @@ These change a result without an error:
 - **Datetimes made by `apply` or a transformer, above the budget.** In `stream_dict`, and in CSV for a
   time-zoned one, their text can [differ from chunk to chunk](writing-files.md#memory-budget-and-chunks).
   Pass `max_memory=None`.
+- **A fraction of a second added to a library `timestamp` column, above the budget.** When a transformer adds one,
+  only the chunks that hold it are written with six fraction digits. Pass `max_memory=None`.
+- **An `apply` that returns both `None` and `pd.NA`, above the budget.** When the nulls of one chunk are `None` and
+  a later chunk holds only `pd.NA`, [integers and time-zoned datetimes are written with other text](writing-files.md#memory-budget-and-chunks).
+  Return one null marker, or pass `max_memory=None`.
 
 These raise an error:
 
 - **Large `get_df`.** It returned any size; now it refuses one above 1 GB, from a few million rows.
-  Use `write.save()`, a smaller `size`, a larger `max_memory` or `None`.
+  Generate fewer rows, pass a larger `max_memory` or `None`, or use `write.save()`, which generates in chunks.
 - **A large write or stream with a rare second type.** It can now be
   [refused](writing-files.md#memory-budget-and-chunks). Pass `max_memory=None`.
+- **An `apply` that reads a finite iterator** can run out above 100,000 rows and raise `TransformerError`, because it
+  gets 100 extra rows. Pass `max_memory=None`.
 - **A `stream_dict` rate that is not valid**, such as 0 or text, raises `RandEngineError`. Pass a positive number.
 - **`from_schema` `anomaly_rate` or `anomaly_values` on a date or timestamp field** is refused. Use the
   `date_text` override above.
@@ -202,7 +213,7 @@ These raise an error:
 - **`wrapped_df_generator`** is gone. Use `.size(n).get_df()`.
 - **`FileWriterError`** is gone. Catch `RandEngineError`.
 - **`SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`,
-  `microbatch_def` and `file_def`** are private now. Remove any use.
+  `microbatch_def`, `file_def`, `write_format`, `write_mode` and `write_options`** are private now. Remove any use.
 
 A `from_schema` `decimal` or time-zoned timestamp field, refused before, now generates. A decimal takes
 its precision from its bounds: a `decimal128(10, 2)` field gives `decimal128(6, 2)`.

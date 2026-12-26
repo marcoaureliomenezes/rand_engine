@@ -6,7 +6,7 @@
 
 - [README](https://github.com/marcoaureliomenezes/rand_engine/blob/master/README.md): landing page with the need sentence, install, three printed examples, a which-tool table, five runnable starters, the Agent context starter and docs links
 - [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/): install and the first spec
-- [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, 0.7-to-0.8 actions and recovery paths
+- [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, the 0.8-to-1.0 migration and recovery paths
 - [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/data-generator/): every method and its parameters, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
 - [SparkGenerator](https://marcoaureliomenezes.github.io/rand_engine/spark-generator/): the same spec on Spark
 - [Writing files](https://marcoaureliomenezes.github.io/rand_engine/writing-files/): `write`, `writeStream`, formats and accepted options

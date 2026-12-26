@@ -61,7 +61,7 @@ Output:
 age age.max missing_param None
 plan plan.method unknown_method choice
 missing_param at age.max: required by integer Fix: add max
-unknown_method at plan.method: no method choise Fix: use one of integer, float, normal, boolean, digit_string, epoch_seconds, exponential, lognormal, poisson, zipf, constant, uuid4, choice, weighted_choice, date_text, choice_map, weighted_choice_map, choice_levels, compose, pk, fk
+unknown_method at plan.method: no method choise Fix: use one of integer, float, normal, boolean, digit_string, epoch_seconds, exponential, lognormal, poisson, zipf, constant, uuid4, choice, weighted_choice, date_text, date, timestamp, decimal, choice_map, weighted_choice_map, choice_levels, compose, pk, fk
 ```
 
 The rules of the list:
@@ -120,7 +120,7 @@ These are `RandEngineError` messages, not spec codes. When each is raised is in
 and [Streaming dicts](data-generator.md#streaming-dicts).
 
 - `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`
-- `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`
+- `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks`
 - `plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'avro'`
 - `min_throughput and max_throughput must be positive records per second with min <= max, got 0 and 10`
 - `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`
