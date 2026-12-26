@@ -1,11 +1,11 @@
 # PLAN — Release: 0.8.2, candidate 14
 
-**Status:** In review
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-14/SPEC.md`
 
-Sources: as-is review `.dadaia/reports/rand-engine/2026-12-26-rc14-asis.md` (read at `24cf74e`), grill record `.dadaia/reports/rand-engine/2026-12-26T154500Z-main-thread-grill-rc14.md` (rulings 55-62, D1-D7). Line numbers are those of `24cf74e`; every source and docs file is unchanged since.
+Sources: as-is review `.dadaia/reports/rand-engine/2026-12-26-rc14-asis.md` (read at `24cf74e`), grill record `.dadaia/reports/rand-engine/2026-12-26T154500Z-main-thread-grill-rc14.md` (rulings 55-63, D1-D8; ruling 63 approves this PLAN). Line numbers are those of `24cf74e`; every source and docs file is unchanged since.
 
 ## 1. As-is review
 
@@ -53,7 +53,7 @@ Each job is one agent in one tree (`wt-main`): for each change its `test(` commi
 
 `T` is `worktrees/rand-engine/0.8.2/rc-14/wt-rc`, `B` is `wt/0.8.2/rc-14/wt-rc`, `O` is `.dadaia/reports/rand-engine/rc14-dispatch` (outlives tmp).
 
-1. Merge Job 1, then Job 2, then Job 3 (`WT merge`; `verify:` took 211 to 283 s per merge in rc-13, SPEC AC105.2).
+1. Merge Job 1 and Job 2; steps 2 to 5 then start without waiting for Job 3 (D8), which merges when ready and is pushed again (`WT merge`; `verify:` took 211 to 283 s per merge in rc-13, SPEC AC105.2).
 2. `git -C T push -u origin B`. It starts "Tests on Push" (12 legs) and "Agent Eval" (`evals/**` changed; trigger `wt/*/rc-*/wt-rc`). Watch both to green.
 3. `gh workflow run benchmarks.yml --ref B`
 4. `gh run list --workflow benchmarks.yml --branch B --event workflow_dispatch -L 1 --json databaseId,headSha`, then `gh run watch <id>`. Estimated 42 minutes (SPEC D101.5, from a shared laptop); job timeout 120; the harness stops starting cells after 90. The first job (stress and A/B) runs beside it (103 to 122 s on pull requests).
