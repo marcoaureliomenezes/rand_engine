@@ -171,7 +171,7 @@ These change a result without an error:
 - **A stateful `apply`.** It was called once per row. Above 100,000 rows it now also gets 100 extra
   rows, so its values shift. Pass `max_memory=None` to keep them.
 - **`transformers()` above the [memory budget](3_WRITING_FILES.md#memory-budget-and-chunks).** A function
-  got the whole output in one call; a write or stream above the budget now calls it once per chunk, so
+  got the whole file or microbatch in one call; a write or stream above the budget now calls it once per chunk, so
   one that uses the whole frame (a total, a rank, a sort) gives another result. Pass `max_memory=None`
   to keep the old call.
 - **Seeded `int8`, `uint8`, `int16` and `uint16` columns.** A seed gives other values than in 0.8,

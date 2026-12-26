@@ -84,9 +84,9 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 
 ## Memory budget and rates
 
-- `DataGenerator(spec, seed=None, max_memory="1GB")`: above this estimated process memory, `get_df` refuses and `write` and `stream_dict` work in chunks; `None` turns it off. `plan(format)` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. Details: [Writing files](https://marcoaureliomenezes.github.io/rand_engine/3_WRITING_FILES/).
+- `DataGenerator(spec, seed=None, max_memory="1GB")`: above this estimated process memory, `get_df` refuses and `write` and `stream_dict` work in chunks; `None` turns it off. `plan(format)` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. Details: the Writing files page.
 - `stream_dict()` has no rate limit; `stream_dict(min_throughput, max_throughput)` sets records per second.
-- Renamed or removed names: [compatibility guide](https://marcoaureliomenezes.github.io/rand_engine/compatibility/).
+- Renamed or removed names: the Compatibility and migration page.
 
 ## Optional
 

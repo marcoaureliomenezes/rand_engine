@@ -77,7 +77,10 @@ Above the budget, these can differ from `max_memory=None`:
 - A `transformers()` function gets one chunk per call.
 - A datetime column made by `apply` or a transformer takes the text form its chunk's values need: in
   `stream_dict` (a date alone when all are midnight, as already happens between microbatches), and in CSV
-  for a time-zoned one (a fraction of a second only in the chunks that have one).
+  for a time-zoned one (a fraction of a second only in the chunks that have one). The library's own
+  `timestamp` columns follow the [writer contract](#writer-contract).
+- A column from `apply` that returns both `None` and `pd.NA` can be written with other text: integers can
+  gain `.0`, and time-zoned datetimes can change form in CSV. Return one null marker, or use `max_memory=None`.
 
 Each chunk is typed by its own values, so a column whose second type is very rare (fewer than about ten
 values per chunk) can be refused with `RandEngineError`; `max_memory=None` judges the whole column.
