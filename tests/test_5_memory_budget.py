@@ -134,6 +134,10 @@ def test_plan_of_no_rows_and_of_an_unknown_format():
   with pytest.raises(RandEngineError) as error:
     _generator().plan("xml")
   assert str(error.value) == "plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'xml'"
+  with pytest.raises(RandEngineError) as error:
+    _generator().plan(["csv"])
+  assert "get_df, parquet, csv, json, sqlite, stream_dict" in str(error.value)
+  assert error.value.fix is not None
 
 
 def test_plan_runs_no_transformer_and_moves_no_seeded_value():
