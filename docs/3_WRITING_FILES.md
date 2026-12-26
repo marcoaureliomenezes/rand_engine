@@ -79,9 +79,10 @@ Chunking changes these values against `max_memory=None`:
   132,689 of 200,000 `zipf` rows differed in a probe at `"151MB"`.
 - A `transformers()` function gets one chunk per call: 111 calls of 1,802 rows for 200,000 rows at `"151MB"`.
 - A mixed-type column of integers and text saves as JSON above the budget.
-- Each chunk is typed by its own values, so a column whose type shows only in very rare values, fewer than
-  about ten per chunk, can be refused: a save or a SQLite table whose type would change a value is refused,
-  with `max_memory=None judges the whole column in one frame`, and `max_memory=None` judges the whole column.
+- Each chunk is typed by its own values, so a column whose value type shows only in rare values can be refused.
+  Probed at `"151MB"`: a `weighted_choice_map` `None` at a weight of 1 in 1,000 (about 5 per 5,077-row JSON chunk),
+  and at 1 in 1,000,000, is refused with `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`,
+  also in `stream_dict` on a later record; at 1 in 100 it saves.
 
 Where chunking starts at the default 1 GB, `plan()` gives for these outputs (rows at which the output is first cut):
 

@@ -182,13 +182,16 @@ Each item gives its migration. `max_memory=None` restores the 0.8 behaviour of a
   regenerate a seeded snapshot of these four types once.
 - **`from_schema` maps native types.** `date` gives `date32[day]`, `timestamp` gives `timestamp[us, tz=UTC]`,
   and `decimal` takes its precision from its bounds: `decimal128(10, 2)` maps to bounds 0 to 1000 at scale 2
-  and yields `decimal128(6, 2)`. An `anomaly_rate` or `anomaly_values` override of a `date` or `timestamp`
-  field is refused with `unknown_param`. Migration: `"method": "date_text"` with `start` and `end`.
+  and yields `decimal128(6, 2)`. On a native `date` or `timestamp` field `date_format` no longer formats the output (0.8 did, through its
+  `kwargs`): it says how `start` and `end` are read, so `"date_format": "%d/%m/%Y"` with `"start": "01/01/2020"` gives dates in 2020.
+  For text output use `"method": "date_text"` with `start`, `end` and `date_format`. An `anomaly_rate` or `anomaly_values`
+  override is refused with `unknown_param`; the same `date_text` migration applies.
 - **`trigger(frequency=)` is `trigger(interval=)`.** The old keyword raises `TypeError`.
 - **`SparkGenerator(metadata=)` is `SparkGenerator(spark, F, random_spec=)`.** `metadata` is not a parameter in 1.0.
 - **`wrapped_df_generator` and `FileWriterError` are gone.** Neither name is public in 1.0.
 - **Internal names are private.** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec`, and the writers'
-  `freq`, `size_def`, `microbatch_def` and `file_def` were public by mistake; no page teaches them, and 1.0 keeps them private.
+  `freq`, `size_def`, `microbatch_def` and `file_def` were public by mistake; no page teaches them, and in 1.0 none of the six is
+  an attribute of `SparkGenerator`, `DataGenerator` or a writer.
 
 ### fk: the dataset form
 

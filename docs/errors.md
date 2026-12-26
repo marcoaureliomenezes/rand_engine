@@ -122,10 +122,10 @@ These are `RandEngineError` messages, not spec codes; each has a `fix` attribute
   `max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got '2TB'`.
 - `get_df` above the budget: `get_df of 50,000,000 rows needs about <estimate>, above max_memory 1.0 GB; lower size(), pass a larger max_memory or None, or use write.save(), which generates in chunks`.
 - A `plan` format that is not documented: `plan format must be one of get_df, parquet, csv, json, sqlite, stream_dict, got 'avro'`.
-- A `stream_dict` rate that is not a positive number, or a minimum above the maximum:
+- A `stream_dict` rate that is not a positive real number (text, a `bool`, a `Decimal`, `nan`, `inf`, zero or negative, or too low for the platform to pause by), or a minimum above the maximum:
   `min_throughput and max_throughput must be positive records per second with min <= max, got 0 and 10`.
 - A SQLite table whose chunks would declare other types: `sqlite batches differ in schema; max_memory=None judges the whole column in one frame`.
-  A save whose column type changes between chunks ends with the same advice, `max_memory=None judges the whole column in one frame`.
+  A save whose column type changes between chunks raises `column 'v' changes type between chunks; max_memory=None judges the whole column in one frame`, where `v` is the column's name.
 
 ## The JSON Schema
 

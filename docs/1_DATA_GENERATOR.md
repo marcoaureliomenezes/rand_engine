@@ -349,8 +349,8 @@ else:
 strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself. A microbatch
 above `max_memory` is generated in chunks, as [Writing files](3_WRITING_FILES.md#memory-budget-and-chunks) describes.
 
-A rate must be positive: zero, a negative number, `nan`, `inf`, or a `min_throughput` above
-`max_throughput` raises `RandEngineError` on the first `next()`.
+A rate must be a positive real number. Text, a `bool`, a `Decimal`, zero, a negative number, `nan`, `inf`, a
+`min_throughput` above `max_throughput`, or a rate too low for the platform to pause by raises `RandEngineError` on the first `next()`.
 
 After that unchanged normalization, every microbatch uses pandas records, preserving public
 Python values for scalar, nested, mixed, custom and extension values, and non-string labels.
