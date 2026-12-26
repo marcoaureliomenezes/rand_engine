@@ -181,11 +181,16 @@ class FileBatchWriter(FileWriter):
 
 
   @classmethod
-  def _sqlite_fill(cls, database, table: str, first: tuple, rest: Iterator[tuple]) -> None:
-    """Insert the ``first`` frame, then each of ``rest`` once it matches the table's schema."""
+  def _sqlite_fill(cls, database, table: str, first: tuple, rest: Iterator[tuple], created: bool) -> None:
+    """
+    Insert the ``first`` frame, then each of ``rest`` once it matches the table's schema.
+
+    A table ``created`` from ``first`` also refuses a later type in a column ``first`` holds only nulls in.
+    """
     cls._sqlite_insert(database, table, first[0], first[2])
+    undeclared = [index for index, kind in enumerate(first[1]) if created and kind is None]
     for columns, types, rows in rest:
-      if not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
+      if any(types[index] for index in undeclared) or not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
         raise RandEngineError(f"sqlite batches differ in schema; {ONE_FRAME_ADVICE}")
       cls._sqlite_insert(database, table, columns, rows)
 
@@ -225,7 +230,7 @@ class FileBatchWriter(FileWriter):
               raise RandEngineError("sqlite append schema does not match the existing table")
           else:
             self._sqlite_create(database, table, columns, types)
-          self._sqlite_fill(database, table, first, chunks)
+          self._sqlite_fill(database, table, first, chunks, not existing)
           database.commit()
       except BaseException:
         if not destination_existed and destination.is_file():
@@ -256,7 +261,7 @@ class FileBatchWriter(FileWriter):
         database.execute("BEGIN")
         database.execute(f"DROP TABLE IF EXISTS {self._sqlite_identifier(table)}")
         self._sqlite_create(database, table, columns, types)
-        self._sqlite_fill(database, table, first, chunks)
+        self._sqlite_fill(database, table, first, chunks, True)
         database.commit()
       finally:
         database.close()

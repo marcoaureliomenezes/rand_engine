@@ -38,11 +38,9 @@ ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
 
 def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
   """
-  Return ``check(frame)`` for the successive frames of one output cut by the memory budget: it returns the frame.
+  Return ``check(frame)``, which returns each successive frame of one output the memory budget cut.
 
-  Raises ``RandEngineError`` when writing the frames apart would change a value: a column's dtype kind differs from
-  an earlier frame's and the whole column would not be an object one (holding text or bool beside integers or
-  nulls), or a column of integers is all null in a frame.
+  It raises ``RandEngineError`` where a column's dtype kinds over the frames (or an all-null frame beside integers) would write other values than one frame: any mix but text or bool beside integers and nulls.
   """
   seen = {}
 
@@ -441,7 +439,7 @@ class FileHandler:
 
   @staticmethod
   def open_session(format: str, path: str, options: dict, *, append_from=None, expected_schema=None, by_budget=True):
-    """Open a ``format`` writer; ``by_budget`` says that successive writes are chunks the memory budget cut."""
+    """Open a ``format`` writer; ``by_budget``: successive writes are chunks of the memory budget."""
     session = _session(format)(path, dict(options), append_from=append_from, expected_schema=expected_schema)
     if by_budget:
       session.write = _budget_write(session.write)

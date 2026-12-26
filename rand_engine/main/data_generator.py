@@ -11,7 +11,7 @@ from rand_engine.randspec_types import RandSpec
 from rand_engine.main._rand_generator import RandGenerator
 from rand_engine.file_handlers._memory import FACTORS, SAMPLE_ROWS, chunk_rows, estimate_bytes, parse_max_memory
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
-from rand_engine.file_handlers.file_handler import _native_as_text
+from rand_engine.file_handlers.file_handler import _native_as_text, chunk_check
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
 from rand_engine.validators.catalog import METHOD_CATALOG
@@ -422,6 +422,7 @@ class DataGenerator:
     RandEngineError
         On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged),
         or if a given rate is not positive or ``min_throughput`` exceeds ``max_throughput``.
+        On a later ``next()``, if a chunk above ``max_memory`` changes a column's type within its microbatch, after the records of the earlier chunks were yielded; ``max_memory=None`` avoids it.
 
     Examples
     --------
@@ -443,9 +444,9 @@ class DataGenerator:
     while True:
       started = time.time()
       _, batch, row_bytes = self._file_seam()
-      step = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1)
+      step, check = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1), chunk_check()
       for start in range(0, size, step):
-        df_data_microbatch = batch(min(step, size - start), offset + start)
+        df_data_microbatch = check(batch(min(step, size - start), offset + start))
         df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
         list_of_records = df_data_parsed.to_dict('records')
         for record in list_of_records:
