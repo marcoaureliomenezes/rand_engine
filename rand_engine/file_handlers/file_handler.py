@@ -52,7 +52,7 @@ def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
       typed = kinds - {"null"}
       per_value = typed & {"O", "b"} and typed <= {"O", "b", "i", "u"}
       if not per_value and (len(typed) > 1 or "null" in kinds and typed & {"i", "u"}):
-        raise RandEngineError(f"column '{name}' changes type between chunks; {ONE_FRAME_ADVICE}")
+        raise RandEngineError(f"column '{name}' changes type between chunks; {ONE_FRAME_ADVICE}", fix=ONE_FRAME_ADVICE)
     return frame
 
   return check
@@ -70,7 +70,7 @@ def _budget_write(write: Callable) -> Callable:
     except RandEngineError as error:
       if not later:
         raise
-      raise RandEngineError(f"{error}; {ONE_FRAME_ADVICE}") from error
+      raise RandEngineError(f"{error}; {ONE_FRAME_ADVICE}", fix=ONE_FRAME_ADVICE) from error
     later = True
 
   return checked

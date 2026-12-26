@@ -94,6 +94,7 @@ def main(argv=None) -> int:
   if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="backslashreplace")
   if args.command in ("generate", "benchmark"):
+    user_errors = (RandEngineError, OSError) + ((ValueError, RecursionError) if args.command == "generate" else ())
     try:
       if args.command == "generate":
         _generate(args, parser)
@@ -102,7 +103,7 @@ def main(argv=None) -> int:
     except SpecValidationError as exc:
       print(exc, file=sys.stderr)
       return 1
-    except (RandEngineError, OSError, ValueError, RecursionError) as exc:
+    except user_errors as exc:
       print(f"error: {exc}", file=sys.stderr)
       return 1
     return 0

@@ -1,7 +1,7 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
 import re
 from pathlib import Path
-from typing import Any, Callable, Self
+from typing import Any, Self
 
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -25,7 +25,6 @@ class FileWriter:
 
   def __init__(self, size_def, microbatch_def, file_def=None, max_memory=None):
     self._size_def = size_def
-    self._microbatch_def = microbatch_def
     # file_def() -> (catalog schema def, batch factory, bytes-per-row sample), evaluated once per final file.
     self._file_def = file_def or (
       lambda: (lambda exact=False: None, lambda size, offset: microbatch_def(size, offset)(), None)

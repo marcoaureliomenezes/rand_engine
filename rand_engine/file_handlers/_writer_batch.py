@@ -191,7 +191,7 @@ class FileBatchWriter(FileWriter):
     undeclared = [index for index, kind in enumerate(first[1]) if created and kind is None]
     for columns, types, rows in rest:
       if any(types[index] for index in undeclared) or not cls._sqlite_schema_matches(cls._sqlite_existing_schema(database, table), columns, types):
-        raise RandEngineError(f"sqlite batches differ in schema; {ONE_FRAME_ADVICE}")
+        raise RandEngineError(f"sqlite batches differ in schema; {ONE_FRAME_ADVICE}", fix=ONE_FRAME_ADVICE)
       cls._sqlite_insert(database, table, columns, rows)
 
 
