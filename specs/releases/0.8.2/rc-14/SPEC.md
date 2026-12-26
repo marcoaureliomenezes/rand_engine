@@ -134,7 +134,7 @@ Labels: operator ruling, D<n> (main thread), agent default.
 - AC102.1 (unit, `tests/test_endtoend.py`): rendering the committed JSON gives the committed page and charts byte for byte.
 - AC102.2 (unit, same file): from a literal JSON in which DuckDB is three times quicker on one output, the page prints DuckDB's row and the ratio 3.0; it prints each absent cell with its reason, the threads and memory limit of each tool, and the CPU, memory and versions.
 - AC102.3 (unit, `tests/test_docs.py`): `SPEED_SCAN` includes `docs/benchmark.md` and `docs/why.md`.
-- D102.7 (D5): the dispatch runs on a pushed ref, and the work branch is the only one this project pushes; the PLAN places it where that branch holds the harness.
+- D102.7 (D5, settled): the branch contract lets `wt/0.8.2/rc-14/wt-rc` be pushed, and `benchmarks.yml` on `master` already has `workflow_dispatch`. After Jobs 1 to 3 merge into `wt-rc`, the main thread pushes `wt-rc` and dispatches the harness there (`gh workflow run benchmarks.yml --ref`); Job 4 starts from that run's artifact. The other workflows the push starts (tests, eval) are watched to green.
 - AC102.4 (command, quoted in the hand-back): the run's id, conclusion and wall time (`gh run view`), and `git diff --stat <measured commit>..HEAD -- 'rand_engine/**/*.py' benchmarks/endtoend.py` printing nothing.
 - AC102.5 (unit, `tests/test_benchmarks.py`): the record tests read `benchmarks/record/` and pin the dispatched run's head.
 
