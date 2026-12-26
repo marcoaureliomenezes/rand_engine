@@ -519,13 +519,13 @@ def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative
     return os.path.relpath(staging) if relative_staging else str(Path(staging).resolve())
 
   def record_save(self, path):
-    batch.append((self.write_format, self.write_mode, dict(self.write_options), Path(path)))
+    batch.append((self._write_format, self._write_mode, dict(self._write_options), Path(path)))
     return save(self, path)
 
   def record_start(self, path):
-    stream_attempts.append((self.write_format, self.write_mode, self._freq, dict(self.write_options)))
+    stream_attempts.append((self._write_format, self._write_mode, self._freq, dict(self._write_options)))
     result = start(self, path)
-    stream.append((self.write_format, self.write_mode, self._freq, dict(self.write_options)))
+    stream.append((self._write_format, self._write_mode, self._freq, dict(self._write_options)))
     return result
 
   def record_stage(self, staging, *args, **kwargs):
