@@ -1215,3 +1215,17 @@ def test_the_internal_attributes_are_private():
         (generator.writeStream, (*settings, "freq")),
     ):
         assert [name for name in names if hasattr(target, name)] == []
+
+
+def test_every_chainable_writer_method_is_annotated_as_returning_the_writer():
+    from typing import Self, get_type_hints
+
+    from rand_engine import DataGenerator
+
+    generator = DataGenerator(FLAT_AGE, seed=1)
+    for writer, names in (
+        (generator.write, ("mode", "format", "option", "options")),
+        (generator.writeStream, ("mode", "format", "option", "options", "trigger")),
+    ):
+        returns = {name: get_type_hints(getattr(writer, name)).get("return") for name in names}
+        assert returns == dict.fromkeys(names, Self)
