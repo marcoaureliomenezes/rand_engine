@@ -2,38 +2,6 @@
   "schema": "backlog-v1",
   "active": [
     {
-      "id": "hardware-chunk-study",
-      "title": "Mandatory hardware study: chunk size vs speed and peak memory, presented before any implementation",
-      "opened": "2026-10-24",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-4, first, before 1.0 (operator 2026-10-31: \"Mem\u00f3ria: estudo + teto 1 GB (Recomendado)\"; order: release-1-0). Operator answer (verbatim): \"devemos fazer em peda\u00e7os, mas devemos observar e fazer um estudo serio sobre o trade-off de velocidade vs montar em peda\u00e7\u00f5 e fazer append, se usamos o disco, como usamos, quais seriam os chunks otimizados para que mantenhamos a velocidade e reduzimos. ... \u00e9 obrigatorio vc me apresentar esse estudo ... um grafico onde temos eixos com o tamanho do chunk e a velocidade ... pelo menos 3 estrategias ... Oferecer como default memoria m\u00e1xima consumida de 1GB. E usu\u00e1rio consegue passar alterar, diminuir, isso afetar\u00e1 no tamanho de chunks, devemos ter as estimativas de velocidade de gera\u00e7\u00e3o para aquele tamanho de chunk.\" Outcome: a study presented to the operator before any chunked-output implementation, naming the winning strategy and chunk size per memory budget: a chunk-size sweep 10^3..10^8 rows, x = chunk size, y = throughput (rows/\u00b5s, MB/s), a second panel with peak RSS; at least 3 strategies among monolithic, sequential chunks + append, multiprocessing parts, threads with per-block Generators, and Python 3.14 free-threaded if the ecosystem supports it; interfering variables isolated (cache sizes, column types, format/codec, row-group size, workers, per-chunk fixed cost, page cache, disk type); hardware measured (CPU, caches, RAM bandwidth, disk write); per-block Philox streams tested so seeds are independent of chunk size and thread count. Out of scope: changing the library's generation or writers; the study is the operator's decision input. Seed (2026-10-31): the study measures against seed-per-column (0.9.0 rc-1); a seed guarantee across threads or processes is not a 1.0 contract (a counter-based per-row seed is the 2.0 path).",
-      "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"devemos fazer em peda\u00e7os, mas devemos observar e fazer um estudo serio sobre o trade-off de velocidade vs montar em peda\u00e7\u00f5 e fazer append, se usamos o disco, como usamos, quais seriam os chunks otimizados para que mantenhamos a velocidade e reduzimos. ... \u00e9 obrigatorio vc me apresentar esse estudo ... um grafico onde temos eixos com o tamanho do chunk e a velocidade ... pelo menos 3 estrategias ... Oferecer como default memoria m\u00e1xima consumida de 1GB. E usu\u00e1rio consegue passar alterar, diminuir, isso afetar\u00e1 no tamanho de chunks, devemos ter as estimativas de velocidade de gera\u00e7\u00e3o para aquele tamanho de chunk.\"; operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract: \"Mem\u00f3ria: estudo + teto 1 GB (Recomendado), Stream: taxa por micro-lote (Recomendado), P\u00e1gina p\u00fablica de benchmark (Recomendado), Docs reestruturadas (Recomendado)\" (all before 1.0); order confirmed in the summary: \"Confirmo tudo (Recomendado)\"",
-      "relates": []
-    },
-    {
-      "id": "memory-budget-chunked-output",
-      "title": "Output speed first under a bounded memory budget",
-      "opened": "2026-10-24",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-4, after hardware-chunk-study, before 1.0 since it changes a default (operator 2026-10-31: \"Mem\u00f3ria: estudo + teto 1 GB (Recomendado)\"). Operator answers (verbatim): \"A sa\u00edda primeiro (Recomendado)\"; \"Writers/stream + get_df recusa (Recomendado)\"; \"Docs + plan() + CLI local (Recomendado)\"; \"Oferecer como default memoria m\u00e1xima consumida de 1GB. E usu\u00e1rio consegue passar alterar, diminuir, isso afetar\u00e1 no tamanho de chunks, devemos ter as estimativas de velocidade de gera\u00e7\u00e3o para aquele tamanho de chunk.\" Outcome: output built from the study's winning strategy: a memory budget, default 1 GB and user-adjustable, sets the chunk size from the measured bytes/row table; writers and stream obey it; get_df refuses an estimated frame above it with the estimate in the message; max_memory=None disables it; parallel part writing, Arrow-direct Parquet/CSV, vectorized JSON; gen.plan(max_memory=...) returns chunk rows, expected peak and throughput without measuring; `rand-engine benchmark --max-memory 1GB` measures the user's machine (~1 min); the docs publish the study curves on reference hardware. Any draw-order change beyond seed-per-column (0.9.0 rc-1) is a seed-contract revision in its SPEC (invariant 4). Measured motivation (CI): columns 7-512 rows/\u00b5s vs CSV 3, Parquet 2.4, JSON 0.5, stream_dict 0.17 rows/\u00b5s. Out of scope: the stream rate contract (stream-rate-per-microbatch), text-method speed (text-perf-follow-ups), a native core, a new runtime dependency.",
-      "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"A sa\u00edda primeiro (Recomendado)\"; \"Writers/stream + get_df recusa (Recomendado)\"; \"Docs + plan() + CLI local (Recomendado)\"; operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract: \"Mem\u00f3ria: estudo + teto 1 GB (Recomendado), Stream: taxa por micro-lote (Recomendado), P\u00e1gina p\u00fablica de benchmark (Recomendado), Docs reestruturadas (Recomendado)\" (all before 1.0); order confirmed in the summary: \"Confirmo tudo (Recomendado)\"",
-      "relates": [
-        "hardware-chunk-study",
-        "text-perf-follow-ups"
-      ]
-    },
-    {
-      "id": "stream-rate-per-microbatch",
-      "title": "stream_dict rate as records/s per microbatch, no limit by default",
-      "opened": "2026-10-24",
-      "status": "idea",
-      "description": "Horizon: 0.9.0 rc-4, after memory-budget-chunked-output, before 1.0 (operator 2026-10-31: \"Stream: taxa por micro-lote (Recomendado)\"). Operator answer (verbatim): \"Taxa alvo por micro-lote (Recomendado)\". Outcome: min_throughput/max_throughput become a records/s rate drawn per microbatch, one sleep per batch instead of per record, no limit by default, with a migration note. StreamHandler is operator code (invariant 12): the SPEC Origin names it. Measured on 0.8.0: stream_dict default 5.0 records/s; 17,656 records/s at throughput 1e9. Out of scope: new built-in sinks (operator: \"Nenhum novo; receitas (Recomendado)\"), the memory budget (memory-budget-chunked-output).",
-      "provenance": "operator grill 2026-10-24, handoff 2026-10-24T160915Z-main-thread-grill-roadmap: \"Taxa alvo por micro-lote (Recomendado)\"; operator grill 2026-10-31, handoff 2026-10-31T155739Z-main-grill-randspec-contract: \"Mem\u00f3ria: estudo + teto 1 GB (Recomendado), Stream: taxa por micro-lote (Recomendado), P\u00e1gina p\u00fablica de benchmark (Recomendado), Docs reestruturadas (Recomendado)\" (all before 1.0); order confirmed in the summary: \"Confirmo tudo (Recomendado)\"",
-      "relates": [
-        "memory-budget-chunked-output"
-      ]
-    },
-    {
       "id": "public-benchmark-page",
       "title": "Public benchmark page per release",
       "opened": "2026-10-24",
