@@ -696,3 +696,8 @@ def test_benchmark_that_cannot_make_its_folder_exits_1_with_one_error_line(tmp_p
   assert run(["benchmark"]) == 1
   lines = refusal(capsys)
   assert len(lines) == 1 and lines[0].startswith("error: ")
+
+
+def test_benchmark_help_states_the_units_of_the_budget(capsys):
+  assert run(["benchmark", "--help"]) == 0
+  assert "<n>KB, <n>MB or <n>GB" in " ".join(capsys.readouterr().out.split())
