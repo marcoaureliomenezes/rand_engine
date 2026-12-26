@@ -112,24 +112,8 @@ class SparkGenerator:
     self._size = None
     self._from_dataset = False
 
-  def map_methods(self):
-    """
-    Return the RandSpec method names mapped to their Spark generator functions.
-
-    Returns
-    -------
-    dict
-        Method name to its Spark or stateless key generator function.
-
-    Examples
-    --------
-    >>> from pyspark.sql import SparkSession, functions as F  # doctest: +SKIP
-    >>> from rand_engine import SparkGenerator  # doctest: +SKIP
-    >>> spark = SparkSession.builder.getOrCreate()  # doctest: +SKIP
-    >>> spec = {"age": {"method": "integer", "min": 18, "max": 80}}  # doctest: +SKIP
-    >>> "integer" in SparkGenerator(spark, F, spec).map_methods()  # doctest: +SKIP
-    True
-    """
+  def _map_methods(self):
+    """Map each RandSpec method name to its Spark or stateless key generator."""
     return {
       "integer": SparkCore.gen_ints,
       "digit_string": SparkCore.gen_ints_zfilled,
@@ -206,7 +190,7 @@ class SparkGenerator:
     100
     """
     size = resolve_size(self._size)
-    mapped_methods = self.map_methods()
+    mapped_methods = self._map_methods()
     dataframe = self.spark.range(size)
     source_index = next(
       f"__rand_engine_source_index_{index}"

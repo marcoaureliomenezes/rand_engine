@@ -100,7 +100,7 @@ class DataGenerator:
 
   def _setup(self, random_spec, seed, max_memory):
     """Evaluate ``random_spec``, refuse what cannot generate, and seed this generator; the one point both construction paths pass."""
-    self.lazy_random_spec = random_spec
+    self._lazy_random_spec = random_spec
     self._max_memory = parse_max_memory(max_memory)
     self.__refuse_ungeneratable(self.__evaluate_spec())
     seed_sequence = np.random.SeedSequence(seed)
@@ -173,11 +173,11 @@ class DataGenerator:
 
 
   def __evaluate_spec(self):
-    if callable(self.lazy_random_spec):
-      evaluated_spec = self.lazy_random_spec()
+    if callable(self._lazy_random_spec):
+      evaluated_spec = self._lazy_random_spec()
       self.__refuse_invalid(evaluated_spec)
       return evaluated_spec
-    return self.lazy_random_spec
+    return self._lazy_random_spec
 
 
   @staticmethod

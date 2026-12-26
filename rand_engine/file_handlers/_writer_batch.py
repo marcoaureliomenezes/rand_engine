@@ -203,8 +203,8 @@ class FileBatchWriter(FileWriter):
     if not isinstance(table, str) or not table or "\x00" in table:
       raise RandEngineError("sqlite option 'table' must be a non-empty NUL-free string")
 
-    total = self.size_def()
-    _catalog_def, batch, row_bytes = self.file_def()
+    total = self._size_def()
+    _catalog_def, batch, row_bytes = self._file_def()
     step = chunk_rows(total, row_bytes, "sqlite", self.max_memory)
 
     def frames():
@@ -304,7 +304,7 @@ class FileBatchWriter(FileWriter):
     for file_size in file_sizes:
       file_path = staging / f"output.{extension}" if single else staging / f"part_{str(uuid.uuid4())[:18]}.{extension}"
       # One spec evaluation per final file; a row-less file reuses the previous file's schema.
-      catalog_def, batch, row_bytes = self.file_def() if file_size or stable_schema is None else (None, None, None)
+      catalog_def, batch, row_bytes = self._file_def() if file_size or stable_schema is None else (None, None, None)
       limit = batch_limit
       if limit is None and (step := chunk_rows(file_size, row_bytes, self.write_format, self.max_memory)) < file_size:
         limit = step
@@ -392,7 +392,7 @@ class FileBatchWriter(FileWriter):
     batch_limit = write_options.pop("maxRowsPerBatch", None)
     if batch_limit is not None:
       batch_limit = self._positive_integer("maxRowsPerBatch", batch_limit)
-    total = self.size_def()
+    total = self._size_def()
 
     stem, extension = FileHandler.handle_path(path, self.write_format, write_options)
     destination = Path(stem if num_files > 1 else f"{stem}.{extension}")

@@ -28,7 +28,7 @@ class FileStreamWriter(FileWriter):
 
   def __init__(self, size_def, microbatch_def, file_def=None, max_memory=None):
     super().__init__(size_def, microbatch_def, file_def, max_memory)
-    self.freq = 1
+    self._freq = 1
   
 
   def trigger(self, interval: float):
@@ -53,7 +53,7 @@ class FileStreamWriter(FileWriter):
     >>> stream.trigger(interval=0.5) is stream
     True
     """
-    self.freq = interval
+    self._freq = interval
     return self
 
 
@@ -63,7 +63,7 @@ class FileStreamWriter(FileWriter):
 
   def __write_pass(self, path: str, size: int, offset: int, options: dict) -> None:
     """Write one microbatch of ``size`` rows from row ``offset`` as the file ``path``, removed when the pass raises."""
-    catalog_def, batch, row_bytes = self.file_def()
+    catalog_def, batch, row_bytes = self._file_def()
     step = max(chunk_rows(size, row_bytes, self.write_format, self.max_memory), 1)
     try:
       with FileHandler.open_session(self.write_format, path, options) as session:
@@ -112,7 +112,7 @@ class FileStreamWriter(FileWriter):
     if self.write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save")
     path, ext = FileHandler.handle_path(path, self.write_format, self.write_options)
-    size, offset = self.size_def(), 0
+    size, offset = self._size_def(), 0
     write_options = dict(self.write_options)
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
@@ -126,7 +126,7 @@ class FileStreamWriter(FileWriter):
     start_time = time.time()
     while True:
       self.__write_pass(next(file_gen), size, offset, write_options)
-      time.sleep(self.freq)
+      time.sleep(self._freq)
       if time.time() - start_time > timeout: break
       offset += size
-      size = self.size_def()
+      size = self._size_def()
