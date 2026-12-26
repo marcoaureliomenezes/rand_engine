@@ -35,7 +35,8 @@ def test_parse_max_memory_accepts(value, expected):
   assert parse_max_memory(value) == expected
 
 
-@pytest.mark.parametrize("value", [0, -1, True, 1.5, "0GB", "1 GiB", "1.5GB", "abc"])
+@pytest.mark.parametrize("value", [0, -1, True, 1.5, "0GB", "1 GiB", "1.5GB", "abc", "9" * 400 + "GB", "9" * 5000 + "GB"],
+                         ids=["zero", "negative", "bool", "float", "0GB", "GiB", "1.5GB", "abc", "400_digits", "5000_digits"])
 def test_max_memory_is_refused_by_name_on_both_constructors(value):
   dataset = {"tables": {"t": {"rows": 3, "columns": {"id": {"method": "pk"}}}}}
   for build in (lambda: DataGenerator(INT64, max_memory=value),
