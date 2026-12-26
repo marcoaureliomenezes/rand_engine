@@ -1,5 +1,6 @@
 """Memory budget: ``max_memory`` decides the rows per frame of a write or a stream, ``get_df`` refuses above it, ``plan`` reports it."""
 from contextlib import closing
+from datetime import datetime
 import itertools
 import os
 import sqlite3
@@ -46,7 +47,7 @@ def test_max_memory_is_refused_by_name_on_both_constructors(value):
 
 @pytest.mark.parametrize("rows, sink, max_memory, expected", [
   (200_000, "parquet", 10**9, 200_000),
-  (200_000, "parquet", 151_000_000, 41_666),
+  (200_000, "parquet", 151_000_000, 40_000),
   (200_000, "parquet", 150_000_001, 1_000),
   (200_000, "parquet", 1, 1_000),
   (10**8, "parquet", 10**9, 1_000_000),
@@ -102,12 +103,12 @@ def test_files_within_the_budget_have_the_bytes_of_no_budget(fmt, tmp_path):
 
 def test_plan_reports_rows_bytes_chunk_and_peak():
   generator = _generator(max_memory="151MB")
-  assert generator.plan() == {"rows": 200000, "row_bytes": 8.0, "chunk_rows": 41666, "chunks": 5, "peak_bytes": 150999984}
+  assert generator.plan() == {"rows": 200000, "row_bytes": 8.0, "chunk_rows": 40000, "chunks": 5, "peak_bytes": 150960000}
   assert generator.plan("get_df") == {"rows": 200000, "row_bytes": 8.0, "chunk_rows": 200000, "chunks": 1, "peak_bytes": 153200000}
 
 
 @pytest.mark.parametrize("fmt, chunk, chunks", [
-  ("get_df", 200_000, 1), ("parquet", 41_666, 5), ("csv", 25_000, 8), ("json", 8_333, 25), ("sqlite", 8_928, 23), ("stream_dict", 10_416, 20),
+  ("get_df", 200_000, 1), ("parquet", 40_000, 5), ("csv", 25_000, 8), ("json", 8_000, 25), ("sqlite", 8_696, 23), ("stream_dict", 10_000, 20),
 ])
 def test_plan_takes_every_format_and_its_own_budget(fmt, chunk, chunks):
   plan = _generator().plan(fmt, max_memory="151MB")
@@ -189,9 +190,9 @@ def _records(generator, count):
 
 
 @pytest.mark.parametrize("fmt, chunks", [
-  ("parquet", [41_666] * 4 + [33_336]),
+  ("parquet", [40_000] * 5),
   ("csv", [25_000] * 8),
-  ("json", [8_333] * 24 + [8]),
+  ("json", [8_000] * 25),
 ])
 def test_save_above_the_budget_generates_in_chunks(fmt, chunks, tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
@@ -204,7 +205,7 @@ def test_save_above_the_budget_generates_in_chunks(fmt, chunks, tmp_path):
 def test_each_file_of_num_files_is_chunked(tmp_path):
   generator, sizes = _recording(_generator(rows=400_000, max_memory="151MB"))
   generator.write.format("parquet").option("numFiles", 2).save(str(tmp_path / "parts"))
-  assert sizes == ([41_666] * 4 + [33_336]) * 2
+  assert sizes == [40_000] * 10
 
 
 def test_max_rows_per_batch_wins_and_none_writes_one_frame(tmp_path):
@@ -218,7 +219,7 @@ def test_max_rows_per_batch_wins_and_none_writes_one_frame(tmp_path):
 def test_sqlite_above_the_budget_writes_its_chunks(tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
   generator.write.format("sqlite").option("table", "t").save(str(tmp_path / "chunked.db"))
-  assert sizes == [8_928] * 22 + [3_584]
+  assert sizes == [8_696] * 22 + [8_688]
   _generator(max_memory=None).write.format("sqlite").option("table", "t").save(str(tmp_path / "none.db"))
   assert _sql(tmp_path / "chunked.db") == _sql(tmp_path / "none.db")
 
@@ -252,7 +253,7 @@ def test_a_stream_pass_above_the_budget_is_one_file_of_chunks(tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
   generator.writeStream.format("parquet").trigger(0.01).option("timeout", 0).start(str(tmp_path / "out"))
   [part] = list((tmp_path / "out").iterdir())
-  assert sizes == [41_666] * 4 + [33_336]
+  assert sizes == [40_000] * 5
   assert _row_groups(part) == sizes
   assert pq.read_table(part).column("x").to_pylist() == _generator(max_memory=None).get_df()["x"].tolist()
 
@@ -269,7 +270,7 @@ def test_stream_dict_above_the_budget_yields_the_records_of_no_budget(monkeypatc
   monkeypatch.setattr("time.sleep", lambda seconds: None)
   generator, sizes = _recording(_generator(max_memory="151MB"))
   records = _records(generator, 200_000)
-  assert sizes == [10_416] * 19 + [2_096]
+  assert sizes == [10_000] * 20
   assert records == _records(_generator(max_memory=None), 200_000)
 
 
@@ -403,3 +404,38 @@ def test_a_failed_sqlite_append_to_a_symlink_loop_raises_rand_engine_error(tmp_p
   with pytest.raises(RandEngineError, match="sqlite write failed"):
     _generator(rows=3).write.format("sqlite").option("table", "t").mode("append").save(str(tmp_path / "a.db"))
   assert (tmp_path / "a.db").is_symlink()
+
+
+# each column x draws from a plain pool, no transformer
+PLAIN_POOLS = {
+  "text_and_none": {"method": "weighted_choice", "weights": {None: 1, "a": 99}},
+  "text_and_rare_none": {"method": "weighted_choice", "weights": {None: 1, "a": 9_999}},
+  "int_and_none": {"method": "choice_map", "map": {"a": [1] * 99 + [None]}, "cols": ["k", "x"]},
+  "midnight_and_three": {"method": "choice", "values": [datetime(2020, 1, 1), datetime(2020, 1, 1, 3)]},
+}
+
+
+def _written(sink, spec, rows, max_memory, root):
+  """Return what ``rows`` rows of ``spec`` leave in ``sink``."""
+  generator = DataGenerator(spec, seed=1, max_memory=max_memory).size(rows)
+  if sink == "stream_dict":
+    return [(type(record["x"]), record["x"]) for record in _records(generator, rows)]
+  writer = generator.write.format(sink)
+  (writer.option("table", "t") if sink == "sqlite" else writer).save(str(root / f"out.{sink}"))
+  if sink == "parquet":
+    return pq.read_table(root / "out.parquet")
+  return _sql(root / "out.sqlite", "SELECT x, typeof(x) FROM t") if sink == "sqlite" else (root / f"out.{sink}").read_bytes()
+
+
+@pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "stream_dict"])
+@pytest.mark.parametrize("pool", PLAIN_POOLS)
+def test_a_plain_pool_saves_above_the_budget_what_no_budget_saves(pool, sink, tmp_path):
+  spec = {"x": PLAIN_POOLS[pool]}
+  plan = DataGenerator(spec, seed=1).size(200_000).plan(sink, max_memory="151MB")
+  limit = int(1_000_000 // (plan["row_bytes"] * {"csv": 5, "json": 15, "parquet": 3, "sqlite": 14, "stream_dict": 12}[sink]))
+  rows = (100_000 // limit + 1) * limit + 1  # cut at the budget's limit this leaves a 1-row last chunk
+  for name in ("chunked", "none"):
+    (tmp_path / name).mkdir()
+  chunked = _written(sink, spec, rows, "151MB", tmp_path / "chunked")
+  whole = _written(sink, spec, rows, None, tmp_path / "none")
+  assert chunked.equals(whole) if sink == "parquet" else chunked == whole
