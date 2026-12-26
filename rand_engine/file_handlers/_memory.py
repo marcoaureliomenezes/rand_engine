@@ -18,7 +18,7 @@ def parse_max_memory(value: int | str | None) -> int | None:
   if value is None:
     return None
   size = value
-  if isinstance(value, str) and (text := re.fullmatch(r"(\d+)(KB|MB|GB)", value)):
+  if isinstance(value, str) and (text := re.fullmatch(r"(\d{1,18})(KB|MB|GB)", value)):
     size = int(text[1]) * _UNITS[text[2]]
   if isinstance(size, int) and not isinstance(size, bool) and size > 0:
     return size
