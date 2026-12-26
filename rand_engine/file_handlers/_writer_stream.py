@@ -123,10 +123,10 @@ class FileStreamWriter(FileWriter):
     if self.write_mode == "overwrite":
       for owned in self._owned_parts(path, ext):
         owned.unlink()
-    start_time = time.time()
+    start_time = time.monotonic()
     while True:
       self.__write_pass(next(file_gen), size, offset, write_options)
       time.sleep(self._freq)
-      if time.time() - start_time > timeout: break
+      if time.monotonic() - start_time > timeout: break
       offset += size
       size = self._size_def()
