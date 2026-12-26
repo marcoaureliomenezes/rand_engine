@@ -1201,3 +1201,17 @@ def test_spark_generator_takes_and_holds_the_spec_as_random_spec():
     generator = SparkGenerator(None, None, spec)
     assert generator.random_spec == spec
     assert not hasattr(generator, "metadata")
+
+
+def test_the_internal_attributes_are_private():
+    from rand_engine import DataGenerator, SparkGenerator
+
+    generator = DataGenerator(FLAT_AGE, seed=1)
+    settings = ("size_def", "microbatch_def", "file_def")
+    for target, names in (
+        (SparkGenerator(None, None, FLAT_AGE), ("map_methods",)),
+        (generator, ("lazy_random_spec",)),
+        (generator.write, settings),
+        (generator.writeStream, (*settings, "freq")),
+    ):
+        assert [name for name in names if hasattr(target, name)] == []

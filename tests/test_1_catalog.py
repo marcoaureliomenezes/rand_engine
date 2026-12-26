@@ -83,7 +83,7 @@ def test_spark_generator_map_names_equal_the_spark_enabled_catalog_subset():
     from rand_engine import SparkGenerator
 
     generator = SparkGenerator(None, None, {"a": {"method": "integer", "min": 0, "max": 9}})
-    assert set(generator.map_methods()) == {n for n, m in METHOD_CATALOG.items() if "spark" in m.engines}
+    assert set(generator._map_methods()) == {n for n, m in METHOD_CATALOG.items() if "spark" in m.engines}
 
 
 def test_pk_and_fk_are_the_key_methods():

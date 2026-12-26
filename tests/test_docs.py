@@ -523,9 +523,9 @@ def test_writing_doc_runs_row_batches_and_append(tmp_path, monkeypatch, relative
     return save(self, path)
 
   def record_start(self, path):
-    stream_attempts.append((self.write_format, self.write_mode, self.freq, dict(self.write_options)))
+    stream_attempts.append((self.write_format, self.write_mode, self._freq, dict(self.write_options)))
     result = start(self, path)
-    stream.append((self.write_format, self.write_mode, self.freq, dict(self.write_options)))
+    stream.append((self.write_format, self.write_mode, self._freq, dict(self.write_options)))
     return result
 
   def record_stage(self, staging, *args, **kwargs):

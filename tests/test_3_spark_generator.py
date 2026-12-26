@@ -32,7 +32,7 @@ class TestSparkGeneratorBasic:
         """Test that map_methods returns correct method mapping."""
         generator = SparkGenerator(spark_session, spark_functions, spark_metadata_simple)
         
-        methods = generator.map_methods()
+        methods = generator._map_methods()
         
         # Check all expected methods exist
         assert "integer" in methods
