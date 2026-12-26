@@ -388,8 +388,8 @@ class DataGenerator:
     >>> DataGenerator(spec, seed=42).size(10).plan()["chunks"]
     1
     """
-    if format not in FACTORS:
-      raise RandEngineError(f"plan format must be one of {', '.join(FACTORS)}, got {format!r}")
+    if not isinstance(format, str) or format not in FACTORS:
+      raise RandEngineError(f"plan format must be one of {', '.join(FACTORS)}, got {format!r}", fix=f"pass one of {', '.join(FACTORS)}")
     budget = self._max_memory if max_memory is ... else parse_max_memory(max_memory)
     rows = self._resolve_size()
     row_bytes = self._file_seam()[2]()
