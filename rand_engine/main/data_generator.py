@@ -443,6 +443,8 @@ class DataGenerator:
     low = max_throughput if min_throughput is None else min_throughput
     high = min_throughput if max_throughput is None else max_throughput
     usable = lambda rate: isinstance(rate, numbers.Real) and not isinstance(rate, bool)
+    if usable(low) and usable(high):
+      low, high = float(low), float(high)
     # size <= low * TIMEOUT_MAX: the longest pause, size / low, is one the platform can sleep
     if low is not None and not (usable(low) and usable(high) and 0 < low <= high and size <= low * TIMEOUT_MAX):
       raise RandEngineError(
