@@ -7,16 +7,21 @@ and that internal modules are properly hidden from external users.
 Run these tests after installing the package: pip install -e .
 """
 
+import inspect
 import json
 from email.parser import BytesParser
 import os
 from pathlib import Path
 import subprocess
 import sys
+from typing import Any, get_args
 from zipfile import ZipFile
 
 import pytest
 
+from rand_engine import DataGenerator, SparkGenerator
+from rand_engine.file_handlers._writer_batch import FileBatchWriter
+from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from tests.conftest import load_by_path
 
 
@@ -423,6 +428,27 @@ def test_data_generator_accepts_a_plain_dict_beside_randspec():
     from rand_engine import DataGenerator
 
     assert dict in typing.get_args(typing.get_type_hints(DataGenerator.__init__)["random_spec"])
+
+
+@pytest.mark.parametrize("cls", [DataGenerator, SparkGenerator, FileBatchWriter, FileStreamWriter])
+def test_public_signatures_are_typed(cls):
+    names = [n for n, _ in inspect.getmembers(cls) if not n.startswith("_")]
+    if cls in (DataGenerator, SparkGenerator):
+        names.append("__init__")   # a writer's constructor is not public API
+    for name in names:
+        member = getattr(cls, name)
+        sig = inspect.signature(member.fget if isinstance(member, property) else member, eval_str=True)
+        if name != "__init__":
+            assert sig.return_annotation is not sig.empty, name
+        for p in sig.parameters.values():
+            if p.default is None:
+                assert p.annotation is Any or type(None) in get_args(p.annotation), (name, p.name)
+
+
+@pytest.mark.parametrize("attribute", ["write", "writeStream"])
+def test_a_writer_has_no_public_instance_attribute(attribute):
+    writer = getattr(DataGenerator({"id": {"method": "integer", "min": 0, "max": 9}}).size(1), attribute)
+    assert [k for k in vars(writer) if not k.startswith("_")] == []
 
 
 def test_importing_the_package_loads_nothing_beyond_the_three_runtime_dependencies():

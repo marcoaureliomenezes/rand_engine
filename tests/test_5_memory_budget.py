@@ -351,6 +351,7 @@ def test_above_the_budget_a_type_that_differs_between_chunks_raises(tmp_path):
   with pytest.raises(RandEngineError, match="schema drift") as error:
     DataGenerator(spec, seed=1, max_memory="151MB").size(200_000).write.format("parquet").save(str(tmp_path / "chunked.parquet"))
   assert str(error.value).endswith("; max_memory=None judges the whole column in one frame")
+  assert "max_memory=None" in error.value.fix
   with pytest.raises(RandEngineError, match="schema drift") as error:
     DataGenerator(spec, seed=1).size(200_000).write.format("parquet").option("maxRowsPerBatch", 100_000).save(str(tmp_path / "explicit.parquet"))
   assert "max_memory" not in str(error.value)
@@ -404,6 +405,7 @@ def test_a_chunk_that_would_change_a_value_is_refused_and_the_destination_stays(
   with pytest.raises(RandEngineError) as error:
     _save(fmt, head, tail, path, max_memory="151MB")
   assert str(error.value).endswith("max_memory=None judges the whole column in one frame")
+  assert "max_memory=None" in error.value.fix
   if fmt == "stream":
     assert list((tmp_path / "out").iterdir()) == []
   else:

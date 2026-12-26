@@ -700,6 +700,17 @@ def test_benchmark_budget_that_is_not_a_size_exits_1_with_one_error_line(capsys)
   assert len(lines) == 1 and lines[0].startswith("error: max_memory must be ")
 
 
+def test_benchmark_does_not_print_a_library_defect_as_a_user_error(monkeypatch):
+  from rand_engine.cli import main
+
+  def defect(self, path):
+    raise ValueError("x")
+
+  monkeypatch.setattr(FileBatchWriter, "save", defect)
+  with pytest.raises(ValueError):
+    main(["benchmark"])
+
+
 def test_benchmark_that_cannot_make_its_folder_exits_1_with_one_error_line(tmp_path, monkeypatch, capsys):
   monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
   assert run(["benchmark"]) == 1
