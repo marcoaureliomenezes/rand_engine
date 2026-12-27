@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.file_handlers._memory import chunk_rows
-from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, FileHandler, _documented, _native_as_text, chunk_check
+from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, TEXT_VALUES_ADVICE, FileHandler, _documented, _native_as_text, chunk_check
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
@@ -103,7 +103,7 @@ class FileBatchWriter(FileWriter):
       return value.isoformat(), "TEXT"
     if isinstance(value, dt.date):
       return value.isoformat(), "TEXT"
-    raise RandEngineError(f"sqlite cannot write value of type '{type(value).__name__}'")
+    raise RandEngineError(f"sqlite cannot write value of type '{type(value).__name__}'", fix=TEXT_VALUES_ADVICE)
 
 
   @classmethod

@@ -36,6 +36,7 @@ def _zip_read(path: str):
 
 
 ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
+TEXT_VALUES_ADVICE = "write parquet or json, or turn the values into text"
 
 
 def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
@@ -277,7 +278,10 @@ class _CsvFile:
       delimiter=self._write_options.delimiter,
       include_header=not self._has_content,
     )
-    pa_csv.write_csv(table, self._file, options)
+    try:
+      pa_csv.write_csv(table, self._file, options)
+    except pa.ArrowInvalid as error:
+      raise RandEngineError(f"csv cannot write this column type: {error}", fix=TEXT_VALUES_ADVICE) from error
     self._has_content = True
 
   def close(self) -> None:
