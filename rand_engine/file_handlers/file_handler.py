@@ -422,7 +422,7 @@ class _ParquetFile(_Session):
       return
     if self._append_from is not None:
       with _reading(self._append_from):
-        self._source = pq.ParquetFile(self._append_from)
+        self._source = pq.ParquetFile(os.path.abspath(self._append_from))  # "~" is a folder's name, as for the writer and for exists()
     source = self._source
     source_schema = _logical_schema(source.schema_arrow) if source is not None else None
     candidate = self._schema or source_schema
