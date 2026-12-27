@@ -41,7 +41,7 @@ def _type_ok(value, expected):
 
 
 def _type_name(expected):
-    return "/".join(t.__name__ for t in (expected if isinstance(expected, tuple) else (expected,)))
+    return "scalar" if expected is object else "/".join(t.__name__ for t in (expected if isinstance(expected, tuple) else (expected,)))
 
 
 def _known(method, top):
@@ -105,7 +105,8 @@ def _missing(node, method, path, add, top):
 def _types(node, method, path, add, top):
     for p in (*method.params, *(COLUMN_PARAMS if top else ())):
         if p.name in node and not _type_ok(node[p.name], p.type):
-            add(f"{path}.{p.name}", "wrong_type", f"expected {_type_name(p.type)}", f"give {p.name} a {_type_name(p.type)}")
+            kind = _type_name(p.type)
+            add(f"{path}.{p.name}", "wrong_type", f"expected {kind}", f"give {p.name} {'an' if kind.startswith('i') else 'a'} {kind}")
 
 
 def _apply(node, method, path, add, top):
@@ -225,7 +226,8 @@ def _date_bounds(node, method, path, add):
         try:
             d = _parse_date_bound(a[name], a["date_format"])
         except ValueError:
-            _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r} nor as '%Y-%m-%d'")
+            _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r}",
+                 fix=f"write {name} in that format or set date_format")
         else:
             if d.tzinfo:
                 _bad(add, path, name, f"{a[name]!r} must not carry a timezone")
@@ -277,7 +279,7 @@ def _pool_one_type(node, method, path, add):
     if problem := _nested_problem(values, "in values"):
         _bad(add, path, "values", problem[1], problem[0], problem[2])
     elif why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}":
-        _bad(add, path, "values", why)
+        _bad(add, path, "values", why, fix="write every value as a float" if {type(v) for v in values} == {int, float} else None)
 
 
 def _weights(node, method, path, add):
@@ -579,7 +581,7 @@ def check(spec, engine, parents=None):
     if not isinstance(spec, dict):
         recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
     elif not spec:
-        recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
+        recorder(out, None)("", "empty_spec", "no columns", "add at least one column")
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         if not isinstance(column, (str, int)) or isinstance(column, bool):
