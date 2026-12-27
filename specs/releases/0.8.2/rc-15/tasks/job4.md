@@ -9,6 +9,7 @@ Wave 1, merged last (E12): `WT sync` after Jobs 1 to 3 merge, before review. FR1
 | J4.T3 | sr | AC114.1 | `evals/_check.py` | D114.2 | J4.T2 |
 | J4.T4 | sr | AC112.1, AC112.2 | `docs/stability.md`, `docs/compatibility.md`, `docs/errors.md`, `mkdocs.yml`, `rand_engine/llms.txt`, `CHANGELOG.md` | D112.1 to D112.3, D114.1, the breaking lines | J4.T1, Jobs 1 to 3 |
 | J4.T5 | sr | AC113.1, AC113.2, AC113.3 | `README.md`, `docs/data-generator.md`, `docs/spark-generator.md`, `docs/writing-files.md`, `docs/keys.md`, `docs/recipes.md`, `docs/why.md`, `mkdocs.yml`, `pyproject.toml` | FR113 | J4.T1 |
+| J4.T6 | sr | AC107.1 | `tests/test_5_files_write_batch.py`, `rand_engine/file_handlers/file_handler.py` | a refusal that does not know the column gives its fix in words, with no column name (ruling E23) | Job 5 |
 
 Not yours: `docs/reference.md` (Job 1), `docs/methods.md` (Job 2), `docs/benchmark.md` (Job 3), the `catalog:` blocks inside your pages.
 

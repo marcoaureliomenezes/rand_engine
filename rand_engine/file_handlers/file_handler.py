@@ -64,13 +64,15 @@ _CONVERSION_ERRORS = (ValueError, TypeError, OverflowError, NotImplementedError,
 
 @contextmanager
 def converting(column=None, target: str = "Arrow"):
-  """Raise ``RandEngineError`` when the block cannot turn values into what ``target`` takes; its ``fix`` turns ``column`` into text."""
+  """Raise ``RandEngineError`` when the block cannot turn values into what ``target`` takes; its ``fix`` turns ``column`` into text, in words when no column is given."""
   try:
     yield
   except _CONVERSION_ERRORS as error:
-    name = "c" if column is None else column
-    subject = "the frame" if column is None else f"column '{column}'"
-    fix = f"turn the column into text in a transformer: df[{name!r}] = df[{name!r}].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
+    if column is None:
+      subject, fix = "the frame", "turn the values into text that UTF-8 can encode, in a transformers() function"
+    else:
+      subject = f"column '{column}'"
+      fix = f"turn the column into text in a transformer: df[{column!r}] = df[{column!r}].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
     raise RandEngineError(f"{subject} holds values {target} cannot write: {error}", fix=fix) from error
 
 
