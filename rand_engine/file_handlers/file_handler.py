@@ -41,7 +41,7 @@ def creating(create: Callable, *args, **kwargs):
   try:
     return create(*args, **kwargs)
   except OSError as error:
-    raise RandEngineError(f"cannot create the output: {error}", fix="pass a path you can create and write") from error
+    raise RandEngineError(f"cannot create the output: {error}", fix="pass a path you can create and write") from error.with_traceback(None)  # its frames hold a file half opened
 
 
 # what reading a damaged, foreign or unreadable file raises, codec by codec
