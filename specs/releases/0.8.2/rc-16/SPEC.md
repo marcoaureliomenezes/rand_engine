@@ -1,11 +1,12 @@
 # SPEC — Release: 0.8.2, candidate 16 (version 1.0.0)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-27
 **Origin:** backlog:release-1-0
 
+- **Approval**: operator ruling 72 (2026-12-27), "então, congele o escopo e siga até o final", given on the audit page whose closed list holds this candidate as item 5. The main thread applies it to this text (E33), because the candidate holds nothing but that item. The operator did not read this SPEC itself. Two acts stay his: accepting ADR 0010 and ordering the publication.
 - **What this is**: the 1.0 candidate. It gives the package the version 1.0.0, measures the public benchmark under that version, and proposes the freeze as ADR 0010. It holds nothing else.
 - **Ruling 72** (operator, 2026-12-27, section 7) froze the scope of 1.0.0. The condition of `release-1-0` "only with every rubric dimension >= 9" no longer holds, and there is no third scoring.
 - **The directory stays 0.8.2, the package is 1.0.0.** No verb and no workflow compares the two.

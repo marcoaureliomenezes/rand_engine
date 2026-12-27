@@ -1,9 +1,11 @@
 # PLAN — Release: 0.8.2, candidate 16 (version 1.0.0)
 
-**Status:** Draft
+**Status:** Approved
 **Release ID:** 0.8.2
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-16/SPEC.md`
+
+Approved by operator ruling 72 (2026-12-27), "então, congele o escopo e siga até o final", given on the audit page whose closed list holds this candidate as item 5; applied by the main thread (E33), as in the SPEC.
 
 Sources: the SPEC and the code. Line numbers are those of `2f82bd2`, where this candidate was cut.
 
