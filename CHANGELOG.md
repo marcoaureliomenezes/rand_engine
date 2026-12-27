@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `trigger` refuses a pause longer than the platform can sleep. Pass a shorter pause.
 - **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. Pass a smaller number.
 - **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`. Catch `rand_engine.RandEngineError`.
-- **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name or several of them; values such as `seed="x"` or `locale=True` were accepted. Pass a whole number, and a locale such as `"en_US"`.
+- **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name, or a list, tuple or dict of names; values such as `seed="x"` or `locale=True` were accepted. Pass a whole number, and a locale such as `"en_US"`.
 - **Breaking:** `stream_dict` refuses a size of 0, which never returned. Use a size of at least 1.
 - **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. Pass the file name.
 - **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. End the path with a file name.
@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
 - `mode("append")` onto a damaged compressed or Parquet file raises `RandEngineError` and leaves the file as it was.
 - `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.
-- A column where a `transformers()` function puts NumPy `datetime64` values beside other NumPy values no longer ends the process: `csv` and `parquet` raise `RandEngineError`. For NumPy day values they say to convert with `astype('datetime64[s]')`.
+- A column value that a writer cannot write, such as one a `transformers()` function put there, raises `RandEngineError` in every file format. NumPy `datetime64` values mixed with other NumPy values ended the process in CSV and Parquet.
 - A file or folder the system refuses to create raises `RandEngineError`.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.

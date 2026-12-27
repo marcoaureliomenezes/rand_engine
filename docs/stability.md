@@ -33,10 +33,18 @@ the command line is wrong. The text it prints may change.
 
 ## Errors
 
-The errors the library raises on purpose are `RandEngineError`. A refused spec raises `SpecValidationError`, which is a `RandEngineError`. Its `.errors`
-holds one record for each problem, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`.
+A wrong argument, or a column value that a writer cannot write, raises `RandEngineError`. So do the
+other errors the library raises on purpose. A refused spec raises `SpecValidationError`, which is a
+`RandEngineError`. Its `.errors` holds one record for each problem, with `column`, `path`, `code`,
+`message`, `fix` and `did_you_mean`.
 
-An error from your own callable spec, callable size or `transformers()` function reaches you as it is.
+These reach you as they are:
+
+- an error from your own code: a `transformers()` function, a callable spec or size, or a method of an
+  object you pass;
+- Python's `TypeError` for a missing or unknown argument;
+- what the system refuses while a file is being written, such as a full disk;
+- running out of memory.
 
 ## Error codes
 
