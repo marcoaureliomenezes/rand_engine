@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `stream_dict` gives Python values and `None` for a column of lists or dicts with a null. On pandas 2.2, it no longer hangs when a transformer drops every column.
 - A list or tuple as a value of `choice` or `weighted_choice` is refused with a record and a `fix`, instead of a NumPy error.
+- Saving or appending through a path that names a link followed by `..` works; on Python 3.12, 0.8.1 raised `FileNotFoundError`.
 - A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
 - `mode("append")` onto a damaged compressed or Parquet file raises `RandEngineError` and leaves the file as it was.
 - `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.

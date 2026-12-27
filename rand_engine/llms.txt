@@ -45,6 +45,8 @@
 - [databricks case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/databricks.py.txt): the Spark/Databricks notebook example
 - [faker case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/faker.py.txt): Faker pools through RandSpecs.faker_pool
 
+Without web access, read inside the installed package: the runnable examples in `rand_engine/cases/`, and `help(DataGenerator)` or `help(RandSpecs)`. The skill above is not in the wheel.
+
 ## Ready-made specs
 
 `RandSpecs.customers()` and `RandSpecs.orders()` return specs you can run at once:
@@ -52,6 +54,10 @@
     from rand_engine import DataGenerator, RandSpecs
     customers = DataGenerator(RandSpecs.customers(), seed=1).size(100).get_df()
     orders = DataGenerator(RandSpecs.orders(), seed=1).size(100).get_df()
+
+Names, emails or cities: `RandSpecs.faker_pool` draws a Faker pool once and samples it (`pip install "rand-engine[faker]"`):
+
+    people = DataGenerator({"city": RandSpecs.faker_pool("city", pool_size=50, seed=1)}, seed=1).size(100).get_df()
 
 These two are not related tables: `orders.customer_id` does not follow `customers`. For keys that match, use `DataGenerator.from_dataset`.
 
