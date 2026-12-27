@@ -58,6 +58,7 @@ def _unknown(node, method, path, add, top):
     """Names the method does not take: `kwargs`, an old name, or a stranger with its nearest known name."""
     name_of = _label(node, path)
     known = _known(method, top)
+    offered = sorted(known - set(method.refuses))  # a refused key is named by its own rule, never offered
     for name in node:
         if name in known | {"kwargs"}:
             continue
@@ -67,8 +68,8 @@ def _unknown(node, method, path, add, top):
         elif (name_of, name) in RENAMED_PARAMS:
             add(where, "renamed", f"{name} was renamed", f"use {RENAMED_PARAMS[(name_of, name)]}")
         else:
-            near = get_close_matches(str(name), sorted(known), n=1)
-            add(where, "unknown_param", f"{name_of} takes no {name}", f"use one of {', '.join(sorted(known))}", near[0] if near else None)
+            near = get_close_matches(str(name), offered, n=1)
+            add(where, "unknown_param", f"{name_of} takes no {name}", f"use one of {', '.join(offered)}", near[0] if near else None)
 
 
 def _flat(node):
@@ -363,8 +364,12 @@ def _compose_rules(node, method, path, add):
         return
     if len(a["slot"]) != 1:
         _bad(add, path, "slot", "must be one character")
-    elif a["pattern"].count(a["slot"]) != len(a["parts"]):
-        _bad(add, path, "parts", f"pattern holds {a['pattern'].count(a['slot'])} slots for {len(a['parts'])} parts")
+    elif (slots := a["pattern"].count(a["slot"])) != len(a["parts"]):
+        if "pattern" in node:
+            _bad(add, path, "parts", f"pattern holds {slots} slots for {len(a['parts'])} parts")
+        else:
+            _bad(add, path, "parts", f"the default pattern {a['pattern']!r} holds {slots} slots for {len(a['parts'])} parts",
+                 fix=f"add pattern, with one {a['slot']!r} for each part")
     for i, part in enumerate(a["parts"]):
         where = f"{path}.parts[{i}]"
         if not isinstance(part, dict):
@@ -400,7 +405,9 @@ def _pk_rules(node, method, path, add):
             key(name, f"a {style} pk takes no {name}")
     if style == "permuted":
         domain = node.get("domain")
-        if "domain" not in node or _isint(domain) and not 1 <= domain <= 2 ** 62:
+        if "domain" not in node:
+            _bad(add, path, "domain", "a permuted pk needs an int domain in [1, 2**62]", "key_rule", "add domain, an int from 1 to 2**62, at least the number of rows")
+        elif _isint(domain) and not 1 <= domain <= 2 ** 62:
             key("domain", "a permuted pk needs an int domain in [1, 2**62]")
         elif _isint(domain) and _isint(start) and not -2 ** 63 <= start <= start + domain - 1 < 2 ** 63:
             key("domain", "start + domain must stay inside int64")
@@ -553,14 +560,22 @@ def _frame(column, node, add, streams, names, engine):
             add(where, "duplicate_output", f"the output name {name!a} is already produced by column {first[0]!a}", "give each output a name no other column has")
 
 
+# its format ends in the only integer field, and the digits before it make every key a version 4 UUID
+UUID_PARENT = ("make the parent {'method': 'pk', 'style': 'permuted', 'domain': 2**48, "
+               "'format': '9f1c2b7e-5d3a-4c11-8e42-{:012x}'}, whose keys are UUIDs")
+
+
 def _reference(node, method, column, add, parents):
-    """Judge the dataset rule of an fk: outside a dataset (`parents` None) the column is refused; inside, `references` must name a pk of `parents`."""
+    """Judge the dataset rule of an fk: outside a dataset (`parents` None) the column is refused; inside, `references` must name a pk column of `parents`."""
     if not any(p.name == "references" for p in method.params):
         return
     if parents is None:
         add(str(column), "key_rule", "an fk needs its parent table", "build the spec through from_dataset(dataset, table)")
-    elif isinstance(node.get("references"), str) and node["references"] not in parents:
-        _bad(add, str(column), "references", f"{node['references']!r} names no pk column of a table of the dataset", "key_rule")
+    elif isinstance(ref := node.get("references"), str) and (kind := parents.get(ref, ({},))[0].get("method")) != "pk":
+        if kind == "uuid4":
+            _bad(add, str(column), "references", f"{ref!r} is a uuid4 column, and an fk refers to a pk column", "key_rule", UUID_PARENT)
+        else:
+            _bad(add, str(column), "references", f"{ref!r} names no pk column of a table of the dataset", "key_rule")
 
 
 def _spark(node, method, column, add):
@@ -577,7 +592,7 @@ def _spark(node, method, column, add):
     checks, limits = s.get("checks", {}), s.get("limits", {})
     node = {k: v for k, v in node.items() if k not in {*SPARK_REFUSED}}
     params = tuple(replace(p, max=None) if p.name in limits else p for p in method.params)
-    return node, replace(method, params=params, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks))
+    return node, replace(method, params=params, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks), refuses=SPARK_REFUSED)
 
 
 def _spark_limits(node, method, path, add):
@@ -595,7 +610,7 @@ def _spark_limits(node, method, path, add):
 def check(spec, engine, parents=None):
     """Return the records of every defect in a flat spec for `engine` ("numpy" or "spark"); [] when it is valid. Never mutates `spec`.
 
-    `parents` maps each `table.column` pk of the spec's dataset to (pk column, rows); None outside a dataset, where an fk is refused.
+    `parents` maps each `table.column` of the spec's dataset to (column, rows); None outside a dataset, where an fk is refused.
     """
     if engine not in BOTH:
         raise ValueError(f"engine must be one of {', '.join(BOTH)}, got {engine!r}")

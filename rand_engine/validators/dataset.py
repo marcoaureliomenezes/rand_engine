@@ -33,9 +33,9 @@ def _node(params, path, node, add):
 
 
 def _parents(tables):
-    """Map each `table.column` pk to (its node, its table's rows)."""
+    """Map each `table.column` to (its node, its table's rows)."""
     return {f"{t}.{c}": (n, table.get("rows")) for t, table in tables.items() if isinstance(table, dict) and isinstance(table.get("columns"), dict)
-            for c, n in table["columns"].items() if isinstance(n, dict) and n.get("method") == "pk"}
+            for c, n in table["columns"].items() if isinstance(n, dict)}
 
 
 def check_dataset(doc, engine):
