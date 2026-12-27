@@ -4,6 +4,7 @@ import lzma
 import math
 import os
 import zipfile
+import zlib
 from contextlib import contextmanager
 from typing import Callable
 
@@ -30,7 +31,7 @@ def _zip_read(path: str):
   with zipfile.ZipFile(path) as archive:
     members = archive.namelist()
     if len(members) != 1:
-      raise RandEngineError("zip output must contain exactly one data file")
+      raise RandEngineError("zip output must contain exactly one data file", fix="keep one data file in the zip, or use mode('overwrite')")
     with archive.open(members[0]) as member:
       yield member
 
@@ -41,6 +42,19 @@ def creating(create: Callable, *args, **kwargs):
     return create(*args, **kwargs)
   except OSError as error:
     raise RandEngineError(f"cannot create the output: {error}", fix="pass a path you can create and write") from error
+
+
+# what reading a damaged, foreign or unreadable file raises, codec by codec
+_READ_ERRORS = (OSError, EOFError, RuntimeError, lzma.LZMAError, zipfile.BadZipFile, zlib.error, pa.ArrowException)
+
+
+@contextmanager
+def _reading(path: str):
+  """Raise ``RandEngineError`` when the block fails to read ``path``, the file an append extends."""
+  try:
+    yield
+  except _READ_ERRORS as error:
+    raise RandEngineError(f"append cannot read the existing file '{path}': {error}", fix="repair the file, set the compression it was written with, or use mode('overwrite')") from error
 
 
 ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
@@ -206,14 +220,11 @@ def _empty_table(schema: pa.Schema) -> pa.Table:
   return pa.Table.from_batches([], schema=schema)
 
 
-def _copy_bytes(source, destination) -> tuple[int, bytes]:
-  total = 0
-  last = b""
-  while chunk := source.read(1024 * 1024):
-    destination.write(chunk)
-    total += len(chunk)
-    last = chunk[-1:]
-  return total, last
+def _existing_bytes(compression: str | None, path: str):
+  """Yield the decompressed blocks of the file an append extends; an error of the consumer stays as it is."""
+  with _reading(path), _INPUT_OPENERS[compression](path) as source:
+    while chunk := source.read(1024 * 1024):
+      yield chunk
 
 
 def _require_same_schema(current: pa.Schema | None, table: pa.Table) -> pa.Schema:
@@ -262,9 +273,11 @@ class _TextSession(_Session):
     self._file_context = creating(_OUTPUT_OPENERS[self._compression], self._path)
     self._file = creating(self._file_context.__enter__)
     if self._append_from is not None:
-      with _INPUT_OPENERS[self._compression](self._append_from) as source:
-        total, last = _copy_bytes(source, self._file)
-      self._has_content = total > 0
+      last = b""
+      for chunk in _existing_bytes(self._compression, self._append_from):
+        self._file.write(chunk)
+        last = chunk[-1:]
+      self._has_content = bool(last)
       if self._has_content and last != b"\n":
         self._file.write(b"\n")
 
@@ -377,7 +390,10 @@ class _ParquetFile(_Session):
   def _open(self, table: pa.Table | None = None):
     if self._writer is not None:
       return
-    source = pq.ParquetFile(self._append_from) if self._append_from is not None else None
+    source = None
+    if self._append_from is not None:
+      with _reading(self._append_from):
+        source = pq.ParquetFile(self._append_from)
     source_schema = _logical_schema(source.schema_arrow) if source is not None else None
     candidate = self._schema or source_schema
     if candidate is None:
@@ -394,7 +410,9 @@ class _ParquetFile(_Session):
     self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
     if source is not None:
       for row_group in range(source.metadata.num_row_groups):
-        self._writer.write_table(source.read_row_group(row_group))
+        with _reading(self._append_from):
+          group = source.read_row_group(row_group)
+        self._writer.write_table(group)
 
   def _release(self):
     if self._writer is not None:
