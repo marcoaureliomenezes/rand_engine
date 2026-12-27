@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -69,3 +70,44 @@ def test_the_page_prints_who_was_quicker_each_gap_the_settings_and_the_machine()
   assert "| rand-engine | 1 | 1GB |" in page and "| DuckDB SQL | 4 | 1GB |" in page
   for text in ("abc123", "Example CPU 9000", "16.0 GB", "3.12.0", "0.8.2", "2.0.1"):
     assert text in page
+
+
+@pytest.mark.parametrize("platform, peak", [("linux", 2_048_000), ("darwin", 2_000)])
+def test_peak_memory_is_in_bytes_where_the_system_counts_kilobytes_and_where_it_counts_bytes(monkeypatch, platform, peak):
+  usage = SimpleNamespace(ru_maxrss=2_000)
+  monkeypatch.setattr(harness, "resource", SimpleNamespace(RUSAGE_SELF=0, getrusage=lambda who: usage))
+  monkeypatch.setattr(harness.sys, "platform", platform)
+  assert harness._peak_bytes() == peak
+
+
+@pytest.mark.parametrize("code, reason", [
+  (-9, "the system stopped it (signal 9), most often for lack of memory"),
+  (-15, "the system stopped it (signal 15)"),
+  (3, "it ended with exit code 3 and no message"),
+])
+def test_a_child_that_left_no_message_gets_a_reason_in_plain_words(monkeypatch, code, reason):
+  monkeypatch.setattr(harness.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=code, stderr="", stdout=""))
+  assert harness.run_cell("numpy", "csv", 10)["reason"] == reason
+
+
+@pytest.mark.parametrize("tool, output, rows, reason", [
+  ("numpy", "records", 10**8, "not run: it would take most of the run's time"),
+  ("numpy", "parquet", 10**8, "builds the whole table in memory; not run at this size"),
+  ("faker", "csv", 10**7, "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"),
+  ("mimesis", "records", 10**8, "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"),
+])
+def test_a_gap_reason_says_what_is_true_of_that_tool_and_output(tool, output, rows, reason):
+  assert (tool, output, rows, reason) in harness.grid()
+
+
+@pytest.mark.parametrize("seconds, sentence", [
+  (0.96, "DuckDB SQL was quicker than rand-engine by less than 5% at 1,000,000 rows."),
+  (0.8, "DuckDB SQL was 1.2× quicker than rand-engine at 1,000,000 rows."),
+])
+def test_a_near_tie_is_not_printed_as_a_ratio(seconds, sentence):
+  data = {
+    "commit": "abc", "machine": {"cpu": "c", "cores": 4, "memory_bytes": None, "os": "o", "runner": "local"},
+    "versions": {}, "tools": {}, "curve": [],
+    "cells": [_cell("rand-engine", "csv", 1.0), _cell("duckdb", "csv", seconds)],
+  }
+  assert sentence in harness.render(data)["benchmark.md"]
