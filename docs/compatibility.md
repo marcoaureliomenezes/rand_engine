@@ -51,7 +51,7 @@ Then run your existing RandSpecs through construction before a production job. V
 makes several invalid inputs fail earlier, including `digit_string` lengths outside 1..18. Use
 the [errors guide](errors.md) to correct each problem the validators report, not one message at a time.
 
-The unreleased changes refuse several specs that 0.8.1 accepted; the Unreleased [CHANGELOG](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md) entries name each refusal.
+Version 1.0 refuses several specs that 0.8.1 accepted; the 1.0.0 [CHANGELOG](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md) entries name each refusal.
 
 Read the [changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md)
 for the complete version history, including the 0.7 migration changes.

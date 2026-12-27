@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-27
+
 ### Breaking changes
 
 - **Breaking:** `seed` takes `None` or a whole number from 0; a list, tuple or bool is refused. Pass one whole number, and write `1` for `True`.

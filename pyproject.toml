@@ -1,6 +1,6 @@
 [project]
 name = "rand-engine"
-version = "0.8.2"
+version = "1.0.0"
 description = "Synthetic test data from one Python dict: pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams for Kafka, and related tables with foreign keys."
 authors = [{name = "marcoaureliomenezes", email = "marcoaurelioreislima@gmail.com"}]
 license = "MIT"
@@ -8,7 +8,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 keywords = ["synthetic-data", "random-data", "mock-data", "test-data", "numpy", "data-engineering", "faker", "fake-data", "pyspark", "spark", "pandas", "kafka", "parquet", "data-generator", "data-generation", "python", "test-fixtures"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.11",
