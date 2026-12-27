@@ -49,7 +49,7 @@ class DataGenerator:
       refused, and ``max_memory=None`` judges it whole. Above 100000 rows in a ``get_df``
       call, file part or stream microbatch, estimating calls the spec's ``apply`` functions
       on 100 extra rows for each, which a stateful ``apply`` sees; ``None`` skips the
-      estimate. A budget near or under about 150 MB generates in 10,000-row chunks, which is
+      estimate. A budget near or under about 150 MB generates in small chunks, which is
       slow, and may be exceeded.
 
   Raises
@@ -112,7 +112,7 @@ class DataGenerator:
         ``get_df`` call, file part or stream microbatch, estimating calls the columns'
         ``apply`` functions on 100 extra rows for each, which a stateful ``apply`` sees;
         ``None`` skips the estimate. A budget near or under about 150 MB generates in
-        10,000-row chunks, which is slow, and may be exceeded.
+        small chunks, which is slow, and may be exceeded.
 
     Returns
     -------
