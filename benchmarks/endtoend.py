@@ -72,21 +72,25 @@ def _rand_engine(output, rows, chunk, path, extra):
 def _duckdb(output, rows, chunk, path, extra):
   import duckdb
   cities = ", ".join(f"'{city}'" for city in CITIES)
+  # A table scan is split among the threads, ``range()`` is not; the records are read by one Python thread either way.
+  source = f"range({rows})" if output == "records" else "row_numbers"
   query = f"""select uuid()::varchar customer_id,
     (18 + floor(random() * 63))::int age,
     [{cities}][1 + floor(random() * 7)::int] city,
     round(1500 + 500 * sqrt(-2 * ln(1 - random())) * cos(2 * pi() * random()), 2) total_spent,
     random() < 0.15 is_premium,
     strftime(date '2020-01-01' + floor(random() * 2130)::int, '%Y-%m-%d') registration_date
-    from range({rows})"""
+    from {source}"""
 
   def work():
     database = duckdb.connect()
     database.execute("set memory_limit='1GB'")
+    database.execute("set preserve_insertion_order=false")
     database.execute(f"set temp_directory='{os.path.dirname(path)}'")
     database.execute("select setseed(0.42)")
     extra["threads"] = database.execute("select current_setting('threads')").fetchone()[0]
     if output != "records":
+      database.execute(f"create temp table row_numbers as select range from range({rows})")
       database.execute(f"copy ({query}) to '{path}' (format {output})")
       return None
     result = database.execute(query)
@@ -143,12 +147,10 @@ def _numpy(output, rows, chunk, path, extra):
   return work
 
 
-def _per_row(output, rows, path, row):
-  """Faker and Mimesis: ``rows`` calls of ``row``, streamed or collected into one DataFrame and written."""
+def _write_frame(output, data, path):
+  """Faker and Mimesis: one DataFrame of ``data``, written by pandas."""
   import pandas as pd
-  if output == "records":
-    return (row() for _ in range(rows))
-  frame = pd.DataFrame([row() for _ in range(rows)]).astype({"age": "int32"})
+  frame = pd.DataFrame(data).astype({"age": "int32"})
   if output == "parquet":
     frame.to_parquet(path)
   elif output == "csv":
@@ -163,37 +165,55 @@ def _faker(output, rows, chunk, path, extra):
   from faker import Faker
 
   def work():
-    fake = Faker()
+    fake = Faker(use_weighting=False)  # Faker's documented speed option
     Faker.seed(42)
     first, last = date(2020, 1, 1), date(2025, 10, 30)
-    return _per_row(output, rows, path, lambda: {
-      "customer_id": fake.uuid4(),
-      "age": fake.random_int(18, 80),
-      "city": fake.random_element(CITIES),
-      "total_spent": round(fake.random.gauss(1500, 500), 2),
-      "is_premium": fake.pybool(truth_probability=15),
-      "registration_date": fake.date_between(first, last).isoformat(),
-    })
+
+    def row():
+      return {
+        "customer_id": fake.uuid4(),
+        "age": fake.random_int(18, 80),
+        "city": fake.random_element(CITIES),
+        "total_spent": round(fake.random.gauss(1500, 500), 2),
+        "is_premium": fake.pybool(truth_probability=15),
+        "registration_date": fake.date_between(first, last).isoformat(),
+      }
+
+    if output == "records":
+      return (row() for _ in range(rows))
+    _write_frame(output, [row() for _ in range(rows)], path)
   return work
 
 
 def _mimesis(output, rows, chunk, path, extra):
   import pandas  # noqa: F401
   import pyarrow.parquet  # noqa: F401
-  from mimesis import Field, Locale
+  from mimesis import Fieldset, Locale
 
   def work():
-    field = Field(Locale.EN, seed=42)
-    random = field.get_random_instance()
+    # ``Fieldset``, one column per call, is Mimesis's form for many values.
+    fieldset = Fieldset(Locale.EN, seed=42)
+    random = fieldset.get_random_instance()
     first = date(2020, 1, 1)
-    return _per_row(output, rows, path, lambda: {
-      "customer_id": field("uuid"),
-      "age": field("integer_number", start=18, end=80),
-      "city": field("choice", items=CITIES),
-      "total_spent": round(random.gauss(1500, 500), 2),
-      "is_premium": random.random() < 0.15,
-      "registration_date": (first + timedelta(days=random.randrange(2130))).isoformat(),
-    })
+
+    def columns(n):
+      return {
+        "customer_id": fieldset("uuid", i=n),
+        "age": fieldset("integer_number", start=18, end=80, i=n),
+        "city": fieldset("choice", items=CITIES, i=n),
+        "total_spent": [round(random.gauss(1500, 500), 2) for _ in range(n)],
+        "is_premium": [random.random() < 0.15 for _ in range(n)],
+        "registration_date": [(first + timedelta(days=random.randrange(2130))).isoformat() for _ in range(n)],
+      }
+
+    def records():
+      for start in range(0, rows, 10_000):
+        batch = columns(min(10_000, rows - start))
+        for row in zip(*batch.values()):
+          yield dict(zip(batch, row))
+    if output == "records":
+      return records()
+    _write_frame(output, columns(rows), path)
   return work
 
 
@@ -383,9 +403,9 @@ def render(data: dict) -> dict[str, str]:
     "- `total_spent`: a normally distributed number (mean 1500, standard deviation 500) with two decimals",
     "- `is_premium`: true or false, true about 15% of the time",
     "- `registration_date`: a date between 2020-01-01 and 2025-10-30, as `YYYY-MM-DD` text", "",
-    "The tools are rand-engine (this library), DuckDB SQL (one `SELECT` over `range()`), hand-written NumPy + pyarrow "
+    "The tools are rand-engine (this library), DuckDB SQL (one `SELECT`), hand-written NumPy + pyarrow "
     "(code written for this test, with no data generator library), and Faker and Mimesis (Python libraries that build "
-    "one value per call).", "",
+    "one value per call; Mimesis is asked for a column at a time).", "",
     "Each tool draws its own random values, so the files differ in content but not in columns or ranges. "
     "Parquet files are Snappy-compressed. In CSV, rand-engine and the NumPy code put quotes around text; the others do "
     "not, so their files are a little smaller.", "",
@@ -409,7 +429,9 @@ def render(data: dict) -> dict[str, str]:
     "## Settings", "",
     "| tool | threads | memory limit |", "|---|--:|--:|",
     *[f"| {LABELS[tool]} | {s['threads'] or '—'} | {s['memory_limit'] or '—'} |" for tool, s in data["tools"].items()], "",
-    "DuckDB is set to use every thread of the runner; rand-engine uses one.", "",
+    "DuckDB may use every thread of the runner; rand-engine uses one. To write a file, DuckDB first creates a table "
+    "of row numbers, inside the timed part, and runs with `preserve_insertion_order` off: the query then spreads over "
+    "its threads. In the records test one Python thread reads the rows, so more threads help little.", "",
     "`—` means no limit was set. rand-engine's 1GB is its default: it writes a larger table in chunks.", "",
     "The two charts compare the tools at 10,000,000 rows. Their figures are in the tables below.", "",
     "![Rows per microsecond of each tool at 10,000,000 rows, by output](bench-rows-per-us.svg)", "",
