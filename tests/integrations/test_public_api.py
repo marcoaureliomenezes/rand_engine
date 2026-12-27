@@ -1336,15 +1336,34 @@ def test_every_wrong_call_argument_raises_rand_engine_error_with_a_fix_and_write
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("call", [
-    lambda path: _gen().write.save(path),
-    lambda path: _gen().write.format("sqlite").option("table", "t").save(path),
-    lambda path: _gen().writeStream.start(path),
-], ids=["save", "sqlite", "start"])
-def test_a_folder_the_system_refuses_to_create_raises_rand_engine_error_with_a_fix(call, tmp_path):
-    (tmp_path / "taken").write_text("kept")
+_CREATORS = {
+    "csv": lambda path: _gen().write.save(path),
+    "json": lambda path: _gen().write.format("json").save(path),
+    "parquet": lambda path: _gen().write.format("parquet").save(path),
+    "parts": lambda path: _gen().write.option("numFiles", 2).save(path),
+    "sqlite": lambda path: _gen().write.format("sqlite").option("table", "t").save(path),
+    "sqlite-append": lambda path: _gen().write.mode("append").format("sqlite").option("table", "t").save(path),
+    "start": lambda path: _gen().writeStream.option("timeout", 0).trigger(0).start(path),
+}
+
+
+@pytest.mark.parametrize("blocker", ["a-file", "no-write-permission"])
+@pytest.mark.parametrize("call, inside", [
+    *((call, "out") for call in _CREATORS),
+    ("csv", "sub/out"),
+    ("start", ""),
+], ids=[*_CREATORS, "csv-nested", "start-on-it"])
+def test_an_output_the_system_refuses_to_create_raises_rand_engine_error_with_a_fix(call, inside, blocker, tmp_path):
+    parent = tmp_path / "parent"
+    if blocker == "a-file":
+        parent.write_text("kept")
+    else:
+        parent.mkdir(mode=0o500)
+        if os.access(parent, os.W_OK):
+            pytest.skip("this user writes into a folder without write permission")
     with pytest.raises(RandEngineError) as error:
-        call(str(tmp_path / "taken" / "sub" / "out"))
+        _CREATORS[call](str(parent / inside))
 
     assert error.value.fix
-    assert [p.name for p in tmp_path.iterdir()] == ["taken"]
+    assert [p.name for p in tmp_path.iterdir()] == ["parent"]
+    assert parent.is_file() or list(parent.iterdir()) == []
