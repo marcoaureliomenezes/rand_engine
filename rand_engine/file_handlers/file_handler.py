@@ -58,7 +58,32 @@ def _reading(path: str):
 
 
 ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
-TEXT_VALUES_ADVICE = "write parquet or json, or turn the values into text"
+# what a value that cannot become a file raises; ArrowInvalid is a ValueError, ArrowTypeError a TypeError; an OSError stays as it is
+_CONVERSION_ERRORS = (ValueError, TypeError, OverflowError, NotImplementedError, RecursionError)
+
+
+@contextmanager
+def converting(column=None, target: str = "Arrow"):
+  """Raise ``RandEngineError`` when the block cannot turn values into what ``target`` takes; its ``fix`` turns ``column`` into text."""
+  try:
+    yield
+  except _CONVERSION_ERRORS as error:
+    name = "c" if column is None else column
+    subject = "the frame" if column is None else f"column '{column}'"
+    fix = f"turn the column into text in a transformer: df[{name!r}] = df[{name!r}].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
+    raise RandEngineError(f"{subject} holds values {target} cannot write: {error}", fix=fix) from error
+
+
+def _converted(frame: PDDataFrame, convert: Callable, target: str = "Arrow"):
+  """Return ``convert(frame)``; a failure names the first column that fails alone."""
+  try:
+    return convert(frame)
+  except _CONVERSION_ERRORS:
+    for position, name in enumerate(frame.columns):
+      with converting(name, target):
+        convert(frame.iloc[:, [position]])
+    with converting(None, target):
+      raise
 
 
 def chunk_check() -> Callable[[PDDataFrame], PDDataFrame]:
@@ -157,27 +182,15 @@ def _documented(format: str, write_options: dict, accepted: tuple) -> None:
       raise RandEngineError(message.format(**texts), fix=fix.format(**texts))
 
 
-def _judged(column):
-  if column.dtype == object:
-    arrow_safe(column.to_numpy())  # an array is walked faster than a Series
-  return column
+def _from_pandas(df: PDDataFrame) -> pa.Table:
+  for _name, column in df.items():
+    if column.dtype == object:
+      arrow_safe(column.to_numpy())  # an array is walked faster than a Series
+  return pa.Table.from_pandas(df, preserve_index=False)
 
 
 def _arrow_table(df: PDDataFrame) -> pa.Table:
-  try:
-    for _name, column in df.items():
-      _judged(column)
-    return pa.Table.from_pandas(df, preserve_index=False)
-  except (pa.ArrowInvalid, TypeError, NotImplementedError):
-    for column in df.columns:
-      try:
-        pa.array(_judged(df[column]), from_pandas=True)
-      except (pa.ArrowInvalid, pa.ArrowTypeError) as error:
-        raise RandEngineError(f"column '{column}' mixes types; Arrow cannot write it") from error
-      except (TypeError, NotImplementedError) as error:
-        raise RandEngineError(f"column '{column}' holds values Arrow cannot write: {error}",
-                              fix="convert the column in a transformer with astype(str), or astype('datetime64[s]') for np.datetime64") from error
-    raise
+  return _converted(df, _from_pandas)
 
 
 def _typed_null_table(
@@ -320,10 +333,8 @@ class _CsvFile(_TextSession):
       delimiter=self._write_options.delimiter,
       include_header=not self._has_content,
     )
-    try:
+    with converting():
       pa_csv.write_csv(table, self._file, options)
-    except pa.ArrowInvalid as error:
-      raise RandEngineError(f"csv cannot write this column type: {error}", fix=TEXT_VALUES_ADVICE) from error
     self._has_content = True
 
   def close(self) -> None:
@@ -335,7 +346,8 @@ class _CsvFile(_TextSession):
         raise RandEngineError("csv schema is indeterminate for an empty file")
       self._open()
       if not self._has_content:
-        pa_csv.write_csv(_empty_table(self._schema), self._file, self._write_options)
+        with converting():
+          pa_csv.write_csv(_empty_table(self._schema), self._file, self._write_options)
         self._has_content = True
     self._release()
 
@@ -366,7 +378,7 @@ class _JsonFile(_TextSession):
     if table is not None:
       self._schema = _require_same_schema(self._schema, table)
     self._open()
-    payload = frame.to_json(None, orient="records", lines=True, **self._options).encode("utf-8")
+    payload = _converted(frame, lambda part: part.to_json(None, orient="records", lines=True, **self._options).encode("utf-8"), "JSON")
     self._file.write(payload)
     self._has_content = self._has_content or bool(payload)
 
@@ -414,7 +426,8 @@ class _ParquetFile(_Session):
       physical = candidate
     self._schema = candidate
     self._physical_schema = physical
-    self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
+    with converting():
+      self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
     if source is not None:
       for row_group in range(source.metadata.num_row_groups):
         with _reading(self._append_from):
@@ -440,7 +453,8 @@ class _ParquetFile(_Session):
       self._physical_schema = table.schema
     self._open(table)
     table = table.replace_schema_metadata(self._physical_schema.metadata)
-    self._writer.write_table(table)
+    with converting():
+      self._writer.write_table(table)
 
   def close(self) -> None:
     if self._closed:

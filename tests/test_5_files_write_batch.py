@@ -1674,6 +1674,10 @@ print(len(pd.read_parquet(path)))
   assert out == "2"
 
 
+def _files(folder):
+  return [path for path in folder.rglob("*") if path.is_file()]
+
+
 def _column_of(values, repair=None):
   def add(df):
     column = pd.Series(np.fromiter(values, object, 2), index=df.index, dtype=object)
@@ -1727,9 +1731,9 @@ def test_a_value_a_writer_cannot_take_is_written_or_refused_with_a_fix_that_work
     fix = error.fix
 
   assert fix and "df['c'] = " in fix
-  assert list(tmp_path.iterdir()) == []
+  assert _files(tmp_path) == []  # a stream leaves the folder it made, with no part
   _write(_column_of(values, fix[fix.index("df['c'] = "):]), sink, tmp_path)
-  assert len(list(tmp_path.iterdir())) == 1
+  assert len(_files(tmp_path)) == 1
 
 
 @pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start", "stream_dict"])
@@ -1740,7 +1744,7 @@ def test_two_columns_of_one_name_are_refused_by_every_sink(tmp_path, sink):
     next(generator.stream_dict()) if sink == "stream_dict" else _write(generator, sink, tmp_path)
 
   assert error.value.fix
-  assert list(tmp_path.iterdir()) == []
+  assert _files(tmp_path) == []
 
 
 @pytest.mark.parametrize("values, read", [
@@ -1750,3 +1754,28 @@ def test_two_columns_of_one_name_are_refused_by_every_sink(tmp_path, sink):
 def test_a_numpy_nan_beside_a_datetime64_is_a_null(tmp_path, values, read):
   _write(_column_of(values), "parquet", tmp_path)
   assert pd.read_parquet(tmp_path / "out.parquet")["c"].tolist() == read
+
+
+def _with_object_column(values, fix=None):
+  def add(df):
+    column = pd.Series(values, index=df.index, dtype=object)
+    return df.assign(c=column if fix is None else column.astype(fix))
+
+  return DataGenerator(PK_SPEC).size(2).transformers([add])
+
+
+@pytest.mark.parametrize("values, repair", [
+  ([np.datetime64("2024-01-01"), np.datetime64("2024-01-02")], "datetime64[s]"),
+  ([np.datetime64("2024"), np.datetime64("2025")], "datetime64[s]"),
+  ([dt.date(2024, 1, 1), np.datetime64("2024-01-02")], str),
+  ([np.timedelta64(1, "D"), np.timedelta64(2, "D")], str),
+], ids=["days", "years", "date-then-datetime64", "timedelta-days"])
+@pytest.mark.parametrize("format_type", ["csv", "parquet"])
+def test_an_object_column_arrow_cannot_type_is_refused_with_a_fix_that_works(tmp_path, values, repair, format_type):
+  with pytest.raises(RandEngineError, match="column 'c' holds values Arrow cannot write") as error:
+    _with_object_column(values).write.format(format_type).save(str(tmp_path / "out"))
+
+  assert "df['c'] = " in error.value.fix
+  assert list(tmp_path.iterdir()) == []
+  _with_object_column(values, repair).write.format(format_type).save(str(tmp_path / "out"))
+  assert [entry.name for entry in tmp_path.iterdir()] == [f"out.{format_type}"]

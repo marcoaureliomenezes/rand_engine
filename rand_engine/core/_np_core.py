@@ -2,6 +2,7 @@
 import binascii
 from itertools import chain
 import math
+from operator import attrgetter
 import re
 import numpy as np
 import pyarrow as pa
@@ -48,23 +49,29 @@ def float_lattice_bounds(min: int | float, max: int | float, decimals: int) -> t
 _NO_DATETIME64 = ("string", "bytes", "integer", "floating", "boolean", "decimal", "date")
 
 
-def arrow_safe(values):
+def arrow_safe(values, outer=frozenset()):
   """
-  Return ``values``; raise ``pa.ArrowTypeError`` when one field of them, nested lists, tuples, sets, arrays and dicts included,
-  holds ``np.datetime64`` beside another NumPy scalar type: ``pa.array`` ends the process on such a mix.
+  Return ``values``; raise ``pa.ArrowTypeError`` when one field of them holds ``np.datetime64`` beside another NumPy type: ``pa.array`` ends the
+  process on such a mix. A field is its values at every depth of lists, tuples, sets and arrays, ``outer`` the types of the depths above; each
+  dict key is a field of its own.
   """
-  if infer_dtype(values, skipna=False) in _NO_DATETIME64: return values  # one pass in C: a column of one type pays no walk
+  if not outer and infer_dtype(values, skipna=False) in _NO_DATETIME64: return values  # one pass in C: a column of one type pays no walk
   kinds = set(map(type, values))
-  if np.datetime64 in kinds and any(issubclass(kind, np.generic) and kind is not np.datetime64 for kind in kinds):
-    raise pa.ArrowTypeError("np.datetime64 mixed with another NumPy type")
-  if any(issubclass(kind, dict) for kind in kinds):
-    dicts = [value for value in values if isinstance(value, dict)]
-    for key in set().union(*dicts): arrow_safe([value[key] for value in dicts if key in value])
-  if any(issubclass(kind, (list, tuple, set, np.ndarray)) for kind in kinds):
-    # an array of one dtype holds one type, so its first value stands for it
-    plain = kinds <= {list, tuple}
-    arrow_safe(list(chain.from_iterable(values if plain else (value if not isinstance(value, np.ndarray) or value.dtype == object else value[:1]
-                                        for value in values if isinstance(value, (list, tuple, set)) or isinstance(value, np.ndarray) and value.ndim))))
+
+  def of(*types):  # the values of these types, with no pass per value when they are all there is
+    held = sum(issubclass(kind, types) for kind in kinds)
+    return values if held == len(kinds) else [value for value in values if isinstance(value, types)] if held else []
+
+  numpy = {kind for kind in kinds if issubclass(kind, np.generic)}
+  if np.float64 in numpy and all(value != value for value in of(np.float64)): numpy.discard(np.float64)  # Arrow reads it as a null
+  arrays, dicts = of(np.ndarray), of(dict)
+  dtypes = set(map(attrgetter("dtype"), arrays))
+  found = outer | numpy | {dtype.type for dtype in dtypes if dtype.kind != "O"}  # whatever the size and shape of its array
+  if np.datetime64 in found and len(found) > 1: raise pa.ArrowTypeError("np.datetime64 mixed with another NumPy type")
+  inner = list(chain.from_iterable(of(list, tuple, set)))
+  if np.dtype(object) in dtypes: inner += [item for array in arrays if array.dtype.kind == "O" for item in array.flat]
+  if inner: arrow_safe(inner, found)
+  for key in set().union(*dicts): arrow_safe([value[key] for value in dicts if key in value])
   return values
 
 

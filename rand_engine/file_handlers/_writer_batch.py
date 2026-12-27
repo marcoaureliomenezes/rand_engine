@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.file_handlers._memory import chunk_rows
-from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, TEXT_VALUES_ADVICE, FileHandler, _documented, _native_as_text, chunk_check, creating
+from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, FileHandler, _documented, _native_as_text, chunk_check, converting, creating
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
@@ -96,7 +96,7 @@ class FileBatchWriter(FileWriter):
     if isinstance(value, (int, np.integer)):
       converted = int(value)
       if not -(2 ** 63) <= converted < 2 ** 63:
-        raise RandEngineError("sqlite integers must fit in signed 64 bits")
+        raise OverflowError("integers must fit in signed 64 bits")
       return converted, "INTEGER"
     if isinstance(value, (float, np.floating)):
       return float(value), "REAL"
@@ -108,7 +108,7 @@ class FileBatchWriter(FileWriter):
       return value.isoformat(), "TEXT"
     if isinstance(value, dt.date):
       return value.isoformat(), "TEXT"
-    raise RandEngineError(f"sqlite cannot write value of type '{type(value).__name__}'", fix=TEXT_VALUES_ADVICE)
+    raise TypeError(f"no type for a value of '{type(value).__name__}'")
 
 
   @classmethod
@@ -118,13 +118,14 @@ class FileBatchWriter(FileWriter):
       any(not isinstance(column, str) or "\x00" in column for column in columns)
       or len(set(columns)) != len(columns)
     ):
-      raise RandEngineError("sqlite column labels must be unique, NUL-free strings")
+      raise RandEngineError("sqlite column labels must be unique, NUL-free strings", fix="rename the column in a transformer")
     types = [set() for _ in columns]
     rows = []
     for row in frame.itertuples(index=False, name=None):
       converted = []
       for index, value in enumerate(row):
-        sqlite_value, sqlite_type = cls._sqlite_value(value)
+        with converting(columns[index], "SQLite"):
+          sqlite_value, sqlite_type = cls._sqlite_value(value)
         if sqlite_value is not None:
           types[index].add(sqlite_type)
         converted.append(sqlite_value)
@@ -155,10 +156,11 @@ class FileBatchWriter(FileWriter):
   def _sqlite_insert(cls, database, table: str, columns: list[str], rows: list[tuple[object, ...]]) -> None:
     quoted_columns = ", ".join(cls._sqlite_identifier(column) for column in columns)
     placeholders = ", ".join("?" for _ in columns)
-    database.executemany(
-      f"INSERT INTO {cls._sqlite_identifier(table)} ({quoted_columns}) VALUES ({placeholders})",
-      rows,
-    )
+    with converting(target="SQLite"):
+      database.executemany(
+        f"INSERT INTO {cls._sqlite_identifier(table)} ({quoted_columns}) VALUES ({placeholders})",
+        rows,
+      )
 
 
   @staticmethod

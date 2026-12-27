@@ -189,13 +189,16 @@ class DataGenerator:
     evaluated_spec = self.__evaluate_spec()
     rand_generator = RandGenerator(evaluated_spec)
 
-    def batch(size: int, offset: int = 0) -> pd.DataFrame:
+    def batch(size: int, offset: int = 0, sink: bool = True) -> pd.DataFrame:
       frame = rand_generator.generate_first_level(size=size, streams=self._streams, key_seed=self._key_seed, offset=offset)
       frame = rand_generator.apply_embedded_transformers(frame)
       frame = rand_generator.apply_global_transformers(frame, self._transformers)
       if not isinstance(frame, pd.DataFrame) or len(frame.index) != size:
         actual = len(frame.index) if isinstance(frame, pd.DataFrame) else "non-DataFrame"
-        raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}")
+        raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}", fix="return a DataFrame of the rows the transformer receives")
+      if sink and frame.columns.has_duplicates:
+        name = frame.columns[frame.columns.duplicated()][0]
+        raise RandEngineError(f"two columns are named '{name}'; a file or a record holds each name once", fix="rename or drop one of them in the transformer")
       return rand_generator.apply_modifiers(frame, self._streams)
 
     def row_bytes() -> float:
@@ -327,7 +330,7 @@ class DataGenerator:
       text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB" if count >= 1e6 else f"{round(count / 1e3)} KB"
       fix = "generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks"
       raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
-    return batch(size, 0)
+    return batch(size, 0, sink=False)  # a DataFrame may repeat a name
 
 
   def plan(self, format: str = "parquet", max_memory: int | str | None = ...) -> dict:
