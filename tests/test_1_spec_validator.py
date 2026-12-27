@@ -10,6 +10,7 @@ import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
 from decimal import Decimal
+import uuid
 from fractions import Fraction
 from pathlib import Path
 
@@ -914,3 +915,49 @@ def test_a_column_name_utf8_cannot_encode_is_a_record(engine):
     (record,) = check({"a\ud800": {"method": "uuid4"}}, engine)
     assert (record["code"], record["column"], record["path"], record["fix"]) == (
         "wrong_type", "a\ud800", "'a\\ud800'", "remove the unpaired surrogate from the column name")
+
+
+UUID_KEYS = {"method": "pk", "style": "permuted", "domain": 2**48, "format": "9f1c2b7e-5d3a-4c11-8e42-{:012x}"}
+
+
+def orders_of(parent):
+    return {"tables": {"customers": {"rows": 3, "columns": {"id": parent}},
+                       "orders": {"rows": 5, "columns": {"c": {"method": "fk", "references": "customers.id"}}}}}
+
+
+def test_a_permuted_pk_without_domain_says_to_add_it():
+    (record,) = check({"id": {"method": "pk", "style": "permuted"}}, "numpy")
+    assert (record["path"], record["fix"]) == ("id.domain", "add domain, an int from 1 to 2**62, at least the number of rows")
+    assert check({"id": {"method": "pk", "style": "permuted", "domain": 100}}, "numpy") == []
+
+
+def test_too_few_parts_for_the_default_pattern_names_it_and_says_to_give_one():
+    part = {"method": "digit_string", "length": 1}
+    (record,) = check({"c": {"method": "compose", "parts": [part] * 3}}, "numpy")
+    assert (record["message"], record["fix"]) == (
+        "the default pattern 'x.x.x-x' holds 4 slots for 3 parts", "add pattern, with one 'x' for each part")
+    assert len(DataGenerator({"c": {"method": "compose", "pattern": "x.x.x", "parts": [part] * 3}}, seed=1).size(2).get_df()) == 2
+
+
+def test_an_fk_to_a_uuid4_column_says_how_to_make_uuid_keys_and_they_work():
+    (record,) = check_dataset(orders_of({"method": "uuid4"}), "numpy")
+    assert (record["message"], record["fix"]) == (
+        "'customers.id' is a uuid4 column, and an fk refers to a pk column",
+        "make the parent {'method': 'pk', 'style': 'permuted', 'domain': 2**48, "
+        "'format': '9f1c2b7e-5d3a-4c11-8e42-{:012x}'}, whose keys are UUIDs")
+    tables = {name: DataGenerator.from_dataset(orders_of(UUID_KEYS), name, seed=1).get_df() for name in ("customers", "orders")}
+    keys = tables["customers"]["id"].tolist()
+    assert len(set(keys)) == 3 and {uuid.UUID(key).version for key in keys} == {4}
+    assert set(tables["orders"]["c"]) <= set(keys)
+
+
+@pytest.mark.parametrize("engine, column, offered", [
+    ("numpy", {"method": "fk", "references": "customers.id"}, "apply, born_before, cols, method, null_rate, references, skew"),
+    ("numpy", {"method": "pk"}, "cols, domain, format, key, method, start, step, style"),
+    ("spark", {"method": "integer", "min": 0, "max": 9}, "int_type, max, method, min"),
+])
+def test_an_unknown_name_is_answered_with_the_names_the_method_takes(engine, column, offered):
+    if engine == "spark":
+        pyspark_or_skip()
+    records = check({"c": {**column, "zz": 1}}, engine, FK_PARENTS)
+    assert [r["fix"] for r in records if r["path"] == "c.zz"] == [f"use one of {offered}"]

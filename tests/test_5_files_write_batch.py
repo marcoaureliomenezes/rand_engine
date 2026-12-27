@@ -1727,7 +1727,7 @@ try:  # a PyArrow that types a uuid.UUID builds the table, and the CSV writer th
   _NO_COLUMN.add(("uuid", "csv"))
 except pa.ArrowException:
   pass
-_WORDS = "turn the values into text that UTF-8 can encode, in a transformers() function"
+_WORDS = "turn the values into numbers or UTF-8 text in a transformers() function"
 _AS_TEXT = "df['c'] = df['c'].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
 
 
