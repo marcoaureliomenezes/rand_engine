@@ -298,7 +298,7 @@ def _pool_one_type(node, method, path, add):
 def _weights(node, method, path, add):
     w = node.get("weights")
     if isinstance(w, dict) and (problem := ("out_of_domain", "must not be empty") if not w else
-                                _nested_problem(w, "as the keys of weights") or _weight_problem(list(w.values()))):
+                                _weight_problem(list(w.values())) or _nested_problem([k for k, x in w.items() if x > 0], "as the keys of weights")):
         code, why, *fix = problem
         _bad(add, path, "weights", why, code, *fix)
 
