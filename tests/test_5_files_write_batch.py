@@ -281,6 +281,16 @@ def test_save_unsupported_format_raises_naming_it_and_writes_nothing(rand_spec_w
   with pytest.raises(RandEngineError, match=UNSUPPORTED_FORMAT):
     DataGenerator(rand_spec_with_kwargs).size(2).write.format("xml").save(str(path))
   assert not path.exists()
+  with pytest.raises(RandEngineError, match=r"^unsupported write format '\['csv'\]'$"):
+    DataGenerator(rand_spec_with_kwargs).size(2).write.format(["csv"]).save(str(path))
+
+
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
+def test_a_compression_that_is_not_text_is_refused_before_anything_is_written(rand_spec_with_kwargs, tmp_path, format_type):
+  writer = DataGenerator(rand_spec_with_kwargs).size(2).write.format(format_type).option("compression", ["gzip"])
+  with pytest.raises(RandEngineError, match=rf"^{format_type} compression '\['gzip'\]' is not documented$"):
+    writer.save(str(tmp_path / "f"))
+  assert list(tmp_path.iterdir()) == []
 
 
 def test_open_session_unsupported_format_raises_naming_it(tmp_path):
