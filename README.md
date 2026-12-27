@@ -4,7 +4,7 @@ Synthetic test data from one Python dict that describes each column: millions of
 
 You get a pandas DataFrame, related tables whose foreign keys match, files or a stream of records. The same seed gives the same rows.
 
-Not for: real data, linked numbers (such as a price that follows a quantity), database lookups.
+Not for: copying or masking real data, numbers that depend on each other (such as a price that follows a quantity), or reading values from a database.
 
 [![PyPI](https://img.shields.io/pypi/v/rand-engine)](https://pypi.org/project/rand-engine/)
 [![Python](https://img.shields.io/pypi/pyversions/rand-engine)](https://pypi.org/project/rand-engine/)

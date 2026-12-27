@@ -66,7 +66,7 @@ The limits:
 - Your own functions must give the same results for the same input.
 - A Faker pool also depends on your Faker version.
 - `zipf`, and `compose` with two or more random parts, can give other values when the output is made in
-  pieces: by `write`, `writeStream` or `stream_dict` above `max_memory`, or with `maxRowsPerBatch`.
+  pieces: by `write`, `writeStream` or `stream_dict` above `max_memory`, or with `numFiles` or `maxRowsPerBatch`.
   Another release may cut the pieces at other sizes.
 - Above `max_memory`, your `apply` and `transformers()` functions are called differently. See
   [Memory budget and chunks](writing-files.md#memory-budget-and-chunks).
@@ -77,6 +77,11 @@ The limits:
 - The text of an error message, `fix` included.
 - Names that start with an underscore.
 - Equal values between NumPy versions.
+- Module paths, such as `rand_engine.validators.exceptions`: import the names above from `rand_engine`.
+- The last digits of a float on another operating system or processor.
+- The columns and values inside a ready-made spec, such as `RandSpecs.customers()`.
+- The lowest Python, NumPy, pandas and pyarrow versions.
+- That a value refused today stays refused.
 
 ## How a name is retired
 

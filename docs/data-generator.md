@@ -127,7 +127,7 @@ A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails 
 CSV, JSON lines, SQLite and `stream_dict` write them as text, in [one form](writing-files.md#writer-contract). Parquet keeps the native types.
 
 ```python
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 for length in (1, 18):
     DataGenerator({"id": {"method": "digit_string", "length": length}})
@@ -164,7 +164,7 @@ assert str(text_df["status"].dtype) == "string[pyarrow]"
 `exponential`, `lognormal`, `poisson`, `zipf` and `constant` run on the NumPy engine only.
 
 ```python
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 spec = {
     "wait_s": {"method": "exponential", "scale": 2.5},

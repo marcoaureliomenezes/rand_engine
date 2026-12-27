@@ -154,7 +154,7 @@ Chunked generation is invariant for these methods: `integer`, `digit_string`, `f
 `constant` and `uuid4`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
 of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
 and files written with `maxRowsPerBatch` read back equal to `get_df` in values. The guarantee does not cover
-`poisson`, `zipf`, `choice_map`, `weighted_choice_map`, `choice_levels` or `compose`.
+`zipf`, or `compose` with two or more random parts.
 
 ### Call arguments
 
@@ -171,10 +171,11 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 | A pause longer than the platform can sleep raised `OverflowError` after the first write | `trigger` refuses it | Pass a shorter pause. |
 | `save(".")` or `save("out/")` wrote a hidden file, such as `out/.csv` | a path without a file name is refused | End the path with a file name. |
 | `numFiles` and `maxRowsPerBatch` had no upper bound | they must be below 2**63 | Pass a smaller number. |
-| A wrong argument raised `TypeError`, `ValueError` or `FileNotFoundError` | it raises `RandEngineError` | Catch `rand_engine.RandEngineError`. |
+| A wrong argument raised `TypeError`, `ValueError`, or an `OSError` such as `FileNotFoundError`, `PermissionError` or `FileExistsError` | it raises `RandEngineError` | Catch `rand_engine.RandEngineError`. |
 | `RandSpecs.faker_pool` accepted a seed such as `"x"`, `True` or `-1`, and `locale=True` | they are refused | Pass `None` or a whole number as `seed`, and a locale such as `"en_US"`. |
 | `stream_dict` with size 0 never returned | it is refused | Use a size of at least 1. |
 | `save("")` wrote the file `./.csv` | an empty path is refused | Pass the file name. |
+| JSON took `indent` | it is refused | Remove the option; each record is one line. |
 
 ### Breaking and seeded-value changes
 

@@ -25,7 +25,7 @@ people = DataGenerator({
 }, seed=1).size(2_000).get_df()
 assert people["name"].isin(name_spec["values"]).all()
 
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 try:
     RandSpecs.faker_pool("name", pool_size=0)
@@ -59,7 +59,7 @@ resulting invalid RandSpec with `SpecValidationError`.
 
 ```python
 import pyarrow as pa
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 schema = pa.schema([
     ("active", pa.bool_()), ("id", pa.int64()), ("score", pa.float64()),

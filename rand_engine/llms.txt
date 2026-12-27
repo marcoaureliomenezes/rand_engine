@@ -53,6 +53,8 @@
     customers = DataGenerator(RandSpecs.customers(), seed=1).size(100).get_df()
     orders = DataGenerator(RandSpecs.orders(), seed=1).size(100).get_df()
 
+These two are not related tables: `orders.customer_id` does not follow `customers`. For keys that match, use `DataGenerator.from_dataset`.
+
 ## Grammar
 
 <!-- catalog:grammar:begin -->

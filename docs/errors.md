@@ -21,7 +21,7 @@ A catch example for the generation errors:
 
 ```python
 from rand_engine import DataGenerator
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 spec = {"age": {"method": "integer", "min": 18, "max": 80}}
 try:

@@ -67,7 +67,7 @@ assert len(os.listdir("out/clients_json")) == 4
   - a stream destination of the wrong shape: `start` onto a regular file gives `destination '<path>' is a file, not a folder`.
 
 ```python
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 try:
     gen.write.format("parquet").option("engine", "fastparquet").save("out/bad.parquet")
@@ -165,7 +165,7 @@ not create a primary-key constraint from a RandSpec key, resume files, or accept
 
 ```python
 import sqlite3
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 sqlite_path = "out/clients.sqlite"
 sqlite_table = 'client "events"'

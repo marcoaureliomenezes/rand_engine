@@ -106,7 +106,7 @@ builds the table, and its `get_df` raises `RandEngineError` (not `SpecValidation
 The key calculation is stateless and supports exact large integer inputs.
 
 ```python
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 event_time_born_before = {
     "parent_start": 0,

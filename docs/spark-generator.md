@@ -132,7 +132,7 @@ The limit is on how many values there are, not on how large they are. `min` 9999
 9999999999999999 at `scale` 2 give `DecimalType(18, 2)`.
 
 ```python
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 correlated_specs = {
     "pair": {"method": "choice_map", "cols": ["kind", "value"],
@@ -167,7 +167,7 @@ spark_keys = [tuple(row) for row in keyed.orderBy("order_id").collect()]
 pandas_keys = list(DataGenerator.from_dataset(dataset, "orders", seed=7).get_df().itertuples(index=False, name=None))
 assert spark_keys == pandas_keys
 
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 for length in (15,):
     SparkGenerator(spark, F, {"id": {"method": "digit_string", "length": length}})
