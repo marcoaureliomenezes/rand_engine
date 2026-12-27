@@ -532,3 +532,16 @@ def test_stream_dict_gives_a_list_column_with_a_null_as_lists_and_none(kind, siz
   assert values == [[1], None, [2]]
   assert [type(value) for value in values] == [list, type(None), list]
   assert json.dumps(values) == "[[1], null, [2]]"
+
+
+@pytest.mark.parametrize("size", [5, 500])
+def test_stream_dict_gives_a_struct_that_holds_a_list_with_a_null_as_dicts_of_lists(size):
+  import json
+  import pyarrow as pa
+  dtype = pa.struct([("x", pa.list_(pa.int64()))])
+  column = lambda df: pd.arrays.ArrowExtensionArray(pa.array(([{"x": [1]}, None, {"x": [2]}] * size)[:size], dtype))
+  stream = _stream_for_frame(lambda df: df.assign(tags=column(df)), size=size)
+
+  values = [record["tags"] for record in islice(stream, 3)]
+
+  assert json.dumps(values) == '[{"x": [1]}, null, {"x": [2]}]'
