@@ -819,3 +819,17 @@ def test_a_map_pool_of_lists_or_tuples_is_written_to_parquet(case, tmp_path):
     generator = DataGenerator(case["spec"], seed=1).size(4)
     generator.write.format("parquet").save(str(tmp_path / "out.parquet"))
     assert len(pd.read_parquet(tmp_path / "out.parquet")) == 4
+
+
+@pytest.mark.parametrize("values", [["a", None], [1, 2.5, None]])
+def test_a_mixed_pool_of_a_compose_part_advises_no_null_rate(values):
+    spec = {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "choice", "values": values}]}}
+    (record,) = check(spec, "numpy")
+    assert (record["path"], record["fix"]) == ("c.parts[0].values", "write every value as one type, without None")
+
+
+@pytest.mark.parametrize("date_format", ["DD/MM/YYYY", "dd-mm-yyyy"])
+def test_a_date_format_without_a_directive_is_the_thing_to_change(date_format):
+    spec = {"d": {"method": "date", "start": "01/02/2024", "end": "2024-12-31", "date_format": date_format}}
+    (record,) = check(spec, "numpy")
+    assert (record["path"], record["fix"]) == ("d.start", "set date_format to the format of your dates, such as '%d/%m/%Y'")

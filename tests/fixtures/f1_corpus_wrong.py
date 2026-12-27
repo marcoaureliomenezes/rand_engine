@@ -599,6 +599,10 @@ FIX_CASES = [
          "out_of_domain", "d", "d.start", fix="write start in that format or set date_format"),
     case("constant_of_a_list", {"c": {"method": "constant", "value": [1]}}, "wrong_type", "c", "c.value",
          spark=no_spark("c"), fix="give value a scalar"),
+    case("choice_text_beside_an_array", {"c": {"method": "choice", "values": ["a", np.array([1, 2])]}}, "out_of_domain", "c", "c.values",
+         fix="write every value as one type"),
+    case("choice_text_beside_a_series", {"c": {"method": "choice", "values": ["a", pd.Series([1, 2])]}}, "out_of_domain", "c",
+         "c.values", fix="write every value as one type"),
 ]
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
