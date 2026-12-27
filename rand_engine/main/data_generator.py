@@ -20,6 +20,10 @@ from rand_engine.validators.exceptions import RandEngineError, SpecValidationErr
 from rand_engine.validators.dataset import compile_table, table_seed
 from rand_engine.validators.spec_validator import check, recorder, stream_key
 
+# The rows of a stream microbatch from which casting its text columns costs less than it saves in ``to_dict``.
+TEXT_CAST_ROWS = 300
+ARROW_TEXT = (pd.ArrowDtype(pa.string()), pd.ArrowDtype(pa.large_string()))
+
 
 def resolve_size(size) -> int:
   """
@@ -458,9 +462,12 @@ class DataGenerator:
       for start in range(0, size, step):
         df_data_microbatch = check(batch(min(step, size - start), offset + start))
         df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
-        # Text goes to object first: ``to_dict`` reads it one value at a time otherwise. Only text: the cast turns Arrow lists into arrays.
-        text = {name: object for name, dtype in df_data_parsed.dtypes.items() if dtype.type is str}
-        list_of_records = df_data_parsed.astype(text).to_dict('records')
+        # ``to_dict`` reads Arrow text one value at a time, an object column at once. Only text: a list would become an array.
+        if len(df_data_parsed) >= TEXT_CAST_ROWS:
+          for index, dtype in enumerate(df_data_parsed.dtypes):
+            if isinstance(dtype, pd.StringDtype) or dtype in ARROW_TEXT:
+              df_data_parsed.isetitem(index, df_data_parsed.iloc[:, index].astype(object))
+        list_of_records = df_data_parsed.to_dict('records')
         for record in list_of_records:
           record["timestamp_created"] = round(time.time(), 3)
           yield record
