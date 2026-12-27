@@ -34,6 +34,33 @@ def is_seconds(value, longest: float) -> bool:
   return _real(value) and 0 <= (value.item() if isinstance(value, np.number) else value) <= longest
 
 
+def is_count(value) -> bool:
+  """Return whether ``value`` is an ``int`` from 1 below ``2**63``; a bool is not."""
+  return isinstance(value, int) and not isinstance(value, bool) and 0 < value < 2**63
+
+
+def count(argument: str, value) -> int:
+  """Return ``value``, the positive integer ``argument`` takes."""
+  if not is_count(value):
+    raise RandEngineError(f"{argument} must be a positive integer, got {value!r}", fix=f"pass {argument} as an int of 1 or more")
+  return value
+
+
+def name(argument: str, value) -> str:
+  """Return ``value``, the non-empty text ``argument`` takes."""
+  if not is_text(value):
+    raise RandEngineError(f"{argument} must be a non-empty text, got {value!r}", fix=f"pass {argument} as a text")
+  return value
+
+
+def locales(value):
+  """Return the Faker ``locale`` ``value``: ``None``, a name, or a non-empty list, tuple or dict of names."""
+  names = value if isinstance(value, (list, tuple, dict)) else [value]
+  if value is not None and not (names and all(map(is_text, names))):
+    raise RandEngineError(f"locale must be None, a locale name or several of them, got {value!r}", fix="pass a locale such as 'en_US'")
+  return value
+
+
 def seed(value):
   """Return ``value``, ``None`` or a non-negative integer (NumPy integers included, a bool excluded)."""
   if value is not None and not (_whole(value) and value >= 0):

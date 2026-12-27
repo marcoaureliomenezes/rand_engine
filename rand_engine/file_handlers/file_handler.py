@@ -121,17 +121,13 @@ _TEXT_CODECS = tuple(filter(None, _OUTPUT_OPENERS))
 _COMPRESSIONS = {"csv": _TEXT_CODECS, "json": _TEXT_CODECS, "parquet": ("snappy", "gzip", "zstd", "brotli", "lz4")}
 
 
-def _count(value: object) -> bool:
-  return isinstance(value, int) and not isinstance(value, bool) and 0 < value < 2**63
-
-
 # option -> (accepts(value, format), refusal, fix); the texts take {format}, {value} and {names}, the compressions of the format.
 _OPTIONS = {
   "timeout": (lambda value, _: arguments.is_seconds(value, math.inf),
               "writer option 'timeout' must be a number of seconds, 0 or more, got {value!r}", "pass timeout as a number of seconds, 0 or more"),
-  "numFiles": (lambda value, _: _count(value),
+  "numFiles": (lambda value, _: arguments.is_count(value),
                "writer option 'numFiles' must be a positive integer", "pass numFiles as an int of 1 or more"),
-  "maxRowsPerBatch": (lambda value, _: value is None or _count(value),
+  "maxRowsPerBatch": (lambda value, _: value is None or arguments.is_count(value),
                       "writer option 'maxRowsPerBatch' must be a positive integer", "pass maxRowsPerBatch as an int of 1 or more, or None"),
   "force_ascii": (lambda value, _: isinstance(value, bool),
                   "json option 'force_ascii' accepts only True or False", "pass force_ascii=True or False"),

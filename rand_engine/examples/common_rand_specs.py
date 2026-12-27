@@ -5,6 +5,7 @@ from typing import Dict, Any
 
 import pyarrow as pa
 
+from rand_engine.validators import arguments
 from rand_engine.validators.catalog import is_declared_scalar
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import check, recorder
@@ -41,12 +42,12 @@ class CommonRandSpecs:
         ----------
         provider : str
             Faker provider method, such as ``"name"`` or ``"city"``.
-        locale : str, default "en_US"
-            Faker locale; an unsupported locale raises RandEngineError.
+        locale : str, list, tuple, dict or None, default "en_US"
+            Faker locale, or several of them; an unsupported locale raises RandEngineError.
         pool_size : int, default 100
             Number of values to materialize; a positive integer.
         seed : int, optional
-            Seed of the Faker instance; the same seed gives the same pool.
+            Seed of the Faker instance, a non-negative integer; the same seed gives the same pool.
 
         Returns
         -------
@@ -56,7 +57,7 @@ class CommonRandSpecs:
         Raises
         ------
         RandEngineError
-            If ``pool_size`` is not a positive integer, Faker is not installed, the locale
+            If an argument is not of the kind above, Faker is not installed, the locale
             or provider is unsupported or not callable, the provider fails, or a value is
             not scalar.
 
@@ -69,8 +70,10 @@ class CommonRandSpecs:
         >>> len(spec["values"])
         5
         """
-        if isinstance(pool_size, bool) or not isinstance(pool_size, int) or pool_size < 1:
-            raise RandEngineError("pool_size must be a positive integer")
+        provider = arguments.name("provider", provider)
+        locale = arguments.locales(locale)
+        pool_size = arguments.count("pool_size", pool_size)
+        seed = arguments.seed(seed)
 
         try:
             from faker import Faker
@@ -82,22 +85,22 @@ class CommonRandSpecs:
         try:
             faker = Faker(locale)
         except Exception as error:
-            raise RandEngineError("locale is not supported by Faker") from error
+            raise RandEngineError("locale is not supported by Faker", fix="pass a locale Faker has, such as 'en_US'") from error
 
         try:
-            faker.seed_instance(seed)
+            faker.seed_instance(None if seed is None else int(seed))  # random refuses a NumPy integer
             factory = getattr(faker, provider)
         except (AttributeError, TypeError, ValueError) as error:
-            raise RandEngineError("provider is not supported by Faker") from error
+            raise RandEngineError("provider is not supported by Faker", fix="pass the name of a Faker method, such as 'city'") from error
         if not callable(factory):
-            raise RandEngineError("provider is not callable")
+            raise RandEngineError("provider is not callable", fix="pass the name of a Faker method, such as 'city'")
 
         try:
             values = [factory() for _ in range(pool_size)]
         except Exception as error:
-            raise RandEngineError("provider failed while constructing the pool") from error
+            raise RandEngineError("provider failed while constructing the pool", fix="pass a Faker method that takes no argument") from error
         if any(not is_declared_scalar(value) for value in values):
-            raise RandEngineError("provider outputs must be scalar values")
+            raise RandEngineError("provider outputs must be scalar values", fix="pass a Faker method that returns one value, such as 'city'")
 
         return {"method": "choice", "values": values}
 
