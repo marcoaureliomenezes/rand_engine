@@ -5,6 +5,7 @@ description: Batch write and writeStream for csv, json, parquet and SQLite, with
 
 `DataGenerator.write` writes a batch once; `DataGenerator.writeStream` writes a microbatch per
 trigger until a timeout. Both take `.format()`, `.mode()`, `.option()` / `.options()`.
+The examples on this page build on each other: run them in order.
 
 ```python
 import os
@@ -30,6 +31,8 @@ assert len(os.listdir("out/clients_json")) == 4
 - `csv` and `parquet` are written by pyarrow; `json` by pandas (`orient="records"`, one record per line).
 - Only the options below are accepted. Any other raises `RandEngineError` naming it and listing the
   accepted ones, before any file is deleted or written.
+- An option with a value of the wrong type, such as `force_ascii="no"`, raises `RandEngineError` too.
+- A path is a non-empty text or a `pathlib.Path` with no NUL character. An empty path is refused.
 
 | Format | Options |
 |---|---|
@@ -42,6 +45,7 @@ assert len(os.listdir("out/clients_json")) == 4
 
 - A column holding mixed types (e.g. ints and strings in one object column) raises
   `RandEngineError` naming the column for `csv` and `parquet`.
+- A column of dicts works with `get_df`, `json` and `parquet`. `csv` and `sqlite` refuse it.
 - Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column except `decimal`: a `decimal` column reads back as `Decimal` objects (dtype `object`) with the default read, and as `decimal128(p, scale)[pyarrow]` with `pd.read_parquet(..., dtype_backend="pyarrow")`. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
 - A `date`, `timestamp` or `decimal` column the library generates is written as text:
 

@@ -1,6 +1,10 @@
 # rand-engine
 
-Test data for your pipelines from one Python dict: a pandas DataFrame, related tables whose foreign keys match, files or a dict stream, the same rows for the same seed.
+Synthetic test data from a declarative RandSpec, which is one Python dict: millions of rows in seconds, in batch or as a stream.
+
+You get a pandas DataFrame, related tables whose foreign keys match, files or a stream of records. The same seed gives the same rows.
+
+Not for: real data, linked numbers (such as a price that follows a quantity), database lookups.
 
 [![PyPI](https://img.shields.io/pypi/v/rand-engine)](https://pypi.org/project/rand-engine/)
 [![Python](https://img.shields.io/pypi/pyversions/rand-engine)](https://pypi.org/project/rand-engine/)
@@ -13,6 +17,8 @@ pip install "rand-engine[faker]"  # optional: Faker pools
 ```
 
 ## One dict in, one DataFrame out
+
+The examples on this page build on each other: run them in order.
 
 A spec maps each column to a `method` and its parameters; the seed makes it reproducible.
 
@@ -116,6 +122,6 @@ It begins in 0.8.0 and does not overwrite an existing `PROJECT/AGENTS.md`; revie
 
 ## Documentation and support
 
-Full guides and the method reference live on the [docs site](https://marcoaureliomenezes.github.io/rand_engine/). Start with [compatibility, migration and recovery](https://marcoaureliomenezes.github.io/rand_engine/compatibility/) when choosing Python or Spark, and use the [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md) or the Agent context starter for an AI agent.
+Full guides and the method reference live on the [docs site](https://marcoaureliomenezes.github.io/rand_engine/). Start with [compatibility, migration and recovery](https://marcoaureliomenezes.github.io/rand_engine/compatibility/) when choosing Python or Spark, read [what 1.0 keeps](https://marcoaureliomenezes.github.io/rand_engine/stability/), and use the [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md) or the Agent context starter for an AI agent.
 
 Contributions use [CONTRIBUTING.md](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md); questions and ordinary bugs belong in [GitHub Issues](https://github.com/marcoaureliomenezes/rand_engine/issues). Potential vulnerabilities use the private route in [SECURITY.md](https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md).

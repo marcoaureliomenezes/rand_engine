@@ -3,6 +3,8 @@ description: Stateless pk and fk keys in a dataset, pk parameters, fk with skew,
 ---
 # Keys — related tables with `pk` and `fk`
 
+The examples on this page build on each other: run them in order.
+
 Relations live in a dataset: one document of tables, each with its `rows` and its `columns`.
 A `pk` value is a pure function of its parameters and the row index. An `fk` value names a `pk`
 column of another table (`references`) and is drawn from that column's values by the child table's own stream.

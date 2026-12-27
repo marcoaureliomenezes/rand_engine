@@ -3,8 +3,10 @@ description: SparkGenerator guide with the call table, the supported and refused
 ---
 # SparkGenerator — Spark DataFrames from a RandSpec
 
+The examples on this page build on each other: run them in order.
+
 One spec runs on a laptop with `DataGenerator` and on Databricks with `SparkGenerator`. On Spark,
-dbldatagen is faster: 0.516 s against 1.341 s at 1M rows
+dbldatagen is faster: at 1M rows it took 0.516 s, and rand-engine's `SparkGenerator` took 1.341 s
 ([one CI run, three samples, medians](https://github.com/marcoaureliomenezes/rand_engine/blob/0.8.1/docs/comparison.md)).
 
 `SparkGenerator` builds ordinary columns with native Spark expressions. Its `pk` and `fk` values equal

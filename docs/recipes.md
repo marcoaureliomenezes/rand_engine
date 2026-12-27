@@ -4,6 +4,7 @@ description: Runnable recipes for Faker pools, specs from an Arrow schema, spec 
 # Recipes
 
 Short, runnable patterns. Every `python` block runs in CI, in order, in one namespace.
+The examples on this page build on each other: run them in order.
 
 ## Faker pools
 

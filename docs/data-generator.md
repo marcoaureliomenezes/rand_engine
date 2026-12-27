@@ -5,6 +5,7 @@ description: DataGenerator guide with the call table, seeds, every column method
 
 `DataGenerator` turns a RandSpec (a dict, or a callable returning one) into a pandas DataFrame,
 an infinite stream of dicts, files, or one SQLite output table. Every Python block in this guide runs in CI, in order.
+The examples on this page build on each other: run them in order.
 
 ```python
 from rand_engine import DataGenerator
@@ -31,12 +32,15 @@ assert df["age"].between(18, 80).all()
 | `.write` / `.writeStream` | file writers, see [writing-files.md](writing-files.md) |
 
 Calling `get_df` without `.size` raises `RandEngineError`; so does a size, or a callable's return, that is not a non-negative integer.
+An error inside your own callable spec or size reaches you as it is.
 
 ## Seeds
 
 A seed fixes the output: the same spec, seed and size give the same frame. Each column draws from
 its own `numpy.random.Generator` (PCG64) streams, so generators never share or reset NumPy's global state.
 Calls on one generator continue its sequence; they do not repeat it.
+A seed is `None` or a whole number from 0, and a NumPy integer counts. [What 1.0 keeps](stability.md#same-seed-same-values)
+says when the values stay the same.
 
 ```python
 a = DataGenerator(spec, seed=7).size(100).get_df()
@@ -205,7 +209,7 @@ for bad in ({"method": "float", "min": 0, "max": 1, "decimals": 309},
 | `fk` | only in `DataGenerator.from_dataset` | refused |
 | every other method | yes | yes |
 
-`anomaly_values` is a list of scalars, required when `anomaly_rate` is above 0. A value the column's type
+`anomaly_values` is a list of scalars, required when `anomaly_rate` is above 0 and refused without `anomaly_rate`. A value the column's type
 cannot hold is refused: at construction (`SpecValidationError`), or at generation (`RandEngineError`) when
 `apply` or `transformers()` decide the type. `SparkGenerator` refuses both rates.
 
@@ -264,7 +268,7 @@ assert set(zip(df["device"], df["os"])) <= {("phone", "android"), ("phone", "ios
 ## Transformers
 
 A column may carry `"apply"`: functions applied value by value. `.transformers([...])` takes
-whole-frame functions, run after the column ones.
+whole-frame functions, run after the column ones. It takes a list or tuple of functions.
 
 ```python
 import pandas as pd
@@ -331,13 +335,14 @@ What to expect from the estimate:
 - `int8`, `uint8`, `int16` and `uint16` columns take more memory to generate than it assumes (the 8-bit
   ones over twice as much), so a very large `get_df` made of them can go over the budget.
 - Python and the libraries already take about 150 MB. With a budget of 150 MB or less, the process
-  goes over it, `get_df` above 100,000 rows is refused, and writes run in 1,000-row chunks, much slower.
+  goes over it, `get_df` above 100,000 rows is refused, and writes run in 10,000-row chunks, more slowly.
 
 ## Streaming dicts
 
 `stream_dict` never ends: it generates `size` rows per microbatch, converts datetime columns to
 strings and adds `timestamp_created` (epoch seconds) to each record. Stop it yourself. A microbatch
 above the [memory budget](#memory-budget) is generated in chunks.
+`stream_dict` needs a size of at least 1. Each microbatch has a fixed cost, so a high rate needs a larger `size`.
 
 A rate is a positive real number, one bound alone sets both, and `inf` never pauses. Text, a `bool`, a `Decimal`, zero, a negative
 number, `nan`, a `min_throughput` above `max_throughput`, or a rate so low that the pause is longer than

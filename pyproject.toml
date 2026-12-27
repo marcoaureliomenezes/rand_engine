@@ -38,6 +38,9 @@ Changelog = "https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHAN
 "llms.txt" = "https://marcoaureliomenezes.github.io/rand_engine/llms.txt"
 "Agent skill" = "https://marcoaureliomenezes.github.io/rand_engine/skills/rand-engine/SKILL.md"
 
+[tool.poetry]
+include = [{path = "tests", format = "sdist"}]
+
 [tool.poetry.dependencies]
 numpy = ">=1.26"
 pandas = ">=2.2,<4"
