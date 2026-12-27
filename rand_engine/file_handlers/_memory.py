@@ -7,7 +7,8 @@ from rand_engine.validators.exceptions import RandEngineError
 # Measured on one machine (i5-1135G7, Python 3.12.3, NumPy 2.1.1, pandas 3.1.2, pyarrow 23.0.1), 2026-12: peak memory above the baseline per byte of frame.
 BASELINE_BYTES = 150_000_000
 FACTORS = {"get_df": 2, "parquet": 3, "csv": 5, "json": 15, "sqlite": 14, "stream_dict": 12}
-MIN_CHUNK, MAX_CHUNK = 10_000, 1_000_000
+MIN_CHUNK, FLOOR_CHUNK, MAX_CHUNK = 1_000, 10_000, 1_000_000
+FLOOR_BYTES = 20_000_000  # estimated peak (row bytes * factor) a chunk may take even above the budget; between MIN_CHUNK and FLOOR_CHUNK rows
 SAMPLE_ROWS = 100
 SMALL_ROWS = 100_000  # at or below: no sample, one frame, no refusal
 _UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9}
@@ -32,10 +33,12 @@ def chunk_rows(rows: int, row_bytes: Callable[[], float], sink: str, max_memory:
   """Return the rows per frame of ``rows`` rows written to ``sink``: ``rows`` when they fit ``max_memory``, else the near-equal size of the chunks; ``row_bytes`` is called only above ``SMALL_ROWS``."""
   if max_memory is None or rows <= SMALL_ROWS:
     return rows
-  fit = int((max_memory - BASELINE_BYTES) // (row_bytes() * FACTORS[sink]))
+  estimate = row_bytes() * FACTORS[sink]
+  fit = int((max_memory - BASELINE_BYTES) // estimate)
   if rows <= fit:
     return rows
-  chunks = -(-rows // min(max(fit, MIN_CHUNK), MAX_CHUNK))
+  floor = min(max(int(FLOOR_BYTES // estimate), MIN_CHUNK), FLOOR_CHUNK)
+  chunks = -(-rows // min(max(fit, floor), MAX_CHUNK))
   return -(-rows // chunks)
 
 
