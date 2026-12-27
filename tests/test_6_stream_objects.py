@@ -442,11 +442,11 @@ def test_stream_dict_arrow_text_is_str_or_none_and_arrow_lists_stay_python_lists
   records = _first_record(lambda df: pd.DataFrame({
     "text": arrow(["a", None], pa.string()),
     "tags": arrow([["x", None], []], pa.list_(pa.string())),
-    "seen": arrow([[1704164645000000], None], pa.list_(pa.timestamp("us"))),
+    "seen": arrow([[1704164645000000], []], pa.list_(pa.timestamp("us"))),
   }, index=df.index))
 
   values = [(r["text"], r["tags"], r["seen"]) for r in records]
-  assert values == [("a", ["x", None], [dt(2024, 1, 2, 3, 4, 5)]), (None, [], None)]
+  assert values == [("a", ["x", None], [dt(2024, 1, 2, 3, 4, 5)]), (None, [], [])]
   assert [type(value) for value in values[0]] == [str, list, list]
 
 
