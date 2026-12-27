@@ -1,12 +1,12 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "IMPLEMENTATION",
+  "phase": "CLOSURE",
   "defined": {
     "ts": "2026-12-27T12:42:56Z"
   },
   "implemented": {
-    "ts": "2026-12-27T03:01:13Z"
+    "ts": "2026-12-27T21:31:07Z"
   },
   "shipped": null,
   "log": [
@@ -812,6 +812,14 @@
       "candidate": "rc-15",
       "milestone": "defined",
       "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-27T21:31:07Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-15",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
     }
   ]
 }
