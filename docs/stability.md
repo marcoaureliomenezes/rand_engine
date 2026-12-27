@@ -25,6 +25,39 @@ pages show them.
 Every method, parameter and column key of 1.0 keeps its name, meaning and default. So does the dataset
 document, `{"tables": ...}`. The `randspec.schema.json` file inside the package describes this grammar.
 
+## Spec types
+
+`rand_engine.randspec_types` holds a typed dictionary for each method, and two for a dataset document.
+1.x keeps these names. They are typing aids for an editor or a type checker: nothing is checked at run
+time by them.
+
+- `IntegerSpec`
+- `FloatSpec`
+- `NormalSpec`
+- `BooleanSpec`
+- `DigitStringSpec`
+- `EpochSecondsSpec`
+- `ExponentialSpec`
+- `LognormalSpec`
+- `PoissonSpec`
+- `ZipfSpec`
+- `ConstantSpec`
+- `Uuid4Spec`
+- `ChoiceSpec`
+- `WeightedChoiceSpec`
+- `DateTextSpec`
+- `DateSpec`
+- `TimestampSpec`
+- `DecimalSpec`
+- `ChoiceMapSpec`
+- `WeightedChoiceMapSpec`
+- `ChoiceLevelsSpec`
+- `ComposeSpec`
+- `PkSpec`
+- `FkSpec`
+- `TableSpec`
+- `DatasetSpec`
+
 ## Command line
 
 `rand-engine` keeps the commands `list`, `get-started`, `generate` and `benchmark`, their options and
@@ -77,7 +110,8 @@ The limits:
 - The text of an error message, `fix` included.
 - Names that start with an underscore.
 - Equal values between NumPy versions.
-- Module paths, such as `rand_engine.validators.exceptions`: import the names above from `rand_engine`.
+- Module paths, such as `rand_engine.validators.exceptions`: import the public names from `rand_engine`.
+  The one exception is `rand_engine.randspec_types`, for the [spec types](#spec-types).
 - The last digits of a float on another operating system or processor.
 - The columns and values inside a ready-made spec, such as `RandSpecs.customers()`.
 - The lowest Python, NumPy, pandas and pyarrow versions.

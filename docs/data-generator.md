@@ -111,6 +111,17 @@ typed: RandSpec = {"age": {"method": "integer", "min": 18, "max": 65}}
 assert DataGenerator(typed, seed=1).size(3).get_df().shape == (3, 1)
 ```
 
+Annotate one column with its own type, because inside a whole `RandSpec` the editor marks the line of a
+wrong key but does not name the key. Each method has its [type](stability.md#spec-types). The types only
+help the editor and the type checker: nothing is checked at run time by them.
+
+```python
+from rand_engine.randspec_types import IntegerSpec
+
+age: IntegerSpec = {"method": "integer", "min": 18, "max": 65}  # "mx" for "max" is named here
+assert DataGenerator({"age": age}, seed=1).size(3).get_df().shape == (3, 1)
+```
+
 ```python
 import json
 from importlib.resources import files
