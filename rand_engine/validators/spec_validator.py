@@ -295,12 +295,9 @@ def _map_rule(node, path, add, pool_problem, keys_one_type=False):
     problems = [("out_of_domain", "must not be empty")] * (not pools) + [p for pool in pools.values() if (p := pool_problem(pool))]
     if keys_one_type and _mixed(pools):
         problems.append(("out_of_domain", f"categories must hold one type, found {_mixed(pools)}"))
-    for code, why, *fix in dict.fromkeys(problems):
-        _bad(add, path, "map", why, code, *fix)
+    for code, why in dict.fromkeys(problems):
+        _bad(add, path, "map", why, code)
     return pools
-
-
-IN_MAP = "inside the pools of map"
 
 
 def _list_pool(pool):
@@ -308,7 +305,7 @@ def _list_pool(pool):
 
 
 def _map_pools(node, method, path, add):
-    _map_rule(node, path, add, lambda pool: _list_pool(pool) or _nested_problem(pool, IN_MAP), keys_one_type=True)
+    _map_rule(node, path, add, _list_pool, keys_one_type=True)
 
 
 def _is_pair(item):
@@ -318,7 +315,7 @@ def _is_pair(item):
 def _weighted_pool(pool):
     if _list_pool(pool) or not all(map(_is_pair, pool)):
         return _list_pool(pool) or ("wrong_type", "every pool item must be a [value, weight] pair")
-    return _nested_problem([i[0] for i in pool], IN_MAP) or _weight_problem([i[1] for i in pool])
+    return _weight_problem([i[1] for i in pool])
 
 
 def _map_weights(node, method, path, add):
@@ -335,7 +332,6 @@ def _levels(pool):
         return "wrong_type", "every level must be a list"
     if not all(pool):
         return "out_of_domain", "every level must not be empty"
-    return _nested_problem([v for level in pool for v in level], IN_MAP)
 
 
 def _map_levels(node, method, path, add):
