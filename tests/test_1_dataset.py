@@ -192,6 +192,7 @@ def test_compile_table_names_the_tables_of_an_unknown_one():
         dataset.compile_table(two_tables(), "ghosts", "numpy")
     assert not isinstance(error.value, SpecValidationError)
     assert "customers" in str(error.value) and "orders" in str(error.value)
+    assert error.value.fix
     with pytest.raises(RandEngineError, match=r"no table \['orders'\]"):
         dataset.compile_table(two_tables(), ["orders"], "numpy")
 

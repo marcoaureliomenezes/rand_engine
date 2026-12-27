@@ -20,6 +20,7 @@ from zipfile import ZipFile
 import pytest
 
 from rand_engine import DataGenerator, SparkGenerator
+from rand_engine.validators.exceptions import RandEngineError
 from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from tests.conftest import load_by_path
@@ -53,7 +54,7 @@ class TestPublicAPI:
         assert "SparkGenerator" in rand_engine.__all__
         assert "RandSpecs" in rand_engine.__all__
         assert "SpecValidationError" in rand_engine.__all__
-        assert len(rand_engine.__all__) == 5
+        assert len(rand_engine.__all__) == 6
         print(f"\n✓ rand_engine.__all__ = {rand_engine.__all__}")
     
     
@@ -361,10 +362,10 @@ def test_every_shipped_module_imports():
         importlib.import_module(".".join(("rand_engine", *path.relative_to(root).with_suffix("").parts)))
 
 
-def test_public_export_surface_is_exactly_five_names():
+def test_public_export_surface_is_exactly_six_names():
     import rand_engine
 
-    assert sorted(rand_engine.__all__) == ["DataGenerator", "RandSpec", "RandSpecs", "SparkGenerator", "SpecValidationError"]
+    assert sorted(rand_engine.__all__) == ["DataGenerator", "RandEngineError", "RandSpec", "RandSpecs", "SparkGenerator", "SpecValidationError"]
 
 
 def test_dataset_types_are_importable_from_the_types_module_and_stay_off_the_package_surface():
@@ -477,7 +478,7 @@ def import_without_faker(name, globals=None, locals=None, fromlist=(), level=0):
 
 builtins.__import__ = import_without_faker
 import rand_engine
-assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]
+assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec", "RandEngineError"]
 assert not any(name == "faker" or name.startswith("faker.") for name in sys.modules)
 """
     env = os.environ.copy()
@@ -1201,7 +1202,7 @@ def test_from_dataset_is_a_classmethod_on_both_generators_and_adds_no_export():
 
     assert inspect.ismethod(DataGenerator.from_dataset) and inspect.ismethod(SparkGenerator.from_dataset)
     assert list(inspect.signature(SparkGenerator.from_dataset).parameters) == ["spark", "F", "dataset", "table", "seed"]
-    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec"]
+    assert rand_engine.__all__ == ["DataGenerator", "SparkGenerator", "RandSpecs", "SpecValidationError", "RandSpec", "RandEngineError"]
 
 
 def test_the_memory_budget_belongs_to_data_generator_alone(tmp_path):
@@ -1255,3 +1256,95 @@ def test_every_chainable_writer_method_is_annotated_as_returning_the_writer():
     ):
         returns = {name: get_type_hints(getattr(writer, name)).get("return") for name in names}
         assert returns == dict.fromkeys(names, Self)
+
+
+_ONE = {"a": {"method": "integer", "min": 0, "max": 9}}
+_DATASET = {"tables": {"t": {"rows": 2, "columns": _ONE}}}
+_WRONG = {"none": None, "bool": True, "negative": -1, "float": 1.5, "text": "x", "bytes": b"x", "list": [1], "object": object()}
+
+
+def _wrong(*legal, **extra):
+    return {**{name: value for name, value in _WRONG.items() if name not in legal}, **extra}
+
+
+def _gen():
+    return DataGenerator(_ONE, seed=1).size(2)
+
+
+def _write(option, value, format="csv"):
+    return _gen().write.format(format).option(option, value).save("out")
+
+
+def _stream(option, value, format="csv"):
+    return _gen().writeStream.format(format).option(option, value).start("out")
+
+
+# entry point and argument -> (the call of one wrong value, the wrong values of that argument)
+_WRONG_CALLS = {
+    "DataGenerator-seed": (lambda v: DataGenerator(_ONE, seed=v), _wrong("none")),
+    "from_dataset-seed": (lambda v: DataGenerator.from_dataset(_DATASET, "t", seed=v), _wrong("none")),
+    "from_dataset-table": (lambda v: DataGenerator.from_dataset(_DATASET, v), _wrong()),
+    "SparkGenerator-seed": (lambda v: SparkGenerator(object(), object(), _ONE, seed=v), _wrong("none")),
+    "spark_from_dataset-seed": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, "t", seed=v), _wrong("none")),
+    "spark_from_dataset-table": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, v), _wrong()),
+    "size": (lambda v: DataGenerator(_ONE).size(v).get_df(), _wrong()),
+    "spark-size": (lambda v: SparkGenerator(object(), object(), _ONE).size(v).get_df(), _wrong()),
+    "transformers": (lambda v: _gen().transformers(v), _wrong(set={len}, generator=(f for f in [len]), function=len)),
+    "max_memory": (lambda v: DataGenerator(_ONE, max_memory=v), _wrong("none")),
+    "plan-format": (lambda v: _gen().plan(v), _wrong()),
+    "min_throughput": (lambda v: next(_gen().stream_dict(min_throughput=v)), _wrong("none", "float", huge=10**400)),
+    "max_throughput": (lambda v: next(_gen().stream_dict(max_throughput=v)), _wrong("none", "float", huge=10**400)),
+    "write-mode": (lambda v: _gen().write.mode(v), _wrong()),
+    "writeStream-mode": (lambda v: _gen().writeStream.mode(v), _wrong()),
+    "write-format": (lambda v: _gen().write.format(v).save("out"), _wrong()),
+    "writeStream-format": (lambda v: _gen().writeStream.format(v).start("out"), _wrong(sqlite="sqlite")),
+    "write-option-name": (lambda v: _gen().write.option(v, 1).save("out"), _wrong()),
+    "write-options-name": (lambda v: _gen().write.options(engine=v).save("out"), {"text": "x"}),
+    "writeStream-option-name": (lambda v: _gen().writeStream.option(v, 1).start("out"), _wrong()),
+    "trigger": (lambda v: _gen().writeStream.trigger(v), _wrong("float", nan=float("nan"), inf=float("inf"), huge=10**400)),
+    "timeout": (lambda v: _stream("timeout", v), _wrong("float", nan=float("nan"))),
+    "numFiles": (lambda v: _write("numFiles", v), _wrong(zero=0)),
+    "maxRowsPerBatch": (lambda v: _write("maxRowsPerBatch", v), _wrong("none", zero=0)),
+    "sep": (lambda v: _write("sep", v), _wrong("text", two="ab", empty="", newline="\n", quote='"', accent="\u00e9")),
+    "index": (lambda v: _write("index", v), _wrong(zero=0)),
+    "orient": (lambda v: _write("orient", v, "json"), _wrong()),
+    "force_ascii": (lambda v: _write("force_ascii", v, "json"), _wrong("bool", no="no")),
+    "stream-force_ascii": (lambda v: _stream("force_ascii", v, "json"), {"no": "no"}),
+    "compression": (lambda v: _write("compression", v), _wrong("none")),
+    "sqlite-table": (lambda v: _write("table", v, "sqlite"), _wrong("text", empty="", nul="a\x00")),
+    "sqlite-option-name": (lambda v: _gen().write.format("sqlite").options(table="t", engine=v).save("out"), {"text": "x"}),
+    "save-path": (lambda v: _gen().write.save(v), _wrong("text", empty="", nul="a\x00b")),
+    "sqlite-path": (lambda v: _gen().write.format("sqlite").option("table", "t").save(v), _wrong("text", empty="", nul="a\x00b")),
+    "start-path": (lambda v: _gen().writeStream.start(v), _wrong("text", empty="", nul="a\x00b")),
+}
+
+
+@pytest.mark.parametrize("call, value", [
+    pytest.param(call, value, id=f"{argument}-{name}")
+    for argument, (call, values) in _WRONG_CALLS.items() for name, value in values.items()
+])
+def test_every_wrong_call_argument_raises_rand_engine_error_with_a_fix_and_writes_nothing(call, value, tmp_path, monkeypatch):
+    def slept(_seconds):
+        raise AssertionError("a refused call never sleeps")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("rand_engine.file_handlers._writer_stream.time.sleep", slept)
+    with pytest.raises(RandEngineError) as error:
+        call(value)
+
+    assert error.value.fix
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("call", [
+    lambda path: _gen().write.save(path),
+    lambda path: _gen().write.format("sqlite").option("table", "t").save(path),
+    lambda path: _gen().writeStream.start(path),
+], ids=["save", "sqlite", "start"])
+def test_a_folder_the_system_refuses_to_create_raises_rand_engine_error_with_a_fix(call, tmp_path):
+    (tmp_path / "taken").write_text("kept")
+    with pytest.raises(RandEngineError) as error:
+        call(str(tmp_path / "taken" / "sub" / "out"))
+
+    assert error.value.fix
+    assert [p.name for p in tmp_path.iterdir()] == ["taken"]

@@ -93,8 +93,8 @@ def test_pandas_df_transformer(size, rand_spec_with_args):
 
 @pytest.mark.parametrize("size", [10**1, 10**2, 10**3])
 def test_create_df_simple_with_seed(rand_spec_with_args, size):
-  df_data_1 = DataGenerator(rand_spec_with_args, seed=True).size(size).get_df()
-  df_data_2 = DataGenerator(rand_spec_with_args, seed=True).size(size).get_df()
+  df_data_1 = DataGenerator(rand_spec_with_args, seed=1).size(size).get_df()
+  df_data_2 = DataGenerator(rand_spec_with_args, seed=1).size(size).get_df()
   assert df_data_1.equals(df_data_2)
   assert df_data_1.shape == df_data_2.shape
 
@@ -776,7 +776,7 @@ def test_cannot_generate_from_the_first_level_draw_names_born_before_and_the_cor
 
 
 def test_cannot_generate_from_a_first_level_draw_nobody_named_has_no_fix():
-  record = _construction_refusal({"c": {"method": "choice", "values": [(1, 2)]}})
+  record = _construction_refusal({"c": {"method": "choice", "values": [np.array([1, 2])]}})
   assert (record["code"], record["path"], record["fix"]) == ("cannot_generate", "c", None)
 
 
@@ -927,3 +927,18 @@ def test_compose_of_date_timestamp_and_decimal_draws_the_parts_in_order_from_the
   spec = {"c": {"method": "compose", "pattern": "x|x|x", "slot": "x", "parts": parts}}
   assert DataGenerator(spec, seed=7).size(3).get_df()["c"].tolist() == [
     "1942-09-05|2024-09-07T07:54:04Z|-0.15", "1926-01-14|2021-08-22T09:03:21Z|2.14", "1922-09-05|2022-07-28T13:07:42Z|-3.33"]
+
+
+def test_seed_takes_none_and_non_negative_integers_and_a_numpy_integer_draws_as_the_int():
+  spec = {"v": {"method": "integer", "min": 0, "max": 10**9}}
+  for seed in (0, np.int64(3), None):
+    assert len(DataGenerator(spec, seed=seed).size(3).get_df()) == 3
+  assert DataGenerator(spec, seed=3).size(100).get_df().equals(DataGenerator(spec, seed=np.int64(3)).size(100).get_df())
+
+
+def test_a_budget_under_1_mb_is_printed_in_kb():
+  with pytest.raises(RandEngineError) as error:
+    DataGenerator(SIZE_SPEC, max_memory="1KB").size(200_000).get_df()
+
+  assert ", above max_memory 1 KB; " in str(error.value)
+
