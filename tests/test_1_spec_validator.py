@@ -868,6 +868,19 @@ def test_check_answers_a_value_it_cannot_judge_with_a_record(engine, column, rec
     assert [(r["path"], r["code"]) for r in check({"c": column}, engine)] == records
 
 
+def test_a_spark_pool_value_that_is_a_collection_is_refused_unopened():
+    pyspark_or_skip()
+    opened = []
+
+    class Collection:
+        def __iter__(self):
+            opened.append(1)
+            return iter(())
+
+    records = check({"c": {"method": "choice", "values": [Collection()]}}, "spark")
+    assert ([(r["path"], r["code"]) for r in records], opened) == ([("c.values", "out_of_domain")], [])
+
+
 CHILD = """
 import numpy as np
 from rand_engine import DataGenerator, SpecValidationError
