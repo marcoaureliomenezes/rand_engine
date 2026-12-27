@@ -13,7 +13,7 @@ Wave 1. FR107, FR108, D109.5 (the KB text), D111.2. One agent, `wt-main`. Commit
 
 ## Commits and bugs
 
-`call-arguments-raise-raw-errors` is a REBUILD (SPEC, bug window): `refactor(bugs): call-arguments-raise-raw-errors — REBUILD call argument judging: …`. The other five (`csv-dict-pool-…`, `transformers-iterator-…`, three `stream-dict-…`) are `fix(bugs): <id> — <cause>`, lineage block per `dd-bug-resolution`. The export and the KB text are `feat(J1.T3)`: `refusal-texts-mislead` is resolved from Job 2's commit, not from here.
+`call-arguments-raise-raw-errors` is a REBUILD (SPEC, bug window): `refactor(bugs): call-arguments-raise-raw-errors — REBUILD call argument judging: …`. `csv-dict-pool-…` (REBUILD `_CsvFile.write`) and the three `stream-dict-…` (REBUILD `DataGenerator.stream_dict`) are `refactor(bugs): <ids> — REBUILD <unit>: …`; `transformers-iterator-…` is `fix(bugs): <id> — <cause>`. Lineage block per `dd-bug-resolution`. The export and the KB text are `feat(J1.T3)`: `refusal-texts-mislead` is resolved from Job 2's commit, not from here.
 
 ## Tests
 
