@@ -137,8 +137,11 @@ name, its parameters with their types, the required ones, a declared minimum, ma
 list of allowed values, and that no other key is accepted. A JSON document cannot carry
 `apply` (a callable), so the schema refuses that key. It also refuses an empty `values`, `weights`
 or `map`, a `choice` pool that holds a list or mixes types, a `pk` `step` of 0, a permuted `pk` without
-`domain`, a list or dict as a `constant` value, and `anomaly_values` without `anomaly_rate`. It never refuses a spec the library accepts, so some specs pass it and the library
-still refuses them. The library alone decides these:
+`domain`, a list or dict as a `constant` value, and `anomaly_values` without `anomaly_rate`. It never refuses a JSON
+document that `DataGenerator` accepts. `SparkGenerator` alone also takes a `choice` pool that mixes types or holds a null beside values,
+such as `["x", null]`, `[1, "x"]`, `[true, "x"]` or `[1, null]`, and the schema refuses those pools.
+
+Some specs pass the schema and the library still refuses them. The library alone decides these:
 
 - a whole number written with a point, such as `"decimals": 2.0` or `"rows": 3.0`: JSON Schema reads it as a whole number;
 - a rule between two values: `max` below `min`, a `start` after its `end`, an `integer` range past its `int_type`, and `anomaly_rate` above 0 with no `anomaly_values`;

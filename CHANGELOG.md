@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError`, or an `OSError` such as `FileNotFoundError`, `PermissionError` or `FileExistsError`. Catch `rand_engine.RandEngineError`.
 - **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name, or a list, tuple or dict of names; values such as `seed="x"` or `locale=True` were accepted. Pass a whole number, and a locale such as `"en_US"`.
 - **Breaking:** `stream_dict` refuses a size of 0, which never returned. Use a size of at least 1.
-- **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. Pass the file name.
+- **Breaking:** an empty path is refused. On 0.8.1 `save("")` wrote the file `./.csv`, and `start("")` resolved to the filesystem root, where `overwrite`, the default, deleted files. Pass the file or folder name.
 - **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. End the path with a file name.
 - **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
 - **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.

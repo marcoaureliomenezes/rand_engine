@@ -161,7 +161,7 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 
 ### Call arguments
 
-1.0 refuses more of what you pass to a call:
+1.0 refuses more of what you pass to a call, and the last row is a path it reads in another way:
 
 | 0.8.1 | 1.0 | What to do |
 | --- | --- | --- |
@@ -179,6 +179,7 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 | `stream_dict` with size 0 never returned | it is refused | Use a size of at least 1. |
 | `save("")` wrote the file `./.csv` | an empty path is refused | Pass the file name. |
 | JSON took `indent` | it is refused | Remove the option; each record is one line. |
+| `start("tmp")`, a bare folder name, wrote to `/tmp` | it writes to `tmp` under the current folder | Pass the full path, `/tmp`, if you want that folder. |
 
 ### Breaking and seeded-value changes
 

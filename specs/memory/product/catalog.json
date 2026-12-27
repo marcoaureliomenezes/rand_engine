@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T21:32:08Z",
+  "generated_at": "2026-12-27T23:17:59Z",
   "features": [
     {
       "rank": 1,
@@ -344,7 +344,7 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 2534,
+      "token_estimate": 2576,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",
