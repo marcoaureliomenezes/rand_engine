@@ -26,7 +26,7 @@ RERUN_ENV = ("PATH", "HOME", "TMPDIR", "TEMP", "TMP", "LANG", "SYSTEMROOT", "JAV
 # Runs first in the re-run interpreter: one record per distinct generation (the _file_seam hook, plus SparkGenerator.get_df),
 # then the output hashes of get_df, save and stream_dict, each tagged with whether the agent's code called it.
 SHIM = '''
-import atexit, json, os, sys
+import atexit, inspect, json, os, sys
 import pandas as pd
 from rand_engine import DataGenerator
 import _check
@@ -65,7 +65,7 @@ def listing(path):
 seam = DataGenerator._file_seam
 def file_seam(self):
     pair = seam(self)
-    note(pair[0].args[0])
+    note(inspect.unwrap(pair[0]).args[0])
     return pair
 DataGenerator._file_seam = file_seam
 
