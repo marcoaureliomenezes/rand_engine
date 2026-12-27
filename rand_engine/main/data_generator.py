@@ -458,7 +458,9 @@ class DataGenerator:
       for start in range(0, size, step):
         df_data_microbatch = check(batch(min(step, size - start), offset + start))
         df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
-        list_of_records = df_data_parsed.to_dict('records')
+        # Text goes to object first: ``to_dict`` reads it one value at a time otherwise. Only text: the cast turns Arrow lists into arrays.
+        text = {name: object for name, dtype in df_data_parsed.dtypes.items() if dtype.type is str}
+        list_of_records = df_data_parsed.astype(text).to_dict('records')
         for record in list_of_records:
           record["timestamp_created"] = round(time.time(), 3)
           yield record
