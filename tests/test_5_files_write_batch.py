@@ -288,7 +288,7 @@ def test_save_unsupported_format_raises_naming_it_and_writes_nothing(rand_spec_w
 @pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
 def test_a_compression_that_is_not_text_is_refused_before_anything_is_written(rand_spec_with_kwargs, tmp_path, format_type):
   writer = DataGenerator(rand_spec_with_kwargs).size(2).write.format(format_type).option("compression", ["gzip"])
-  with pytest.raises(RandEngineError, match=rf"^{format_type} compression '\['gzip'\]' is not documented$"):
+  with pytest.raises(RandEngineError, match=rf"^{format_type} compression '\['gzip'\]' is not documented; accepted: .*gzip"):
     writer.save(str(tmp_path / "f"))
   assert list(tmp_path.iterdir()) == []
 
@@ -301,6 +301,20 @@ def test_open_session_unsupported_format_raises_naming_it(tmp_path):
 def test_to_file_unsupported_format_raises_naming_it(tmp_path):
   with pytest.raises(RandEngineError, match=UNSUPPORTED_FORMAT):
     FileHandler.to_file("xml", lambda: FRAME, str(tmp_path / "f.xml"), {})
+
+
+@pytest.mark.parametrize("compression", ["bz2", "lz4_raw", "lz4_frame"])
+def test_a_parquet_compression_outside_the_page_is_refused_naming_the_accepted(tmp_path, compression):
+  with pytest.raises(RandEngineError, match=f"^parquet compression '{compression}' is not documented; accepted: snappy, gzip, zstd, brotli, lz4$"):
+    FileHandler.to_file("parquet", lambda: FRAME, str(tmp_path / "f.parquet"), {"compression": compression})
+  assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("compression", ["GZIP", np.str_("gzip")])
+def test_a_parquet_compression_name_in_any_case_or_string_type_writes(tmp_path, compression):
+  path = str(tmp_path / "f.parquet")
+  FileHandler.to_file("parquet", lambda: FRAME, path, {"compression": compression})()
+  assert pq.ParquetFile(path).metadata.row_group(0).column(0).compression == "GZIP"
 
 
 def test_json_documented_options_apply(tmp_path):
