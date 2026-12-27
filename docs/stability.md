@@ -102,8 +102,10 @@ The limits:
   pieces: by `write`, `writeStream` or `stream_dict` above `max_memory`, or with `numFiles` or `maxRowsPerBatch`.
   Another release may cut the pieces at other sizes.
 - Above 100,000 rows in one `get_df` call, file or microbatch, your `apply` functions can get 100 extra rows,
-  even within `max_memory`. Above `max_memory`, `write`, `writeStream` and `stream_dict` call your `transformers()`
-  functions once per chunk. See [Memory budget and chunks](writing-files.md#memory-budget-and-chunks).
+  even within `max_memory`. `plan()` calls them on 100 rows at any size.
+- Above `max_memory`, `write`, `writeStream` and `stream_dict` call your `transformers()` functions once per chunk.
+  `write` also calls them once per file with `numFiles` and once per batch with `maxRowsPerBatch`, even within
+  `max_memory`. See [Memory budget and chunks](writing-files.md#memory-budget-and-chunks).
 - On `SparkGenerator`, the seed covers `pk` and `fk` columns only.
 
 ## What is not promised
