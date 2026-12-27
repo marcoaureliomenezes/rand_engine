@@ -10,6 +10,7 @@ from difflib import get_close_matches
 from functools import reduce
 
 import numpy as np
+from pandas.api.types import is_list_like
 
 from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, decimal_type, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
@@ -422,8 +423,9 @@ def _pool(node, method, path, add):
 
 def _spark_pool_problem(pool):
     """Return why Spark cannot write the pool into one column, else empty; only an object column goes through pyspark's inference."""
-    if any(isinstance(v, (list, tuple, dict, set)) for v in pool):
-        return "holds a list, tuple or dict, which Spark writes as another value"
+    # pandas opens a collection into a row, a range of any size included, so none reaches it
+    if any(is_list_like(v) and not isinstance(v, bytearray) for v in pool):
+        return "holds a list, tuple, dict or other collection, which Spark writes as another value"
     try:
         column = spark_pool_column(pool)
         untyped = column.isna().all() and column.dtype.kind != "f"
