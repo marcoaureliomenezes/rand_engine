@@ -424,7 +424,7 @@ def _pool(node, method, path, add):
 def _spark_pool_problem(pool):
     """Return why Spark cannot write the pool into one column, else empty; only an object column goes through pyspark's inference."""
     # pandas opens a collection into a row, a range of any size included, so none reaches it
-    if any(is_list_like(v) and not isinstance(v, bytearray) for v in pool):
+    if any(is_list_like(v) for v in pool):
         return "holds a list, tuple, dict or other collection, which Spark writes as another value"
     try:
         column = spark_pool_column(pool)
