@@ -92,13 +92,21 @@ _INPUT_OPENERS = {
 }
 
 
+_TEXT_CODECS = tuple(filter(None, _OUTPUT_OPENERS))
+_COMPRESSIONS = {"csv": _TEXT_CODECS, "json": _TEXT_CODECS, "parquet": ("snappy", "gzip", "zstd", "brotli", "lz4")}
+
+
 def _documented(format: str, write_options: dict, accepted: tuple) -> None:
   for key in write_options:
     if key not in accepted:
       raise RandEngineError(f"{format} option '{key}' is not documented; accepted: {', '.join(accepted)}")
   compression = write_options.get("compression")
-  if compression is not None and not isinstance(compression, str):
-    raise RandEngineError(f"{format} compression '{compression}' is not documented")
+  if compression is None:
+    return
+  names = _COMPRESSIONS[format]
+  # Parquet takes a codec name in any case.
+  if not isinstance(compression, str) or (compression.lower() if format == "parquet" else compression) not in names:
+    raise RandEngineError(f"{format} compression '{compression}' is not documented; accepted: {', '.join(names)}")
 
 
 def _arrow_table(df: PDDataFrame) -> pa.Table:
@@ -185,8 +193,6 @@ class _CsvFile:
     if options.get("index", False) is not False:
       raise RandEngineError("csv option 'index' accepts only False")
     self._compression = options.get("compression")
-    if self._compression not in _OUTPUT_OPENERS:
-      raise RandEngineError(f"csv compression '{self._compression}' is not documented; accepted: gzip, bz2, xz, zip")
     try:
       self._write_options = pa_csv.WriteOptions(delimiter=options.get("sep", ","))
     except (TypeError, ValueError, pa.ArrowInvalid) as error:
@@ -272,8 +278,6 @@ class _JsonFile:
     if options.get("orient", "records") != "records":
       raise RandEngineError("json option 'orient' accepts only 'records'")
     self._compression = options.get("compression")
-    if self._compression not in _OUTPUT_OPENERS:
-      raise RandEngineError(f"json compression '{self._compression}' is not documented; accepted: gzip, bz2, xz, zip")
     self._options = {k: v for k, v in options.items() if k not in ("orient", "compression")}
     self._path = path
     self._append_from = append_from
@@ -355,12 +359,9 @@ class _ParquetFile:
     _documented("parquet", options, self.ACCEPTED)
     self._path = path
     self._append_from = append_from
-    self._compression = options.get("compression", "snappy")
-    try:
-      compression_available = self._compression is None or pa.Codec.is_available(self._compression)
-    except ValueError as error:
-      raise RandEngineError(f"parquet compression '{self._compression}' is not documented") from error
-    if not compression_available:
+    compression = options.get("compression", "snappy")
+    self._compression = None if compression is None else compression.lower()  # pyarrow refuses a str subclass
+    if self._compression is not None and not pa.Codec.is_available(self._compression):
       raise RandEngineError(f"parquet compression '{self._compression}' is not available")
     self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
     self._physical_schema = expected_schema
