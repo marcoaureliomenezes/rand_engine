@@ -433,6 +433,23 @@ def test_stream_dict_gives_a_transformer_made_column_one_value_type_across_micro
   assert len({type(r["n"]) for r in records}) == 1
 
 
+def test_stream_dict_arrow_text_is_str_or_none_and_arrow_lists_stay_python_lists():
+  import pyarrow as pa
+
+  def arrow(values, kind):
+    return pd.array(pa.array(values, kind), dtype=pd.ArrowDtype(kind))
+
+  records = _first_record(lambda df: pd.DataFrame({
+    "text": arrow(["a", None], pa.string()),
+    "tags": arrow([["x", None], []], pa.list_(pa.string())),
+    "seen": arrow([[1704164645000000], None], pa.list_(pa.timestamp("us"))),
+  }, index=df.index))
+
+  values = [(r["text"], r["tags"], r["seen"]) for r in records]
+  assert values == [("a", ["x", None], [dt(2024, 1, 2, 3, 4, 5)]), (None, [], None)]
+  assert [type(value) for value in values[0]] == [str, list, list]
+
+
 def _budget_records(value, count, max_memory):
   """Return ``count`` values of ``stream_dict`` in microbatches of 100001 rows, row ``i`` of the stream holding ``value(i)``."""
   seen = [0]
