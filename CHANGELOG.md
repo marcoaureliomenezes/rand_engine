@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
 - The `get_df` refusal above the memory budget no longer advises `size()`, which a `from_dataset` generator refuses.
 - The `timeout` of `writeStream` is timed by a monotonic clock, so a change of the system clock no longer ends or stretches a stream.
-- A `save` of 0 rows takes a column named by an integer, such as `1`, instead of raising `RandEngineError`.
+- A `save` of 0 rows to CSV, JSON or Parquet takes a column named by an integer, such as `1`, instead of raising `RandEngineError`.
 - The two refusals of an empty output, after a transformer and for values with no type, name the change that works.
 - A `writeStream` overwrite removes the earlier parts only after its first new part is written, so a first write that fails no longer loses them.
 - A `format` or `compression` of the wrong type, a wrong-typed table name given to `from_dataset`, and a compression outside the documented names, raise `RandEngineError` instead of a raw error.
