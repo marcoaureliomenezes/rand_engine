@@ -292,7 +292,7 @@ class DataGenerator:
           raise RandEngineError(
             f"method '{config['method']}' declares {len(types)} output types for {len(names)} columns"
           )
-        fields.extend(pa.field(name, type_, nullable=True) for name, type_ in zip(names, types))
+        fields.extend(pa.field(str(name), type_, nullable=True) for name, type_ in zip(names, types))  # as a file of rows names it
     except RandEngineError:
       raise
     except Exception as error:
