@@ -579,9 +579,31 @@ SPARK_MIXED_CASES = [
     ])
 ]
 
+# a list or tuple is never one value of a pool; the fix of each row leads to a spec that works
+SINGLE = "use single values, not lists or tuples,"
+FIX_CASES = [
+    case("anomaly_values_alone", {"a": {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]}},
+         "missing_param", "a", "a.anomaly_rate", spark=no_modifier("a", "anomaly_values"), fix="add anomaly_rate"),
+    case("choice_of_tuples", {"c": {"method": "choice", "values": [(1, 2)]}}, "out_of_domain", "c", "c.values",
+         fix=f"{SINGLE} in values"),
+    case("choice_of_lists", {"c": {"method": "choice", "values": [[1], [2]]}}, "out_of_domain", "c", "c.values",
+         fix=f"{SINGLE} in values"),
+    case("weighted_choice_of_tuples", {"c": {"method": "weighted_choice", "weights": {(1, 2): 1}}}, "out_of_domain", "c", "c.weights",
+         fix=f"{SINGLE} as the keys of weights"),
+    case("choice_map_of_tuples", {"c": {"method": "choice_map", "map": {"a": [(1, 2)]}, "cols": ["k", "v"]}},
+         "out_of_domain", "c", "c.map", spark=no_spark("c"), fix=f"{SINGLE} inside the pools of map"),
+    case("weighted_choice_map_of_lists", {"c": {"method": "weighted_choice_map", "map": {"a": [[["x"], 1]]}, "cols": ["k", "v"]}},
+         "out_of_domain", "c", "c.map", spark=no_spark("c"), fix=f"{SINGLE} inside the pools of map"),
+    case("choice_levels_of_tuples", {"c": {"method": "choice_levels", "map": {"a": [[(1, 2)], ["d"]]}, "cols": ["k", "l", "m"]}},
+         "out_of_domain", "c", "c.map", spark=no_spark("c"), fix=f"{SINGLE} inside the pools of map"),
+    case("compose_part_of_tuples",
+         {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "choice", "values": [(1, 2)]}]}},
+         "out_of_domain", "c", "c.parts[0].values", spark=no_spark("c"), fix=f"{SINGLE} in values"),
+]
+
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
          + SPARK_INFERENCE_CASES + NAME_CASES + PK_CASES + FK_CASES + HAND_FORM_CASES + MAP_CASES + INT_RANGE_CASES + DATE_CASES
-         + WEIGHT_CASES + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES)
+         + WEIGHT_CASES + FLOAT_CASES + HUGE_CASES + TYPE_CASES + LENGTH_CASES + SUGGESTION_CASES + SPARK_MIXED_CASES + DEFECT_CASES + FIX_CASES)
 
 # every row of epoch_seconds' date bounds again for `date` and `timestamp`: the same code and path, then `decimal` and the refused modifiers
 DEC = {"method": "decimal", "min": 0, "max": 1}

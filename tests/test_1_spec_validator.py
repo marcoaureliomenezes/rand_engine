@@ -460,14 +460,14 @@ def codes(error):
     return [(r["code"], r["column"]) for r in error.value.errors]
 
 
-def test_a_tuple_pool_is_refused_on_spark_by_the_engine_and_on_numpy_by_the_net():
+def test_a_tuple_pool_is_refused_by_the_engine_on_spark_and_on_numpy():
     pyspark_or_skip()
     spec = {"c": {"method": "choice", "values": [(1, 2)]}}
     assert ("out_of_domain", "c", "c.values") in triples(check(spec, "spark"))
-    assert check(spec, "numpy") == []
+    assert ("out_of_domain", "c", "c.values") in triples(check(spec, "numpy"))
     with pytest.raises(SpecValidationError) as error:
         DataGenerator(spec)
-    assert codes(error) == [("cannot_generate", "c")]
+    assert codes(error) == [("out_of_domain", "c")]
 
 
 @pytest.mark.parametrize("pool", TEXT_POOLS)
@@ -646,3 +646,17 @@ def test_spark_columns_whose_cols_name_one_output_get_unknown_param_and_no_dupli
     pyspark_or_skip()
     spec = {"a": {**INT, "cols": ["k"]}, "b": {**INT, "cols": ["k"]}}
     assert triples(check(spec, "spark")) == {("unknown_param", "a", "a.cols"), ("unknown_param", "b", "b.cols")}
+
+
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+@pytest.mark.parametrize("pool", [[(1, 2)], [("a", 1), "b"]])
+def test_a_pool_holding_a_tuple_gets_one_record_that_names_the_repair(pool, engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    (record,) = check({"c": {"method": "choice", "values": pool}}, engine)
+    assert record["fix"] == "use single values, not lists or tuples, in values"
+
+
+def test_anomaly_values_without_a_rate_names_both_ways_out():
+    (record,) = check({"a": {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]}}, "numpy")
+    assert (record["message"], record["fix"]) == ("anomaly_values needs anomaly_rate", "add anomaly_rate, from 0 to 1, or remove anomaly_values")
