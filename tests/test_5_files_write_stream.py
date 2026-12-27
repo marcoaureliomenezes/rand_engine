@@ -53,7 +53,7 @@ def test_writing_multiple_files(
   file_path
 ):
   path = f"{base_path_files_test}/{format_type}/{file_path}"
-  start_time = time.time()
+  start_time = time.monotonic()
   _ = (
     DataGenerator(rand_spec_with_kwargs)
       .size(10**1)
@@ -66,7 +66,7 @@ def test_writing_multiple_files(
       .start(path)
   )
 
-  elapsed_time = time.time() - start_time
+  elapsed_time = time.monotonic() - start_time
   files = glob.glob(f"{path}/*")
   assert elapsed_time > 0.1
   assert len(files) >= 1
@@ -96,7 +96,7 @@ def test_writing_multiple_files_append(
   file_path
 ):
   path = f"{base_path_files_test}/{format_type}/{file_path}"
-  start_time = time.time()
+  start_time = time.monotonic()
   writer = (
     DataGenerator(rand_spec_with_kwargs)
       .size(10**1)
@@ -109,7 +109,7 @@ def test_writing_multiple_files_append(
   writer.mode("overwrite").start(path)
   writer.mode("append").start(path)
 
-  elapsed_time = time.time() - start_time
+  elapsed_time = time.monotonic() - start_time
   files = glob.glob(f"{path}/*")
   assert 0.2 < elapsed_time < 5
   assert len(files) >= 2
