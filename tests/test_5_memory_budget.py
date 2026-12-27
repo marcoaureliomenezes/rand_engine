@@ -27,6 +27,9 @@ MIXED = {
 }
 
 
+WIDE = {f"c{i:02d}": {"method": "uuid4"} for i in range(20)}  # 800 bytes per row
+
+
 def _generator(spec=INT64, rows=200_000, **kwargs):
   return DataGenerator(spec, seed=1, **kwargs).size(rows)
 
@@ -61,6 +64,19 @@ def test_max_memory_is_refused_by_name_on_both_constructors(value):
 def test_chunk_rows_bounds(rows, sink, max_memory, expected):
   from rand_engine.file_handlers._memory import chunk_rows
   assert chunk_rows(rows, lambda: 8.0, sink, max_memory) == expected
+
+
+@pytest.mark.parametrize("fmt, chunk, chunks", [
+  ("parquet", 8_000, 25), ("csv", 5_000, 40), ("json", 1_653, 121), ("sqlite", 1_770, 113), ("stream_dict", 2_062, 97),
+])
+def test_below_the_baseline_a_wide_row_takes_chunks_under_10000_rows(fmt, chunk, chunks):
+  plan = _generator(WIDE).plan(fmt, max_memory="100MB")
+  assert (plan["row_bytes"], plan["chunk_rows"], plan["chunks"]) == (800.0, chunk, chunks)
+
+
+def test_the_smallest_chunk_is_never_under_1000_rows():
+  from rand_engine.file_handlers._memory import chunk_rows
+  assert chunk_rows(200_000, lambda: 80_000.0, "json", 1) == 1_000
 
 
 def test_chunk_rows_samples_nothing_at_or_below_100000_rows():
@@ -320,11 +336,15 @@ def test_every_method_in_chunks_equals_one_frame(tmp_path):
 
 
 @pytest.mark.parametrize("fmt", ["csv", "json", "parquet"])
-def test_a_budget_below_the_baseline_writes_10000_row_chunks_with_the_values_of_no_budget(fmt, tmp_path):
-  generator, sizes = _recording(_every_method(max_memory="100MB"))
+@pytest.mark.parametrize("build, expected", [
+  (_every_method, {"csv": [10_000] * 20, "json": [10_000] * 20, "parquet": [10_000] * 20}),
+  (lambda **kwargs: _generator(WIDE, **kwargs), {"csv": [5_000] * 40, "json": [1_653] * 120 + [1_640], "parquet": [8_000] * 25}),
+], ids=["every_method", "wide"])
+def test_a_budget_below_the_baseline_writes_small_chunks_with_the_values_of_no_budget(build, expected, fmt, tmp_path):
+  generator, sizes = _recording(build(max_memory="100MB"))
   generator.write.format(fmt).save(str(tmp_path / f"chunked.{fmt}"))
-  assert sizes == [10_000] * 20
-  _every_method(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
+  assert sizes == expected[fmt]
+  build(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
   if fmt == "parquet":  # row groups follow the chunks, so the bytes differ
     assert pq.read_table(tmp_path / "chunked.parquet").equals(pq.read_table(tmp_path / "none.parquet"))
   else:
@@ -480,7 +500,7 @@ def test_a_plain_pool_saves_above_the_budget_what_no_budget_saves(pool, sink, tm
   spec = {"x": PLAIN_POOLS[pool]}
   plan = DataGenerator(spec, seed=1).size(200_000).plan(sink, max_memory="151MB")
   limit = int(1_000_000 // (plan["row_bytes"] * {"csv": 5, "json": 15, "parquet": 3, "sqlite": 14, "stream_dict": 12}[sink]))
-  rows = (100_000 // limit + 1) * limit + 1  # cut at the budget's limit this leaves a 1-row last chunk
+  rows = (100_000 // limit + 1) * limit + 1  # one row more than a whole number of the chunks that fit the budget
   for name in ("chunked", "none"):
     (tmp_path / name).mkdir()
   chunked = _written(sink, spec, rows, "151MB", tmp_path / "chunked")
