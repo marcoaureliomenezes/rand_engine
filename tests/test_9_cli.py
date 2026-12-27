@@ -288,6 +288,30 @@ def test_get_started_preserves_target_created_at_write_boundary(slug, tmp_path, 
   assert captured.err == f"error: {target} already exists, not overwriting\n"
 
 
+def test_get_started_out_that_is_a_file_gives_one_error_line_and_exit_1(tmp_path, capsys):
+  blocker = tmp_path / "out"
+  blocker.write_text("x")
+  assert run(["get-started", "kafka", "--out", str(blocker)]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error: ")
+  assert blocker.read_text() == "x"
+
+
+def test_get_started_refused_write_gives_one_error_line_and_exit_1(tmp_path, monkeypatch, capsys):
+  original_open = Path.open
+
+  def refuse(path, mode="r", *args, **kwargs):
+    if mode == "xb":
+      raise PermissionError(13, "Permission denied")
+    return original_open(path, mode, *args, **kwargs)
+
+  monkeypatch.setattr(Path, "open", refuse)
+  assert run(["get-started", "kafka", "--out", str(tmp_path)]) == 1
+  lines = refusal(capsys)
+  assert len(lines) == 1 and lines[0].startswith("error: ")
+  assert not (tmp_path / TARGETS["kafka"]).exists()
+
+
 def test_cli_never_reads_stdin(tmp_path, monkeypatch):
   monkeypatch.setattr(sys, "stdin", NoStdin())
   assert run(["list"]) == 0
