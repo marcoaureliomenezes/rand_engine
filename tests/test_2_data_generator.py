@@ -942,3 +942,17 @@ def test_a_budget_under_1_mb_is_printed_in_kb():
 
   assert ", above max_memory 1 KB; " in str(error.value)
 
+
+@pytest.mark.parametrize("transformers", [(f for f in [len]), {len}, len, ["x"]], ids=["generator", "set", "function", "text"])
+def test_transformers_refuses_what_is_not_a_list_or_tuple_of_functions(transformers):
+  with pytest.raises(RandEngineError) as error:
+    DataGenerator(SIZE_SPEC).transformers(transformers)
+
+  assert error.value.fix
+
+
+@pytest.mark.parametrize("kind", [list, tuple])
+def test_two_get_df_calls_apply_a_list_of_transformers_twice(kind):
+  generator = DataGenerator(SIZE_SPEC).size(2).transformers(kind([lambda df: df.assign(v=df["v"] + 100)]))
+
+  assert [generator.get_df()["v"].tolist() for _ in range(2)] == [[101, 101], [101, 101]]
