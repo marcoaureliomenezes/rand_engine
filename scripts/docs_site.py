@@ -16,9 +16,9 @@ RENAMED = {"1_DATA_GENERATOR": "data-generator", "2_SPARK_GENERATOR": "spark-gen
 # head tags that give a shared link a title and a description; the site has no card image
 SHARE_CARD = """{% extends "base.html" %}
 {% block extrahead %}
-{% if page and page.meta %}
-  <meta property="og:title" content="{{ (page.meta.title or page.title) | striptags }}">
-  <meta property="og:description" content="{{ page.meta.description or config.site_description }}">
+{% if page and page.meta is defined %}
+  <meta property="og:title" content="{{ (page.meta.title or page.title) | striptags | e }}">
+  <meta property="og:description" content="{{ (page.meta.description or config.site_description) | e }}">
   <meta name="twitter:card" content="summary">
 {% endif %}
 {% endblock %}
