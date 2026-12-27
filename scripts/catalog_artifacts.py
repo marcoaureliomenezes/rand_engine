@@ -189,7 +189,7 @@ def grammar() -> str:
 
 def _example(name: str, method) -> tuple[str, str]:
   """The Python that builds three rows of the method's example at seed 42, in a column named after the method,
-  and the values it gives, one JSON value per row (a list when the method fills several columns)."""
+  and the values it gives, one per row: `None` and booleans as Python, the rest as JSON (a list when the method fills several columns)."""
   from rand_engine import DataGenerator
 
   spec = {name: dict(method.example)}
@@ -208,7 +208,7 @@ def _example(name: str, method) -> tuple[str, str]:
   exec(setup, scope)
   values = [row if len(row) > 1 else row[0] for row in eval(call, scope).values.tolist()]
   return (f"from rand_engine import DataGenerator\n\n{setup}\n{call}",
-          ", ".join(f"`{json.dumps(v, default=str, ensure_ascii=False)}`" for v in values))
+          ", ".join(f"`{repr(v) if v is None or isinstance(v, bool) else json.dumps(v, default=str, ensure_ascii=False)}`" for v in values))
 
 
 def reference() -> str:
@@ -217,6 +217,7 @@ def reference() -> str:
   for name, method in METHOD_CATALOG.items():
     required, optional = _cells(method)
     fields = "- Column field: `cols`\n" if method.cols_required else ""
+    fields += "- `end` is not included: every value is before it\n" if any(p.name == "end" for p in method.params) else ""
     code, values = _example(name, method)
     sections.append(f"## `{name}`\n\n{method.summary}\n\n- Required: {required}\n- Optional: {optional}\n{fields}"
                     f"- Spark: {_spark(method)}\n\n```python\n{code}\n```\n\nIts three values: {values}\n")

@@ -79,7 +79,7 @@ spec = {'boolean': {'method': 'boolean', 'true_rate': 0.7}}
 DataGenerator(spec, seed=42).size(3).get_df()
 ```
 
-Its three values: `true`, `true`, `true`
+Its three values: `True`, `True`, `True`
 
 ## `digit_string`
 
@@ -104,6 +104,7 @@ epoch seconds
 
 - Required: `start` (text), `end` (text)
 - Optional: `date_format` (text, default `%Y-%m-%d`)
+- `end` is not included: every value is before it
 - Spark: yes
 
 ```python
@@ -200,7 +201,7 @@ spec = {'constant': {'method': 'constant', 'value': None}}
 DataGenerator(spec, seed=42).size(3).get_df()
 ```
 
-Its three values: `null`, `null`, `null`
+Its three values: `None`, `None`, `None`
 
 ## `uuid4`
 
@@ -260,6 +261,7 @@ date strings
 
 - Required: `start` (text), `end` (text)
 - Optional: `date_format` (text, default `%Y-%m-%d`)
+- `end` is not included: every value is before it
 - Spark: yes
 
 ```python
@@ -279,6 +281,7 @@ UTC days
 
 - Required: `start` (text), `end` (text)
 - Optional: `date_format` (text, default `%Y-%m-%d`)
+- `end` is not included: every value is before it
 - Spark: yes
 
 ```python
@@ -296,6 +299,7 @@ UTC instants, whole seconds
 
 - Required: `start` (text), `end` (text)
 - Optional: `date_format` (text, default `%Y-%m-%d`)
+- `end` is not included: every value is before it
 - Spark: yes
 
 ```python
