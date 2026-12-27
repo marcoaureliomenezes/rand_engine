@@ -81,7 +81,7 @@ jobs:
       - name: Install Poetry
         run: python -m pip install poetry==2.5.1
       - run: poetry install --no-interaction
-      - run: poetry run pip install duckdb==2.0.1 mimesis==23.0.0 faker==28.4.1
+      - run: poetry run pip install duckdb==2.0.1 mimesis==23.0.0 faker==40.83.0
       # A step that times out still lets the upload run; a job that times out does not.
       - run: poetry run python benchmarks/endtoend.py --out out/
         timeout-minutes: 110
