@@ -11,9 +11,9 @@ DOCS = Path(__file__).parents[1] / "docs"
 
 ALL = ("parquet", "csv", "json", "records")
 PLANNED = {
-  "rand-engine": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv")},
-  "duckdb": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv")},
-  "numpy": {10**6: ALL, 10**7: ALL, 10**8: ()},
+  "rand-engine": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv", "records")},
+  "duckdb": {10**6: ALL, 10**7: ALL, 10**8: ("parquet", "csv", "records")},
+  "numpy": {10**6: ALL, 10**7: ALL, 10**8: ("records",)},
   "faker": {10**6: ALL, 10**7: (), 10**8: ()},
   "mimesis": {10**6: ALL, 10**7: (), 10**8: ()},
 }
@@ -96,7 +96,6 @@ def test_a_stopped_child_keeps_its_last_message_unless_the_system_killed_it(monk
 
 
 @pytest.mark.parametrize("tool, output, rows, reason", [
-  ("numpy", "records", 10**8, "not run: it would take most of the run's time"),
   ("numpy", "parquet", 10**8, "builds the whole table in memory; not run at this size"),
   ("faker", "csv", 10**7, "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"),
   ("mimesis", "records", 10**8, "measured at 1,000,000 rows only"),
@@ -117,6 +116,42 @@ def test_a_near_tie_is_not_printed_as_a_ratio(seconds, sentence):
     "cells": [_cell("rand-engine", "csv", 1.0), _cell("duckdb", "csv", seconds)],
   }
   assert sentence in harness.render(data)["benchmark.md"]
+
+
+@pytest.mark.parametrize("seconds, samples, sentence", [
+  (0.93, 1, "- DuckDB SQL and rand-engine were close at 100,000,000 rows (one run each)."),
+  (0.93, 3, "- DuckDB SQL was 1.1× quicker than rand-engine at 100,000,000 rows."),
+  (0.9, 1, "- DuckDB SQL was 1.1× quicker than rand-engine at 100,000,000 rows."),
+])
+def test_a_small_lead_from_one_run_is_written_as_close(seconds, samples, sentence):
+  cells = [_cell("rand-engine", "parquet", 1.0, rows=10**8), _cell("duckdb", "parquet", seconds, rows=10**8)]
+  for cell in cells:
+    cell["samples"] *= samples
+  data = {
+    "commit": "abc", "machine": {"cpu": "c", "cores": 4, "memory_bytes": None, "os": "o", "runner": "local"},
+    "versions": {}, "tools": {}, "curve": [], "cells": cells,
+  }
+  assert sentence in harness.render(data)["benchmark.md"]
+
+
+def test_the_page_says_the_record_compares_only_what_the_previous_release_can_run():
+  page = (DOCS / "benchmark.md").read_text(encoding="utf-8")
+  assert "against its own previous release, on the methods that release can run." in page
+
+
+def test_the_small_mode_runs_rand_engine_and_numpy_at_1000000_rows_and_no_curve(monkeypatch, tmp_path):
+  ran = []
+
+  def run_cell(tool, output, rows, chunk=None, runs=1):
+    ran.append((tool, output, rows, chunk, runs))
+    return _cell(tool, output, 1.0, rows=rows)
+
+  monkeypatch.setattr(harness, "run_cell", run_cell)
+  harness.main(["--small", "--out", str(tmp_path)])
+  assert sorted(ran) == sorted((tool, output, 10**6, None, 3) for tool in ("rand-engine", "numpy") for output in ALL)
+  data = json.loads((tmp_path / "benchmark.json").read_text(encoding="utf-8"))
+  assert len(data["cells"]) == 8 and data["curve"] == []
+  assert "python benchmarks/endtoend.py --small --out out/" in (tmp_path / "benchmark.md").read_text(encoding="utf-8")
 
 
 def test_the_committed_json_renders_the_committed_page_and_charts_byte_for_byte():
