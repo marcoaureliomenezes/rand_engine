@@ -30,7 +30,7 @@ assert df["name"].isin(names).all()
 
 ## Seeds and reproducibility
 
-Each generator owns its NumPy `Generator`, so the same spec, seed and size give the same frame and the global NumPy state is never touched.
+The same spec, seed and size give the same frame. Each column draws from its own random stream, and NumPy's global state is never touched.
 
 ## Keys without state
 

@@ -93,7 +93,7 @@ affects `pk` and `fk` columns only.
 | nothing but `None` | refused |
 | `[1, True]`, `[1, 2.5, "x"]` | refused: Spark cannot merge these types in this order |
 | a date, timestamp or binary value beside text | refused |
-| an integer outside `int64` among numbers | refused |
+| an integer outside `int64` among numbers | refused; from `2**63` to `2**64 - 1` beside a float or `None`, double |
 
 A refusal names the column.
 
@@ -122,13 +122,11 @@ assert typed.dtypes == [("day", "date"), ("at", "timestamp"), ("price", "decimal
 - `toPandas()` gives `date` and `Decimal` objects. A timestamp comes back without a time zone, in the session
   time zone: `03:04:06` UTC shows as `00:04:06` on an `America/Sao_Paulo` session.
 
-A Spark `decimal` draws on the 2**53 carrier, so its lattice may hold at most 2**53 values:
-`(max − min) × 10**scale + 1` ≤ 2**53. At `scale` 0 a span of 2**53 − 1 is accepted and 2**53 is
-refused; at `scale` 2 with `min` 0, a `max` of `90071992547409` is accepted and `90071992547410` is refused. A
-span past the limit gets `out_of_domain` at `<column>.max`, with the message `the lattice of min
-(…) and max (…) at scale=… holds … values, above 2**53` and the fix `change max`. A narrow range
-keeps full precision: `min` 9999999999999998 and `max` 9999999999999999 at `scale` 2 give
-`DecimalType(18, 2)`.
+On Spark, a `decimal` column can hold at most 2**53 different values. Count them as
+`(max − min) × 10**scale + 1`. A larger range is refused with `out_of_domain` at `<column>.max`: change `max`.
+
+The limit is on how many values there are, not on how large they are. `min` 9999999999999998 and `max`
+9999999999999999 at `scale` 2 give `DecimalType(18, 2)`.
 
 ```python
 from rand_engine.validators.exceptions import SpecValidationError

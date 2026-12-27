@@ -180,6 +180,9 @@ for it:
 ```python
 from io import BytesIO
 
+import pandas as pd
+from rand_engine import DataGenerator
+
 
 def upload(client, bucket, key, spec, rows):
     buffer = BytesIO()
@@ -207,7 +210,9 @@ Python's own `sqlite3` is enough. Load a whole frame with `to_sql`, or insert re
 import sqlite3
 from itertools import islice
 
-db = sqlite3.connect("shop.db")
+from rand_engine import DataGenerator
+
+db = sqlite3.connect(":memory:")  # or a file path, to keep the data
 
 orders = DataGenerator({
     "order_id": {"method": "pk", "start": 1},

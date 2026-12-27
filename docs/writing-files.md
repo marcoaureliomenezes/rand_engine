@@ -34,7 +34,7 @@ assert len(os.listdir("out/clients_json")) == 4
 | Format | Options |
 |---|---|
 | `csv` | `sep` (delimiter, default `,`); `compression`: `gzip`, `bz2`, `xz`, `zip`; `index`: only `False` (Arrow writes no index) |
-| `parquet` | `compression`: `snappy` (default), `gzip`, `zstd`, `brotli`, `lz4` |
+| `parquet` | `compression`: `snappy` (default), `gzip`, `zstd`, `brotli`, `lz4`, in any case |
 | `json` | `force_ascii`, `compression` (`gzip`, `bz2`, `xz`, `zip`); `orient`: only `"records"` |
 | `sqlite` | `table` (required, non-empty table name); `overwrite` or `append`; no file batching or file-format options |
 | `write` (batch) | `numFiles` (default 1); `maxRowsPerBatch` (positive int; rows generated and written per batch; it replaces the [memory budget](#memory-budget-and-chunks)'s chunks) |
@@ -54,7 +54,8 @@ assert len(os.listdir("out/clients_json")) == 4
 
 - If a timestamp batch holds a fraction of a second, every row of that batch gets six fraction digits
   (`2024-01-02T03:04:05.000000Z`). A batch is one `maxRowsPerBatch` chunk, one budget chunk, or the whole file.
-- Other types are written as they are, a decimal of precision above 18 included. `parquet` keeps the native types.
+- Other types are written as they are. A decimal of precision above 18 is written by `csv` and `json`; `sqlite`
+  refuses it. `parquet` keeps the native types.
 - Three refusals, each a `RandEngineError` raised before anything is written or deleted:
   - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
   - a batch destination of the wrong shape: a `numFiles` folder onto a regular file gives `destination '<path>' is a file, not a folder`, and a single file onto a folder gives `destination '<path>' is a folder, not a file`;
@@ -84,14 +85,11 @@ Above the budget, these can differ from `max_memory=None`:
 - Parquet holds one row group per chunk.
 - `zipf`, and `compose` with two or more random parts, can give other values than `get_df` with the same seed.
 - A `transformers()` function gets one chunk per call.
-- A datetime column made by `apply` or a transformer takes the text form its chunk's values need: in
-  `stream_dict` (a date alone when all are midnight, as already happens between microbatches), and in CSV
-  for a time-zoned one (a fraction of a second only in the chunks that have one).
-- A library `timestamp` column does the same when a transformer adds a fraction of a second: it takes its
+- A column made by `apply` or `transformers()` takes its type chunk by chunk. If it holds nulls or datetimes, it
+  can be written, or yielded by `stream_dict`, with other text than with `max_memory=None`, or be refused with
+  `RandEngineError`. Pass `max_memory=None` to avoid both.
+- A library `timestamp` column does this too when a transformer adds a fraction of a second: it takes its
   chunk's text form, as the [writer contract](#writer-contract) says.
-- A column from `apply` changes its text when its nulls are `None` in one chunk and it holds only `pd.NA` in a
-  later one. Integers then gain `.0` in JSON, SQLite and `stream_dict`. Time-zoned datetimes change form in CSV
-  and turn to text in `stream_dict`. Return one null marker, or use `max_memory=None`.
 
 Each chunk is typed by its own values, so a column whose second type is very rare (fewer than about ten
 values per chunk) can be refused with `RandEngineError`; `max_memory=None` judges the whole column.
@@ -185,8 +183,13 @@ else:
 `trigger(interval)` only configures the pause after each write and returns the stream writer.
 `start(path)` writes one microbatch of `size` rows to `path/part-<uuid>.<ext>`, sleeps the
 configured number of seconds and repeats until `timeout` seconds have passed. A relative `path`, a
-bare name included, is a folder under the current directory. `mode("overwrite")`
-(the default) first removes the `part-<uuid>.<ext>` and `part_<id>.<ext>` files already in the folder, the batch writer's parts included; other entries stay.
+bare name included, is a folder under the current directory.
+
+`mode("overwrite")` (the default) replaces the `part-<uuid>.<ext>` and `part_<id>.<ext>` files already in the
+folder, the batch writer's parts included; other entries stay. The old parts are removed only after the first new
+part is written, so a first write that fails leaves them in place. That first write needs disk room for both,
+and a reader can briefly see both.
+
 `start` blocks until the timeout.
 
 ```python

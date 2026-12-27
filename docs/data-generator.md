@@ -23,7 +23,7 @@ assert df["age"].between(18, 80).all()
 
 | Call | Does |
 |---|---|
-| `DataGenerator(spec, seed=None, max_memory="1GB")` | validates the spec and generates one row of each column at once (`SpecValidationError`); owns one `np.random.default_rng(seed)`; `max_memory` is the [memory budget](#memory-budget) |
+| `DataGenerator(spec, seed=None, max_memory="1GB")` | validates the spec and generates one row of each column at once (`SpecValidationError`); `seed` fixes the [output](#seeds); `max_memory` is the [memory budget](#memory-budget) |
 | `.size(n)` | rows per `get_df`, total rows in one batch `write`, or rows per stream microbatch; `n` may be a callable returning an int |
 | `.transformers([f, ...])` | functions `DataFrame -> DataFrame`, applied in order after generation |
 | `.get_df()` | one DataFrame of `size` rows |
@@ -34,8 +34,8 @@ Calling `get_df` without `.size` raises `RandEngineError`; so does a size, or a 
 
 ## Seeds
 
-A seed fixes the output: the same spec, seed and size give the same frame. Each generator owns
-its own `numpy.random.Generator` (PCG64), so generators never share or reset NumPy's global state.
+A seed fixes the output: the same spec, seed and size give the same frame. Each column draws from
+its own `numpy.random.Generator` (PCG64) streams, so generators never share or reset NumPy's global state.
 Calls on one generator continue its sequence; they do not repeat it.
 
 ```python

@@ -19,7 +19,7 @@ nav:
       - Data generator: data-generator.md
       - Spark generator: spark-generator.md
       - Writing files: writing-files.md
-      - Constraints: keys.md
+      - Keys: keys.md
       - Recipes: recipes.md
       - Gallery: gallery.md
   - Reference:

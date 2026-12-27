@@ -175,14 +175,11 @@ These change a result without an error:
   5 to 10 per second and now gives 5. Use `.size(1).stream_dict(1, 10)` for the old pace.
 - **`zipf` and `compose` above the [memory budget](writing-files.md#memory-budget-and-chunks).** Written
   or streamed values can differ from `get_df`. Pass `max_memory=None` if they must match.
-- **Datetimes made by `apply` or a transformer, above the budget.** In `stream_dict`, and in CSV for a
-  time-zoned one, their text can [differ from chunk to chunk](writing-files.md#memory-budget-and-chunks).
+- **Nulls and datetimes made by `apply` or `transformers()`, above the budget.** Each chunk is typed by its own
+  values, so they can be [written with other text](writing-files.md#memory-budget-and-chunks) than with no chunking.
   Pass `max_memory=None`.
 - **A fraction of a second added to a library `timestamp` column, above the budget.** When a transformer adds one,
   only the chunks that hold it are written with six fraction digits. Pass `max_memory=None`.
-- **An `apply` that returns both `None` and `pd.NA`, above the budget.** When the nulls of one chunk are `None` and
-  a later chunk holds only `pd.NA`, [integers and time-zoned datetimes are written with other text](writing-files.md#memory-budget-and-chunks).
-  Return one null marker, or pass `max_memory=None`.
 
 These raise an error:
 
@@ -201,6 +198,7 @@ These raise an error:
 - **`FileWriterError`** is gone. Catch `RandEngineError`.
 - **`SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`,
   `microbatch_def`, `file_def`, `write_format`, `write_mode` and `write_options`** are private now. Remove any use.
+- **The writers' `schema_def` and `writer_method`** are gone. Remove any use.
 
 A `from_schema` `decimal` or time-zoned timestamp field, refused before, now generates. A decimal takes
 its precision from its bounds: a `decimal128(10, 2)` field gives `decimal128(6, 2)`.
