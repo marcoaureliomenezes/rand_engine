@@ -14,7 +14,7 @@ import numpy as np
 from rand_engine.core._np_core import DATE_DIRECTIVES, _parse_date_bound, decimal_type, float_decimals_supported, float_lattice_bounds
 from rand_engine.core._spark_core import spark_pool_column
 from rand_engine.validators.catalog import (
-    BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
+    BOTH, COLUMN_KEYS, COLUMN_PARAMS, METHOD_CATALOG, NO_MODIFIERS, NUMBER, RENAMED_KEYS, RENAMED_METHODS, RENAMED_PARAMS, is_declared_scalar,
 )
 
 CODES = (
@@ -41,7 +41,7 @@ def _type_ok(value, expected):
 
 
 def _type_name(expected):
-    return "/".join(t.__name__ for t in (expected if isinstance(expected, tuple) else (expected,)))
+    return "scalar" if expected is object else "/".join(t.__name__ for t in (expected if isinstance(expected, tuple) else (expected,)))
 
 
 def _known(method, top):
@@ -105,7 +105,8 @@ def _missing(node, method, path, add, top):
 def _types(node, method, path, add, top):
     for p in (*method.params, *(COLUMN_PARAMS if top else ())):
         if p.name in node and not _type_ok(node[p.name], p.type):
-            add(f"{path}.{p.name}", "wrong_type", f"expected {_type_name(p.type)}", f"give {p.name} a {_type_name(p.type)}")
+            kind = _type_name(p.type)
+            add(f"{path}.{p.name}", "wrong_type", f"expected {kind}", f"give {p.name} {'an' if kind.startswith('i') else 'a'} {kind}")
 
 
 def _apply(node, method, path, add, top):
@@ -225,7 +226,9 @@ def _date_bounds(node, method, path, add):
         try:
             d = _parse_date_bound(a[name], a["date_format"])
         except ValueError:
-            _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r} nor as '%Y-%m-%d'")
+            _bad(add, path, name, f"{a[name]!r} does not parse under date_format {a['date_format']!r}",
+                 fix=f"write {name} in that format or set date_format" if "%" in a["date_format"]
+                 else "set date_format to the format of your dates, such as '%d/%m/%Y'")
         else:
             if d.tzinfo:
                 _bad(add, path, name, f"{a[name]!r} must not carry a timezone")
@@ -270,6 +273,18 @@ def _nested_problem(values, where):
         return "out_of_domain", "holds a list or tuple as a value", f"use single values, not lists or tuples, {where}"
 
 
+def _one_type_fix(values, method):
+    """The change that leaves the pool holding one type, None pointed at null_rate where `method` takes it; None for an empty pool."""
+    types = {type(v) for v in values}
+    if types == {int, float}:
+        return "write every value as a float"
+    if not types:
+        return None
+    if type(None) not in types:
+        return "write every value as one type"
+    return "write every value as one type, " + ("without None" if "null_rate" in method.refuses else "and get missing values from null_rate, not None")
+
+
 def _pool_one_type(node, method, path, add):
     values = node.get("values")
     if not isinstance(values, list):
@@ -277,7 +292,7 @@ def _pool_one_type(node, method, path, add):
     if problem := _nested_problem(values, "in values"):
         _bad(add, path, "values", problem[1], problem[0], problem[2])
     elif why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}":
-        _bad(add, path, "values", why)
+        _bad(add, path, "values", why, fix=_one_type_fix(values, method))
 
 
 def _weights(node, method, path, add):
@@ -357,7 +372,7 @@ def _compose_rules(node, method, path, add):
             if sub.kind != "ordinary" or "numpy" not in sub.engines:
                 add(f"{where}.method", "unknown_method", f"{part['method']} cannot be a part", "use an ordinary NumPy method")
             else:
-                walk(part, where, add, top=False)
+                walk(part, where, add, top=False, method=replace(sub, refuses=NO_MODIFIERS))
 
 
 def _isint(v):
@@ -575,7 +590,7 @@ def check(spec, engine, parents=None):
     if not isinstance(spec, dict):
         recorder(out, None)("", "not_a_dict", "spec: expected a dict of columns", "pass {column: {method: ...}}")
     elif not spec:
-        recorder(out, None)("", "empty_spec", "spec: no columns", "add at least one column")
+        recorder(out, None)("", "empty_spec", "no columns", "add at least one column")
     streams, names = {}, {}
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         if not isinstance(column, (str, int)) or isinstance(column, bool):
