@@ -13,6 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 RENAMED = {"1_DATA_GENERATOR": "data-generator", "2_SPARK_GENERATOR": "spark-generator", "3_WRITING_FILES": "writing-files",
            "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes", "comparison": "why",
            "BENCHMARKS": "benchmark"}
+# head tags that give a shared link a title and a description; the site has no card image
+SHARE_CARD = """{% extends "base.html" %}
+{% block extrahead %}
+{% if page and page.meta %}
+  <meta property="og:title" content="{{ (page.meta.title or page.title) | striptags }}">
+  <meta property="og:description" content="{{ page.meta.description or config.site_description }}">
+  <meta name="twitter:card" content="summary">
+{% endif %}
+{% endblock %}
+"""
 
 
 def tracked_files() -> list[Path]:
@@ -46,6 +56,9 @@ def prepare(output: Path) -> None:
   public_root = output / "public"
   copy_input(input_root)
   write_text(input_root / "docs" / "index.md", (input_root / "README.md").read_text(encoding="utf-8"))
+  write_text(input_root / "overrides" / "main.html", SHARE_CARD)
+  with (input_root / "mkdocs.yml").open("a", encoding="utf-8") as config:
+    config.write("theme:\n  custom_dir: overrides\n")
 
   shutil.copytree(input_root / "docs", public_root / "docs")
   for old, new in RENAMED.items():
