@@ -56,11 +56,6 @@ ZIPF_TABLE = 1000  # the table covers k <= 1000 and the exact tail sampler cover
 _INT64_TOP = 9223372036854774784.0  # largest float64 below 2**63
 
 
-def poisson_lam_supported(lam: int | float) -> bool:
-  """Whether the alias table stays small: lam is at most POISSON_LAM_MAX."""
-  return lam <= POISSON_LAM_MAX
-
-
 def _alias_draw(weights: np.ndarray, size: int, rng: np.random.Generator) -> np.ndarray:
   """Walker/Vose alias draw of bucket indexes proportional to weights."""
   n = len(weights)
@@ -195,7 +190,7 @@ class NPCore:
     
   @classmethod
   def gen_booleans(cls, size: int, true_prob=0.5, *, rng: np.random.Generator) -> np.ndarray:
-    return rng.choice([True, False], size, p=[true_prob, 1 - true_prob])
+    return rng.random(size) < true_prob
   
 
   @classmethod
@@ -319,12 +314,3 @@ class NPCore:
     tokens = [{"%f": "000000"}.get(t, t) for t in DATE_SPLIT.split(date_format) if t]
     if size == 0 or not tokens: return pa.array([""] * size, pa.string())
     return _format_dates(ts, tokens)
-
-if __name__ == "__main__":
-  
-  # test gen_dates
-  import time
-  start_time = time.time()
-  dates = NPCore.gen_dates(10**7, "2020-01-01", "2024-12-31", "%Y-%m-%d", rng=np.random.default_rng())
-  #print(f"Generated dates: {dates}")
-  print(f"Execution time: {time.time() - start_time} seconds")

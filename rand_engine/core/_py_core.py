@@ -98,26 +98,3 @@ METHODS = {
 #     }
 #     result = DistinctsUtils.handle_distincts_lvl_5(distincts, sep=";")
 #     assert result == ['PF;premium;platinum', 'PF;premium;black, gold', 'PF;standard;simples', 'PJ;premium;platinum', 'PJ;premium;black, gold', 'PJ;standard;simples']
-
-
-if __name__ == "__main__":
-  pass
-
-  # @classmethod
-  # def gen_timestamps(cls, size: int, start: str, end: str, format: str) -> np.ndarray:
-  #   """
-  #   This method generates an array of random timestamps.
-  #   :param size: int: Number of elements to be generated.
-  #   :param start: str: Start date of the generated timestamps.
-  #   :param end: str: End date of the generated timestamps.
-  #   :param format: str: Format of the input dates.
-  #   :return: np.ndarray: Array of random timestamps."""
-  #   date_array = cls.gen_unix_timestamps(size, start, end, format).astype('datetime64[s]')
-  #   return date_array
-  
-  
-  # @classmethod
-  # def gen_datetimes(cls, size: int, start: str, end: str, format_in: str, format_out: str):
-  #   timestamp_array = cls.gen_unix_timestamps(size, start, end, format_in)
-  #   vectorized_func = np.vectorize(lambda x: dt.fromtimestamp(x).strftime(format_out))
-  #   return vectorized_func(timestamp_array)
