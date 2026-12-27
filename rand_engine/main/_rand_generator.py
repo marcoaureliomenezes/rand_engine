@@ -64,9 +64,10 @@ class RandGenerator:
 
 
   def apply_embedded_transformers(self, df):
-    cols_with_transformers = {key: value["apply"] for key, value in self.random_spec.items() if value.get("apply")}
-    for col, transformers in cols_with_transformers.items():
-      for i, transformer in enumerate(transformers):
+    for key, config in self.random_spec.items():
+      names = config.get("cols") or [key]
+      col = key if key in names else names[0]
+      for i, transformer in enumerate(config.get("apply") or ()):
         try:
           df[col] = df[col].astype(object).apply(transformer)
         except Exception as e:
