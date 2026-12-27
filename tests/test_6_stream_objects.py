@@ -434,20 +434,23 @@ def test_stream_dict_gives_a_transformer_made_column_one_value_type_across_micro
 
 
 def test_stream_dict_arrow_text_is_str_or_none_and_arrow_lists_stay_python_lists():
+  """In a microbatch large enough for the text cast; a view of text streams too."""
   import pyarrow as pa
 
   def arrow(values, kind):
-    return pd.array(pa.array(values, kind), dtype=pd.ArrowDtype(kind))
+    return pd.array(pa.array(values * 250, kind), dtype=pd.ArrowDtype(kind))
 
-  records = _first_record(lambda df: pd.DataFrame({
+  stream = _stream_for_frame(lambda df: pd.DataFrame({
     "text": arrow(["a", None], pa.string()),
+    "view": arrow(["v", "w"], pa.string_view()),
     "tags": arrow([["x", None], []], pa.list_(pa.string())),
     "seen": arrow([[1704164645000000], []], pa.list_(pa.timestamp("us"))),
-  }, index=df.index))
+  }, index=df.index), size=500)
+  records = list(islice(stream, 2))
 
-  values = [(r["text"], r["tags"], r["seen"]) for r in records]
-  assert values == [("a", ["x", None], [dt(2024, 1, 2, 3, 4, 5)]), (None, [], [])]
-  assert [type(value) for value in values[0]] == [str, list, list]
+  values = [(r["text"], r["view"], r["tags"], r["seen"]) for r in records]
+  assert values == [("a", "v", ["x", None], [dt(2024, 1, 2, 3, 4, 5)]), (None, "w", [], [])]
+  assert [type(value) for value in values[0]] == [str, str, list, list]
 
 
 def _budget_records(value, count, max_memory):
