@@ -1,6 +1,6 @@
 # Job 2 — refusals that say what to change, and the schema
 
-Wave 1. FR109 (not the KB text, Job 1's). One agent, `wt-main`. RED first. Bugs `refusal-texts-mislead`, `schema-accepts-refused-values`: `test(<id>)`, then `fix(bugs): <id> — <cause>`. D109.1, D109.3, D109.7, D109.8 are `test(J2.Tn)` and `feat(J2.Tn)`.
+Wave 1. FR109 (not the KB text, Job 1's). One agent, `wt-main`. RED first. Bugs `refusal-texts-mislead`, `schema-accepts-refused-values`: `test(<id>)`, then `refactor(bugs): <id> — REBUILD <unit>` (E17: each `caused_by` is a task). D109.1, D109.3, D109.7, D109.8 are `test(J2.Tn)` and `feat(J2.Tn)`.
 
 | task | who | AC | `W:` | outcome | waits on |
 |---|---|---|---|---|---|
@@ -8,8 +8,12 @@ Wave 1. FR109 (not the KB text, Job 1's). One agent, `wt-main`. RED first. Bugs 
 | J2.T2 | sr | AC109.2 | `tests/test_1_spec_validator.py` | RED schema refusals (`test_docs.py` is Job 4's) | J2.T1 |
 | J2.T3 | sr | AC109.1, AC109.3 | `rand_engine/validators/spec_validator.py` | D109.1 to D109.5 | J2.T1 |
 | J2.T4 | sr | AC109.2, AC109.4 | `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `docs/methods.md` | D109.6, D109.7, D109.8 | J2.T2, J2.T3 |
+| J2.T5 | sr | AC109.2 | `tests/test_1_spec_validator.py`, `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `rand_engine/validators/spec_validator.py` | the schema is never stricter than the library (E15); a mixed pool says to write one type | J2.T4 |
+| J2.T6 | sr | AC109.1 | `tests/test_1_spec_validator.py`, `rand_engine/validators/spec_validator.py` | `check()` answers any value with records, never with another exception | J2.T3 |
 
 ## Tests
+
+- E16: the pools of the three map methods take lists and tuples; D109.3 refuses them only in `choice`, `weighted_choice` and those inside `compose`.
 
 - Row 3: `anomaly_values_alone` leaves `f1_corpus_right.py`; a wrong row gives `missing_param` at `anomaly_rate`. Keep a right row with `anomaly_rate: 0`.
 - Row 4: `give min an int`. Row 5: NumPy `check` now yields `("out_of_domain", "c", "c.values")` and `DataGenerator` raises that code; the Spark assert stays. Row 6 is Job 1's.
