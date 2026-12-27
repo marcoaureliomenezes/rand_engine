@@ -138,7 +138,7 @@ and rates are positive. Eligibility is inclusive: a parent born at the child's e
 selected. A child with zero eligible parents raises `RandEngineError` naming the FK column.
 
 ```python
-from rand_engine.validators.exceptions import RandEngineError
+from rand_engine import RandEngineError
 
 event_time_born_before = {
     "parent_start": 0,
@@ -231,7 +231,7 @@ Slugs: `test-data`, `lake`, `kafka`, `databricks`, `faker`. `get-started` refuse
 `DataGenerator` and `SparkGenerator` validate the spec on construction. `SpecValidationError` (a `RandEngineError`) collects every problem at once, one line per record: `<code> at <path>: <message> Fix: <fix>`, where the `Fix:` part is left out when a record has no fix. Read the whole message and fix all items before retrying.
 
 ```python
-from rand_engine.validators.exceptions import SpecValidationError
+from rand_engine import SpecValidationError
 
 try:
     DataGenerator({"age": {"method": "integer", "min": 0}})

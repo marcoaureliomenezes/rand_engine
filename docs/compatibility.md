@@ -151,7 +151,7 @@ The seed contract changes once in 1.0:
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
 `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `date`, `timestamp`, `decimal`, `exponential`, `lognormal`,
-`constant` and `uuid4`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
+`constant`, `uuid4`, `poisson`, `choice_map`, `weighted_choice_map` and `choice_levels`, and for a column with `null_rate` and `anomaly_rate`. Ten `get_df` calls
 of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
 and files written with `maxRowsPerBatch` read back equal to `get_df` in values. The guarantee does not cover
 `zipf`, or `compose` with two or more random parts.

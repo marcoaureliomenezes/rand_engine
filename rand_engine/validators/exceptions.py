@@ -23,7 +23,7 @@ class RandEngineError(Exception):
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> from rand_engine.validators.exceptions import RandEngineError
+    >>> from rand_engine import RandEngineError
     >>> try:
     ...     DataGenerator({"age": {"method": "integer", "min": 1, "max": 9}}).get_df()
     ... except RandEngineError as error:
@@ -48,7 +48,7 @@ class SpecValidationError(RandEngineError):
     Examples
     --------
     >>> from rand_engine import DataGenerator
-    >>> from rand_engine.validators.exceptions import SpecValidationError
+    >>> from rand_engine import SpecValidationError
     >>> try:
     ...     DataGenerator({"age": {"method": "invalid"}})
     ... except SpecValidationError as error:
