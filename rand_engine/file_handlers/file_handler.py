@@ -166,12 +166,15 @@ def _arrow_table(df: PDDataFrame) -> pa.Table:
     for _name, column in df.items():
       _judged(column)
     return pa.Table.from_pandas(df, preserve_index=False)
-  except (pa.ArrowInvalid, pa.ArrowTypeError):
+  except (pa.ArrowInvalid, TypeError, NotImplementedError):
     for column in df.columns:
       try:
         pa.array(_judged(df[column]), from_pandas=True)
       except (pa.ArrowInvalid, pa.ArrowTypeError) as error:
         raise RandEngineError(f"column '{column}' mixes types; Arrow cannot write it") from error
+      except (TypeError, NotImplementedError) as error:
+        raise RandEngineError(f"column '{column}' holds values Arrow cannot write: {error}",
+                              fix="convert the column in a transformer with astype(str), or astype('datetime64[s]') for np.datetime64") from error
     raise
 
 
