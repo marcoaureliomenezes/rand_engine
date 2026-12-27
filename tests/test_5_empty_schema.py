@@ -521,4 +521,4 @@ def test_an_empty_save_names_an_integer_column_as_its_rows_would(tmp_path, forma
     spec = {1: {"method": "integer", "min": 0, "max": 9}}
     DataGenerator(spec).size(0).write.format(format_type).save(str(tmp_path / "out"))
     DataGenerator(spec).size(0).write.format("parquet").save(str(tmp_path / "typed"))
-    assert pq.read_schema(tmp_path / "typed").names == ["1"]
+    assert pq.read_schema(tmp_path / "typed.parquet").names == ["1"]
