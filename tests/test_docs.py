@@ -1089,7 +1089,8 @@ def test_docs_preparation_gives_every_page_a_share_card(tmp_path):
   assert set(re.findall(r'(?:property|name)="((?:og|twitter):\w+)"', head)) == {"og:title", "og:description", "twitter:card"}
   # the home page is the README, without front matter: its `page.meta` is empty and still gets the tags
   assert "{% if page and page.meta is defined %}" in head
-  assert len(re.findall(r'content="\{\{[^}]* \| e \}\}"', head)) == 2  # a double quote ends no attribute
+  # a double quote ends no attribute; `|` binds tighter than `or`, so the whole value is in parentheses
+  assert len(re.findall(r'content="\{\{ \([^{}]*\)(?: \| striptags)? \| e \}\}"', head)) == 2
 
 
 def test_context7_json_scopes_the_indexed_folders():
