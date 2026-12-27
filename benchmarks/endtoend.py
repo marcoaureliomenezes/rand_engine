@@ -458,10 +458,13 @@ def render(data: dict) -> dict[str, str]:
     "of row numbers, inside the timed part, and runs with `preserve_insertion_order` off: the query then spreads over "
     "its threads. In the records test one Python thread reads the rows, so more threads help little.", "",
     "`—` means no limit was set. rand-engine's 1GB is its default: it writes a larger table in chunks.", "",
-    "The two charts compare the tools at 10,000,000 rows. Their figures are in the tables below.", "",
-    "![Rows per microsecond of each tool at 10,000,000 rows, by output](bench-rows-per-us.svg)", "",
-    "![Peak memory in MB of each tool at 10,000,000 rows, by output](bench-peak-memory.svg)", "",
   ]
+  if at_10m:
+    page += [
+      "The two charts compare the tools at 10,000,000 rows. Their figures are in the tables below.", "",
+      "![Rows per microsecond of each tool at 10,000,000 rows, by output](bench-rows-per-us.svg)", "",
+      "![Peak memory in MB of each tool at 10,000,000 rows, by output](bench-peak-memory.svg)", "",
+    ]
   for output in OUTPUTS:
     mine = [c for c in cells if c["output"] == output]
     measured = sorted((c for c in mine if c["samples"]), key=lambda c: (c["rows"], list(LABELS).index(c["tool"])))
@@ -474,14 +477,17 @@ def render(data: dict) -> dict[str, str]:
     gaps = [f"- {LABELS.get(c['tool'], c['tool'])}, {c['rows']:,} rows: {c['reason']}" for c in mine if not c["samples"]]
     if gaps:
       page += ["Not measured:", "", *gaps, ""]
+  if data["curve"]:
+    page += [
+      "## Chunk size", "",
+      "`maxRowsPerBatch` is how many rows rand-engine generates and writes at a time; `one frame` is the whole table "
+      "at once. Here rand-engine writes 10,000,000 rows to Parquet. The tables above set no chunk size: rand-engine "
+      "picks one from its memory limit.", "",
+      "![Rows per microsecond of rand-engine by chunk size](bench-chunk-curve.svg)", "",
+      *_table("maxRowsPerBatch", [_row(chunk_name(c["chunk_rows"]), c) for c in curve]),
+      *[f"- {chunk_name(c['chunk_rows'])}: {c['reason']}" for c in data["curve"] if not c["samples"]], "",
+    ]
   page += [
-    "## Chunk size", "",
-    "`maxRowsPerBatch` is how many rows rand-engine generates and writes at a time; `one frame` is the whole table "
-    "at once. Here rand-engine writes 10,000,000 rows to Parquet. The tables above set no chunk size: rand-engine "
-    "picks one from its memory limit.", "",
-    "![Rows per microsecond of rand-engine by chunk size](bench-chunk-curve.svg)", "",
-    *_table("maxRowsPerBatch", [_row(chunk_name(c["chunk_rows"]), c) for c in curve]),
-    *[f"- {chunk_name(c['chunk_rows'])}: {c['reason']}" for c in data["curve"] if not c["samples"]], "",
     "## Raw data", "",
     "- [benchmark.json](benchmark.json): every run of every cell on this page.",
     f"- [Internal speed record]({REPOSITORY}/benchmarks/record/BENCHMARKS.md): rand-engine against its own "
