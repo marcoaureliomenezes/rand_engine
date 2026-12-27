@@ -22,7 +22,6 @@ from rand_engine.validators.spec_validator import check, recorder, stream_key
 # The rows of a stream microbatch from which casting its text columns costs less than it saves in ``to_dict``.
 TEXT_CAST_ROWS = 300
 ARROW_TEXT = (pd.ArrowDtype(pa.string()), pd.ArrowDtype(pa.large_string()))
-ARROW_LISTS = (pa.types.is_list, pa.types.is_large_list, pa.types.is_fixed_size_list)
 
 
 class DataGenerator:
@@ -424,13 +423,7 @@ class DataGenerator:
       step, check = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1), chunk_check()
       for start in range(0, size, step):
         df_data_microbatch = check(batch(min(step, size - start), offset + start))
-        # The handler's null mask turns an Arrow list into NumPy arrays: it gets Python lists, on a copy of the transformer's frame.
-        frame = _native_as_text(df_data_microbatch).copy(deep=False)
-        for index, dtype in enumerate(frame.dtypes):
-          if isinstance(dtype, pd.ArrowDtype) and any(is_list(dtype.pyarrow_dtype) for is_list in ARROW_LISTS):
-            values = frame.iloc[:, index].array.__arrow_array__().to_pylist()
-            frame.isetitem(index, pd.Series(values, index=frame.index, dtype=object))
-        df_data_parsed = StreamHandler.convert_dt_to_str(frame)
+        df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
         # ``to_dict`` reads Arrow text one value at a time, an object column at once. Only text: a list would become an array.
         if len(df_data_parsed) >= TEXT_CAST_ROWS:
           for index, dtype in enumerate(df_data_parsed.dtypes):
