@@ -1,10 +1,12 @@
 
 import binascii
+from itertools import chain
 import math
 import re
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+from pandas.api.types import infer_dtype
 
 from typing import List, Any, Dict
 from datetime import datetime as dt, timedelta
@@ -40,6 +42,30 @@ def float_lattice_bounds(min: int | float, max: int | float, decimals: int) -> t
   low, high = (int(x.scaleb(decimals, Context(prec=400)).to_integral_value(r)) for x, r in ((low, ROUND_CEILING), (high, ROUND_FLOOR)))
   if low > high: raise ValueError(f"no multiple of 10**{-decimals} between min ({min}) and max ({max})")
   return low, high, width_beyond_double(high - low + 1) or low < -2 ** 63 or high >= 2 ** 63
+
+
+# the kinds `infer_dtype` gives a collection that cannot hold np.datetime64
+_NO_DATETIME64 = ("string", "bytes", "integer", "floating", "boolean", "decimal", "date")
+
+
+def arrow_safe(values):
+  """
+  Return ``values``; raise ``pa.ArrowTypeError`` when one field of them, nested lists, tuples, sets, arrays and dicts included,
+  holds ``np.datetime64`` beside another NumPy scalar type: ``pa.array`` ends the process on such a mix.
+  """
+  if infer_dtype(values, skipna=False) in _NO_DATETIME64: return values  # one pass in C: a column of one type pays no walk
+  kinds = set(map(type, values))
+  if np.datetime64 in kinds and any(issubclass(kind, np.generic) and kind is not np.datetime64 for kind in kinds):
+    raise pa.ArrowTypeError("np.datetime64 mixed with another NumPy type")
+  if any(issubclass(kind, dict) for kind in kinds):
+    dicts = [value for value in values if isinstance(value, dict)]
+    for key in set().union(*dicts): arrow_safe([value[key] for value in dicts if key in value])
+  if any(issubclass(kind, (list, tuple, set, np.ndarray)) for kind in kinds):
+    # an array of one dtype holds one type, so its first value stands for it
+    plain = kinds <= {list, tuple}
+    arrow_safe(list(chain.from_iterable(values if plain else (value if not isinstance(value, np.ndarray) or value.dtype == object else value[:1]
+                                        for value in values if isinstance(value, (list, tuple, set)) or isinstance(value, np.ndarray) and value.ndim))))
+  return values
 
 
 def decimal_type(min: int | float, max: int | float, scale: int) -> tuple[int, int]:

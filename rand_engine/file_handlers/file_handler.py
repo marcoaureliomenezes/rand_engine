@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 from pandas import ArrowDtype, DataFrame as PDDataFrame, DatetimeTZDtype
 from pandas.arrays import ArrowExtensionArray
 
-from rand_engine.core._np_core import native_text
+from rand_engine.core._np_core import arrow_safe, native_text
 from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
 
@@ -157,13 +157,19 @@ def _documented(format: str, write_options: dict, accepted: tuple) -> None:
       raise RandEngineError(message.format(**texts), fix=fix.format(**texts))
 
 
+def _judged(column):
+  return arrow_safe(column) if column.dtype == object else column
+
+
 def _arrow_table(df: PDDataFrame) -> pa.Table:
   try:
+    for _name, column in df.items():
+      _judged(column)
     return pa.Table.from_pandas(df, preserve_index=False)
   except (pa.ArrowInvalid, pa.ArrowTypeError):
     for column in df.columns:
       try:
-        pa.array(df[column], from_pandas=True)
+        pa.array(_judged(df[column]), from_pandas=True)
       except (pa.ArrowInvalid, pa.ArrowTypeError) as error:
         raise RandEngineError(f"column '{column}' mixes types; Arrow cannot write it") from error
     raise

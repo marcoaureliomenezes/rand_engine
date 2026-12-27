@@ -10,7 +10,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.core._keys import Keys
-from rand_engine.core._np_core import POISSON_LAM_MAX, NPCore, decimal_type
+from rand_engine.core._np_core import POISSON_LAM_MAX, NPCore, arrow_safe, decimal_type
 from rand_engine.core._py_core import PyCore
 
 COLUMN_KEYS = ("method", "cols", "apply", "null_rate", "anomaly_rate", "anomaly_values")
@@ -95,32 +95,36 @@ def _decimal_out(column):
     return (pa.decimal128(*decimal_type(column["min"], column["max"], column.get("scale", _p(NPCore.gen_decimal, "scale", int).default))),)
 
 
+def _type_of(values):
+    return pa.array(arrow_safe(values), from_pandas=True).type
+
+
 def _pool_out(column):
-    return (pa.array(column["values"], from_pandas=True).type,)
+    return (_type_of(column["values"]),)
 
 
 def _weights_out(column):
-    return (pa.array(list(column["weights"]), from_pandas=True).type,)
+    return (_type_of(list(column["weights"])),)
 
 
 def _constant_out(column):
-    return (pa.string() if isinstance(column["value"], str) else pa.Array.from_pandas(pd.Series([column["value"]])).type,)
+    return (pa.string() if isinstance(column["value"], str) else pa.Array.from_pandas(pd.Series(arrow_safe([column["value"]]))).type,)
 
 
 def _map_out(column):
     pools = column["map"]
-    return pa.array(list(pools), from_pandas=True).type, pa.array([v for pool in pools.values() for v in pool], from_pandas=True).type
+    return _type_of(list(pools)), _type_of([v for pool in pools.values() for v in pool])
 
 
 def _weighted_map_out(column):
     pools = column["map"]
-    return pa.array(list(pools), from_pandas=True).type, pa.array([v[0] for pool in pools.values() for v in pool], from_pandas=True).type
+    return _type_of(list(pools)), _type_of([v[0] for pool in pools.values() for v in pool])
 
 
 def _levels_out(column):
     pools = list(column["map"].values())
     levels = [[v for pool in pools for v in pool[i]] for i in range(len(next(iter(pools), ())))]
-    return (pa.array(list(column["map"]), from_pandas=True).type, *(pa.array(level, from_pandas=True).type for level in levels))
+    return (_type_of(list(column["map"])), *map(_type_of, levels))
 
 
 def _key_out(column):
