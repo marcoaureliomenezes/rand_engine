@@ -28,7 +28,7 @@ nav:
       - Returned writers: writing-files.md
       - Errors: errors.md
   - Explanation: explanation.md
-  - Benchmarks: BENCHMARKS.md
+  - Benchmarks: benchmark.md
   - Changelog: changelog.md
   - Roadmap: roadmap.md
   - Contributing: https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md
@@ -44,6 +44,7 @@ plugins:
         4_CONSTRAINTS.md: keys.md
         5_RECIPES.md: recipes.md
         comparison.md: why.md
+        BENCHMARKS.md: benchmark.md
   - mkdocstrings:
       handlers:
         python:

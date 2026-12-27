@@ -9,7 +9,7 @@ A RandSpec is a plain dict: each column names a `method` and its parameters. The
 
 ## NumPy core, Spark supported
 
-`DataGenerator` is Python, NumPy and pandas alone. `SparkGenerator` runs the same idea natively on Spark, but Spark is never the center and never required. For measured speed see [Benchmarks](BENCHMARKS.md).
+`DataGenerator` is Python, NumPy and pandas alone. `SparkGenerator` runs the same idea natively on Spark, but Spark is never the center and never required. For measured speed see [Benchmarks](benchmark.md).
 
 ## Sink-agnostic output
 

@@ -89,5 +89,5 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 
 ## Optional
 
-- [Benchmarks](https://marcoaureliomenezes.github.io/rand_engine/BENCHMARKS/): rows/µs per method and sink, measured in CI
+- [Benchmarks](https://marcoaureliomenezes.github.io/rand_engine/benchmark/): measured end to end against DuckDB, NumPy, Faker and Mimesis
 - [Changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md): release notes and breaking changes
