@@ -1722,6 +1722,11 @@ _UNWRITABLE = {
 
 # the cases where the writer does not know which column failed
 _NO_COLUMN = {("surrogate", "sqlite"), ("bytes-not-utf8", "csv"), ("empty-dicts", "csv"), ("empty-dicts", "parquet"), ("empty-dicts", "start")}
+try:  # a PyArrow that types a uuid.UUID builds the table, and the CSV writer that refuses it knows no column
+  pa.array([uuid.UUID(int=1)])
+  _NO_COLUMN.add(("uuid", "csv"))
+except pa.ArrowException:
+  pass
 _WORDS = "turn the values into text that UTF-8 can encode, in a transformers() function"
 _AS_TEXT = "df['c'] = df['c'].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
 
