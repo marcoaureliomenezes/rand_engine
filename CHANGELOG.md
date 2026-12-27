@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
 - `mode("append")` onto a damaged compressed or Parquet file raises `RandEngineError` and leaves the file as it was.
 - `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.
-- A column value that a writer cannot write, such as one a `transformers()` function put there, raises `RandEngineError` in every file format. NumPy `datetime64` values mixed with other NumPy values ended the process in CSV and Parquet.
+- A column value that a writer cannot write, such as one a `transformers()` function put there, raises `RandEngineError` in every file format. NumPy `datetime64` values mixed with other NumPy values ended the process in CSV, JSON and Parquet.
 - A file or folder the system refuses to create raises `RandEngineError`.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
