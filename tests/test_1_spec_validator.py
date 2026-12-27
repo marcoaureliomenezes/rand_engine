@@ -857,6 +857,7 @@ ARRAY, SERIES = np.array([1, 2]), pd.Series([1, 2])
     ("spark", {"method": "choice", "values": [range(3)]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "choice", "values": [range(10**30)]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "choice", "values": [ARRAY]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "choice", "values": [bytearray(b"a")]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "choice", "values": [SERIES, "x"]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "choice", "values": [Decimal("sNaN")]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "integer", "min": 0, "max": 9, "int_type": ARRAY}, [("c.int_type", "wrong_type")]),

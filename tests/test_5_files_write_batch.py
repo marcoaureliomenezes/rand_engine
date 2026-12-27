@@ -1758,24 +1758,78 @@ def _refused_appending_another_schema(folder):
   _column_of(["a", "b"]).write.format("parquet").mode("append").save(path)
 
 
+def _append_on_a_disk_that_fills(folder):
+  import resource
+  import signal
+
+  path = str(folder / "out")
+  DataGenerator(PK_SPEC).size(2).write.format("parquet").save(path)
+  limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+  handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+  batches = []
+
+  def fill(df):  # after the first batch no file grows: the block raises, then the footer of the close fails
+    batches.append(len(df))
+    if len(batches) == 2:
+      resource.setrlimit(resource.RLIMIT_FSIZE, (1, limits[1]))
+      raise ValueError("the transformer's own error")
+    return df
+
+  try:
+    DataGenerator(PK_SPEC).size(4).transformers([fill]).write.format("parquet").mode("append").option("maxRowsPerBatch", 2).save(path)
+  finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+    signal.signal(signal.SIGXFSZ, handler)
+
+
+_ERRORS = {"append-on-a-disk-that-fills": ValueError}  # the first error is the one raised
 _REFUSED = {
   "parquet": lambda folder: _write(_column_of([{}, {}]), "parquet", folder),
   "parquet-of-no-rows": lambda folder: DataGenerator({"c": {"method": "choice", "values": [{}]}}).size(0).write.format("parquet").save(str(folder / "out")),
   "csv-of-no-rows": lambda folder: DataGenerator({"c": {"method": "choice", "values": [{"a": 1}]}}).size(0).write.format("csv").save(str(folder / "out")),
   "stream": lambda folder: _write(_column_of([{}, {}]), "start", folder),
   "parquet-append-of-another-schema": _refused_appending_another_schema,
+  "append-on-a-disk-that-fills": _append_on_a_disk_that_fills,
 }
 
 
 @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="the open files of a process are listed under /proc")
 @pytest.mark.parametrize("name", _REFUSED)
 def test_a_refused_write_leaves_no_file_of_the_output_open(tmp_path, name):
-  with pytest.raises(RandEngineError) as error:
+  with pytest.raises(_ERRORS.get(name, RandEngineError)) as error:
     _REFUSED[name](tmp_path)
   # the exception is still held, so nothing it references has been collected
   links = [os.path.join("/proc/self/fd", fd) for fd in os.listdir("/proc/self/fd")]
   held = [target for link in links if os.path.islink(link) and (target := os.readlink(link)).startswith(str(tmp_path.resolve()))]
   assert (error.value.__traceback__ is not None, held) == (True, [])
+
+
+def _home_and_cwd(tmp_path, monkeypatch):
+  home, cwd = tmp_path / "home", tmp_path / "cwd"
+  home.mkdir()
+  (cwd / "~").mkdir(parents=True)
+  monkeypatch.setenv("HOME", str(home))
+  monkeypatch.setenv("USERPROFILE", str(home))
+  monkeypatch.chdir(cwd)
+  return home, cwd / "~"
+
+
+def test_a_parquet_stream_to_a_folder_under_the_home_writes_there(tmp_path, monkeypatch):
+  home, _ = _home_and_cwd(tmp_path, monkeypatch)
+  (home / "out").mkdir()
+  DataGenerator(PK_SPEC).size(2).writeStream.format("parquet").trigger(0.05).option("timeout", 0).start("~/out")
+  assert [len(pd.read_parquet(part)) for part in (home / "out").iterdir()] == [2]
+
+
+def test_an_append_reads_the_parquet_file_it_replaces(tmp_path, monkeypatch):
+  home, literal = _home_and_cwd(tmp_path, monkeypatch)
+  DataGenerator(PK_SPEC).size(5).write.format("parquet").save(str(home / "x.parquet"))
+  DataGenerator(PK_SPEC).size(3).write.format("parquet").save(str(tmp_path / "three.parquet"))
+  (tmp_path / "three.parquet").rename(literal / "x.parquet")
+
+  DataGenerator(PK_SPEC).size(2).write.format("parquet").mode("append").save("~/x.parquet")
+
+  assert (len(pd.read_parquet(literal.resolve() / "x.parquet")), len(pd.read_parquet(home / "x.parquet"))) == (5, 5)
 
 
 def test_a_refusal_that_knows_no_column_names_none_in_its_fix(tmp_path):
