@@ -96,6 +96,9 @@ def _documented(format: str, write_options: dict, accepted: tuple) -> None:
   for key in write_options:
     if key not in accepted:
       raise RandEngineError(f"{format} option '{key}' is not documented; accepted: {', '.join(accepted)}")
+  compression = write_options.get("compression")
+  if compression is not None and not isinstance(compression, str):
+    raise RandEngineError(f"{format} compression '{compression}' is not documented")
 
 
 def _arrow_table(df: PDDataFrame) -> pa.Table:
@@ -431,7 +434,7 @@ _SESSIONS = {"csv": _CsvFile, "json": _JsonFile, "parquet": _ParquetFile}
 
 
 def _session(format: str):
-  if format not in _SESSIONS:
+  if not isinstance(format, str) or format not in _SESSIONS:
     raise RandEngineError(f"unsupported write format '{format}'")
   return _SESSIONS[format]
 

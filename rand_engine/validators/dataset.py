@@ -83,7 +83,7 @@ def compile_table(doc, table, engine):
     """
     if errors := check_dataset(doc, engine):
         raise SpecValidationError(errors)
-    if table not in doc["tables"]:
+    if not isinstance(table, str) or table not in doc["tables"]:
         raise RandEngineError(f"no table {table!r}; the tables are {', '.join(map(repr, doc['tables']))}")
     parents = _parents(doc["tables"])
     spec = {c: {**n, "references": dict(zip(("parent", "rows"), parents[n["references"]]))} if "references" in n else n
