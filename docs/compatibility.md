@@ -29,16 +29,9 @@ installed NumPy version, RandSpec and requested batch/row bounds. Use `SparkGene
 ordinary columns in an existing Spark job. Its seed controls only `pk` and `fk` key columns;
 ordinary Spark columns, `date`, `timestamp` and `decimal` included, remain unseeded.
 
-`SparkGenerator` accepts ordinary methods, stateless keys, and `digit_string` lengths through
-15. It refuses `uint64`, inclusive integer domains wider than `2**53`, NumPy-only
-distributions such as `poisson`, and modifiers such as `null_rate`. The four correlated
-methods `choice_map`, `weighted_choice_map`, `choice_levels`, and `compose`
-are refused too: Spark raises `SpecValidationError` and points at `DataGenerator`. See the
-[Spark method table](spark-generator.md#methods) for the supported surface rather than
-copying an exhaustive grammar into a job.
-
-`integer` without `int_type` is int32 on both engines. On `SparkGenerator`, `"int_type": "int64"`
-gives a 64-bit column, and a range past int32 without `int_type` is refused with `out_of_domain`.
+`SparkGenerator` does not support every method or modifier. For example, `choice_map`, `weighted_choice_map`, `choice_levels`, and `compose` are refused, with a `SpecValidationError` that
+points at `DataGenerator`. The [Spark method table](spark-generator.md#methods) lists each method, and that
+page lists the other limits.
 
 `digit_string` accepts an integer `length` from 1 through 18 in `DataGenerator`; invalid
 lengths fail validation before generation. SQLite is one batch output table through
@@ -60,13 +53,8 @@ the [errors guide](errors.md) to correct each problem the validators report, not
 
 The unreleased changes refuse several specs that 0.8.1 accepted; the Unreleased [CHANGELOG](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md) entries name each refusal.
 
-For new work, use the CLI starters and rendered reference: `rand-engine list` shows six
-starters, of which five are runnable Python tutorials; `rand-engine get-started agent --out
-PROJECT` writes an opt-in project context in 0.8.0. Spark `pk` and `fk` definitions now work
-through the shared stateless key path. SQLite output is available through the batch writer,
-and normalized stream microbatches convert to pandas records that retain their public Python values.
 Read the [changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md)
-for the complete version history, including the distinct 0.7 migration changes.
+for the complete version history, including the 0.7 migration changes.
 
 ## Move from 0.8 to 1.0
 
@@ -148,18 +136,17 @@ without checking it, and SQLite alone refused a wrong one. An overwrite of a `nu
 removes only the part files the folder owned, where 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 emptied a stream folder file by file, failing with `IsADirectoryError` on a subfolder; other entries
 stay. A part that fails to move in leaves the folder as it was.
 
-The seed contract changes once in 1.0. Each column draws from its own random streams, keyed by
-its spec key, so a column's values do not change when another column is added, inserted or
-reordered. Renaming a column changes its seeded values, because its key changes. Every seeded
-`DataGenerator` value changes once, including nulls, anomalies, writer output and `stream_dict`
-output, except `pk` values and a `constant`'s value, which are the same as in 0.8 for the same
-seed. `fk` values change once, and a `constant`'s nulls can fall on other rows. With seed 42 and
-five rows, column `c` of `{"a": {"method": "integer", "min": 0, "max": 9}, "c": {"method": "constant", "value": 7, "null_rate": 0.5}}`
-is `[7, None, 7, None, 7]` in 1.0. In 0.8 the same column of
-`{"a": {"method": "integers", "kwargs": {"min": 0, "max": 9}}, "c": {"method": "constant", "kwargs": {"value": 7}, "null_rate": 0.5}}`
-is `[7, None, 7, 7, 7]`. A seed gives different values in 1.0 than in 0.8, so regenerate any seeded
-snapshot once. On `SparkGenerator`, ordinary columns stay unseeded and `pk` values are the same as in
-0.8; a seeded `fk` value changes once, as on `DataGenerator`; `date`, `timestamp` and `decimal` are among the unseeded ordinary columns. Unseeded output behaves as in 0.8. The four methods `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw from one new sampler, one uniform number per row, so their seeded values change once. Integer weights are included: 0.8 repeated each `weighted_choice` value by its weight, in a list of `sum(weights)` items.
+The seed contract changes once in 1.0:
+
+- **What changes.** A seed gives different values than in 0.8: columns, nulls, anomalies, written files,
+  `stream_dict` records and `fk` keys. Renaming a column also changes its values, because each column draws
+  from a random stream named after it.
+- **What stays.** For the same seed, `pk` values and the value of a `constant` are as in 0.8, though its
+  nulls can fall on other rows. Adding, removing or reordering other columns no longer changes a column's values.
+- **Weighted and count methods.** `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw in a new
+  way, so their values change too, even with integer weights.
+- **What to do.** Record your seeded snapshots and expected values again, once. On `SparkGenerator`, only a
+  seeded `fk` value changes; `pk` values stay, and ordinary columns are still unseeded.
 
 Chunked generation is invariant for these methods: `integer`, `digit_string`, `float`, `normal`,
 `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `date`, `timestamp`, `decimal`, `exponential`, `lognormal`,

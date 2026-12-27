@@ -17,7 +17,8 @@ The generator produces frames and record streams; where they go is yours: Kafka 
 
 ## Faker on top, through pools
 
-In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts and rand-engine 0.159 s. Draw a small pool once, then let rand-engine sample it ([benchmarks](BENCHMARKS.md)). Faker complements the core and is never required.
+`RandSpecs.faker_pool` asks Faker for a small pool of values once, and rand-engine then draws the rows from that
+pool. Faker is optional. See [Faker pools](recipes.md#faker-pools).
 
 ```python
 from rand_engine import DataGenerator
@@ -33,11 +34,12 @@ Each generator owns its NumPy `Generator`, so the same spec, seed and size give 
 
 ## Keys without state
 
-`pk` and `fk` are stateless key columns computed from definitions, seed and row index. A child `fk` rebuilds its parent's `pk` value, so related tables stay consistent across batches, streams, processes and Spark key adapters with no checkpoint store. `born_before` can restrict an FK to parents whose event time is born on or before the child's event time.
+`pk` and `fk` values are computed, not stored, so related tables match across batches, streams, processes and
+Spark. See [Keys](keys.md).
 
 ## Output choices
 
 The built-in batch writer handles CSV, JSON, Parquet and a bounded SQLite table sink. SQLite is
 output-only: it quotes spec-supplied identifiers and parameter-binds values; generation never
-uses database state or lookup SQL. `stream_dict` normalizes each microbatch and converts it to
-pandas records, preserving the public record representation.
+uses database state or lookup SQL. `stream_dict` yields one Python
+dict per row.

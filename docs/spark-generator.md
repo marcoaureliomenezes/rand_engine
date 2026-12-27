@@ -4,14 +4,14 @@ description: SparkGenerator guide with the call table, the supported and refused
 # SparkGenerator — Spark DataFrames from a RandSpec
 
 One spec runs on a laptop with `DataGenerator` and on Databricks with `SparkGenerator`. On Spark,
-dbldatagen is faster: 0.516 s against 1.341 s at 1M rows (one CI run, three samples, medians; run
-39153239357, see [comparison.md](comparison.md)).
+dbldatagen is faster: 0.516 s against 1.341 s at 1M rows
+([one CI run, three samples, medians](https://github.com/marcoaureliomenezes/rand_engine/blob/0.8.1/docs/comparison.md)).
 
-`SparkGenerator` builds ordinary columns with native Spark expressions over `spark.range(size)`.
-For `pk` and `fk`, it passes source row indexes to the same stateless key authority as
-`DataGenerator` through a key-only `mapInPandas` adapter. PySpark is not a dependency of
-`rand-engine`: bring your own session. CI runs the
-Spark tests on Linux, macOS and Windows with Python 3.11–3.14; the Windows Spark skip applies from Python 3.12.
+`SparkGenerator` builds ordinary columns with native Spark expressions. Its `pk` and `fk` values equal
+the ones `DataGenerator` gives for the same dataset and seed.
+
+PySpark is not a dependency of `rand-engine`: bring your own session. CI runs the Spark tests on Linux,
+macOS and Windows with Python 3.11–3.14; on Windows they are skipped from Python 3.12.
 
 ```python
 from pyspark.sql import SparkSession, functions as F
@@ -76,30 +76,51 @@ the column; `refused` means use `DataGenerator`.
 | `fk` | yes |
 <!-- catalog:spark-methods:end -->
 
-The accepted ordinary methods take the same parameters as [data-generator.md](data-generator.md).
-`pk` and `fk` use the same stateless definitions as `DataGenerator`; a Spark `seed` affects those
-key columns only. A `date_text` `date_format` is limited to `%Y %m %d %H %M %S %f`, as on the NumPy
-engine. The five NumPy-only distributions/constants, and `null_rate` / `anomaly_rate`, are refused.
-`DataGenerator` refuses a mixed `choice` pool; Spark accepts these: `["x", None]` gives text
-and null; `[1, 2.5]` gives doubles; `[1, "x"]` and `[True, "x"]` give text (`"1"`, `"true"`);
-`["x", 1, 2.5]` gives text. Ints with `None` give a double column: null with Arrow on, NaN with
-Arrow off. Construction refuses, naming the column: container values, a pool
-with no inferable value, kinds Spark cannot merge in order (`[1, True]`, `[1, 2.5, "x"]`), date,
-timestamp or binary beside text, and integers outside int64 in a numeric pool.
-A column carrying `cols`, `apply`, `null_rate`, `anomaly_rate` or `anomaly_values` is also refused (`unknown_param`; use `DataGenerator`).
-Spark accepts `digit_string` only through length 15, refuses `uint64`, and refuses integer domains
-whose inclusive width exceeds 2**53 because it uses an exact double carrier for those bounds.
-`integer` without `int_type` is int32 on Spark, as on NumPy; `"int_type": "int64"` gives a 64-bit
-column. A range past int32 without `int_type` is refused with `out_of_domain`.
+A method marked `yes` takes the same parameters as on [DataGenerator](data-generator.md). A `seed`
+affects `pk` and `fk` columns only.
 
-`date`, `timestamp` and `decimal` run on Spark as `DateType`, `TimestampType` and `DecimalType(p, s)`,
-with the precision rule of [DataGenerator](data-generator.md). They take no `null_rate` and no
-anomaly keys on Spark: each refusal is `unknown_param`; for `null_rate` the fix is `use DataGenerator for null_rate`, and for each anomaly key it is `remove anomaly_rate` or `remove anomaly_values`.
-With Arrow on or off the schema is the same. `toPandas()` gives a `date` column of `datetime.date`
-objects and a `decimal` column of `Decimal` objects (both dtype `object`), and a `timestamp` column
-of naive `datetime64` values in the session time zone: a UTC instant of `03:04:06` shows as
-`00:04:06` on an `America/Sao_Paulo` session and as `03:04:06` on a UTC one. The dtype is
-`datetime64[ns]` with Arrow off and `datetime64[us]` with Arrow on.
+### Mixed `choice` pools
+
+`DataGenerator` refuses a pool that mixes types. Spark accepts some of them:
+
+| Pool in `values` | On Spark |
+| --- | --- |
+| `["x", None]` | text, with nulls |
+| `[1, 2.5]` | double |
+| `[1, "x"]`, `[True, "x"]`, `["x", 1, 2.5]` | text, such as `"1"` and `"true"` |
+| `[1, None]` | double; the missing value is null with Arrow on, `NaN` with Arrow off |
+| lists, dicts or other containers | refused |
+| nothing but `None` | refused |
+| `[1, True]`, `[1, 2.5, "x"]` | refused: Spark cannot merge these types in this order |
+| a date, timestamp or binary value beside text | refused |
+| an integer outside `int64` among numbers | refused |
+
+A refusal names the column.
+
+### Other limits
+
+- A column with `cols`, `apply`, `null_rate`, `anomaly_rate` or `anomaly_values` is refused. Use `DataGenerator`.
+- `digit_string` works up to `length` 15.
+- `uint64` is refused, and so is an `integer` range that holds more than 2**53 values.
+- `integer` without `int_type` gives `int32`, as on `DataGenerator`. A range past `int32` is refused; set
+  `"int_type": "int64"` for a 64-bit column.
+- A `date_text` `date_format` takes `%Y %m %d %H %M %S %f` only, as on `DataGenerator`.
+
+### Dates and decimals
+
+```python
+typed = SparkGenerator(spark, F, {
+    "day": {"method": "date", "start": "2024-01-01", "end": "2024-12-31"},
+    "at": {"method": "timestamp", "start": "2024-01-01", "end": "2024-12-31"},
+    "price": {"method": "decimal", "min": 0, "max": 99.99},
+}).size(10).get_df()
+assert typed.dtypes == [("day", "date"), ("at", "timestamp"), ("price", "decimal(4,2)")]
+```
+
+- The columns are `DateType`, `TimestampType` and `DecimalType(p, s)`, with the same precision as on
+  [DataGenerator](data-generator.md). On Spark they take no `null_rate` and no anomaly keys.
+- `toPandas()` gives `date` and `Decimal` objects. A timestamp comes back without a time zone, in the session
+  time zone: `03:04:06` UTC shows as `00:04:06` on an `America/Sao_Paulo` session.
 
 A Spark `decimal` draws on the 2**53 carrier, so its lattice may hold at most 2**53 values:
 `(max − min) × 10**scale + 1` ≤ 2**53. At `scale` 0 a span of 2**53 − 1 is accepted and 2**53 is

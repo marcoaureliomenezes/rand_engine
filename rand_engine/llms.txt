@@ -14,7 +14,7 @@
 - [Keys](https://marcoaureliomenezes.github.io/rand_engine/keys/): `pk` and `fk` columns of a `from_dataset` dataset
 - [Reference](https://marcoaureliomenezes.github.io/rand_engine/reference/): the public API, one canonical entry per object
 - [Explanation](https://marcoaureliomenezes.github.io/rand_engine/explanation/): the RandSpec model and the NumPy core
-- [Comparison](https://marcoaureliomenezes.github.io/rand_engine/comparison/): factual scope comparison with Faker and dbldatagen
+- [Why rand-engine](https://marcoaureliomenezes.github.io/rand_engine/why/): when rand-engine fits, and when another tool is the better choice
 - [Contributing](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md): setup, checks and useful issue reports
 - [Security](https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md): private vulnerability reporting and safe report contents
 

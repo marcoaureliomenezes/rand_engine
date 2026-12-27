@@ -7,7 +7,7 @@ Short, runnable patterns. Every `python` block runs in CI, in order, in one name
 
 ## Faker pools
 
-In one CI run (three samples, medians; [comparison](comparison.md)), Faker took 0.769 s for 100,000 dicts against rand-engine's 0.159 s; `RandSpecs.faker_pool` draws a pool once and returns a `choice` spec.
+`RandSpecs.faker_pool` draws a pool of values from Faker once and returns a `choice` spec.
 Install the optional extra first: `pip install "rand-engine[faker]"`. It accepts a Faker provider
 such as `name` or `email`, a locale (default `en_US`), a positive `pool_size` (default 100), and
 an optional seed. The seed fixes the materialized pool, then NumPy samples that pool for every row.
@@ -36,16 +36,20 @@ else:
 
 ## Spec from an Arrow schema
 
-`RandSpecs.from_schema` maps Arrow metadata to a validated RandSpec. Boolean fields become
-`boolean(true_rate=0.5)`; integer fields become `integer(min=0, max=min(100, type maximum),
-int_type=<Arrow type>)`; floating fields become `float(0..1, decimals=2)`; string and large-string
-fields become `uuid4`, a `string[pyarrow]` column; date fields become `date(2000-01-01..2030-12-31)`, a `date32[day][pyarrow]`
-column; timestamp fields of any unit and timezone become `timestamp` over the same range, a `timestamp[us, tz=UTC][pyarrow]`
-column; `decimal32`, `decimal64` and `decimal128` fields of scale 0 to 18 become `decimal` of the same scale, a
-`decimal128[pyarrow]` column, from 0 to the smaller of 1000 and the largest value of the field's precision (counted up to
-15 digits); and null fields
-become `constant(None)`, an `object` column. Nullable fields retain
-the same recipe: Arrow nullability does not add a RandSpec modifier.
+`RandSpecs.from_schema` turns a `pyarrow` schema into a validated RandSpec:
+
+| Arrow type | RandSpec method | Column you get |
+| --- | --- | --- |
+| `bool` | `boolean`, `true_rate` 0.5 | `bool` |
+| any integer | `integer`, 0 to 100, with the field's `int_type` | the same integer type |
+| `float16`, `float32`, `float64` | `float`, 0 to 1, 2 decimals | `float64` |
+| `string`, `large_string` | `uuid4` | `string[pyarrow]` |
+| `date32`, `date64` | `date`, 2000-01-01 to 2030-12-31 | `date32[day][pyarrow]` |
+| `timestamp`, any unit and time zone | `timestamp`, the same range | `timestamp[us, tz=UTC][pyarrow]` |
+| `decimal32`, `decimal64`, `decimal128` of scale 0 to 18 | `decimal`, the same scale, from 0 to 1000 or the field's largest value (counted to 15 digits), whichever is smaller | `decimal128[pyarrow]` |
+| `null` | `constant` with `None` | `object` |
+
+A nullable field gets the same method: no `null_rate` is added.
 
 For an override, its parameters merge into the default recipe. An override containing `method` replaces
 the whole field recipe. The builder refuses non-schemas, unknown fields, duplicate schema names,
@@ -100,8 +104,6 @@ then run a returned spec with the generator that family supports.
 
 `stream_dict` yields Python record dicts; send them with your client. Pass a rate in records per
 second to bound it.
-After normalization, every microbatch uses pandas records so its public Python representation is
-retained.
 
 ```python
 import json

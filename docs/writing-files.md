@@ -43,7 +43,18 @@ assert len(os.listdir("out/clients_json")) == 4
 - A column holding mixed types (e.g. ints and strings in one object column) raises
   `RandEngineError` naming the column for `csv` and `parquet`.
 - Parquet reads back equal to the frame in values, tz-aware columns included, and in dtype for every non-text column except `decimal`: a `decimal` column reads back as `Decimal` objects (dtype `object`) with the default read, and as `decimal128(p, scale)[pyarrow]` with `pd.read_parquet(..., dtype_backend="pyarrow")`. A generated text column reads back as `pd.StringDtype("pyarrow")` under the default read and as the frame's `pd.ArrowDtype(pa.string())` with `pd.read_parquet(..., dtype_backend="pyarrow")`.
-- A `date`, `timestamp` or `decimal` column the library generates is written by `csv`, `json` and `sqlite` in one text form: `2024-01-02` for a date, `2024-01-02T03:04:05Z` for a timestamp (whole seconds, UTC), and `12.30` for a decimal with `scale` 2 (`17` at `scale` 0). A timestamp batch that holds a sub-second value gets six fraction digits for every row of that batch (`2024-01-02T03:04:05.000000Z`); a batch is one `maxRowsPerBatch` chunk or one budget chunk, or the whole file when neither cuts it. Any other type, a decimal of precision above 18 included, is written as it is. A null is an empty CSV field, JSON `null` and SQLite `NULL`. `parquet` keeps the native types.
+- A `date`, `timestamp` or `decimal` column the library generates is written as text:
+
+| Type | Text in CSV, JSON and SQLite |
+| --- | --- |
+| `date` | `2024-01-02` |
+| `timestamp` | `2024-01-02T03:04:05Z`, whole seconds in UTC |
+| `decimal` with `scale` 2 | `12.30`; at `scale` 0, `17` |
+| a null | empty CSV field, JSON `null`, SQLite `NULL` |
+
+- If a timestamp batch holds a fraction of a second, every row of that batch gets six fraction digits
+  (`2024-01-02T03:04:05.000000Z`). A batch is one `maxRowsPerBatch` chunk, one budget chunk, or the whole file.
+- Other types are written as they are, a decimal of precision above 18 included. `parquet` keeps the native types.
 - Three refusals, each a `RandEngineError` raised before anything is written or deleted:
   - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
   - a batch destination of the wrong shape: a `numFiles` folder onto a regular file gives `destination '<path>' is a file, not a folder`, and a single file onto a folder gives `destination '<path>' is a folder, not a file`;

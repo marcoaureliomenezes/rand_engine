@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # old page name -> the page that replaced it; each old name stays served as a raw file
 RENAMED = {"1_DATA_GENERATOR": "data-generator", "2_SPARK_GENERATOR": "spark-generator", "3_WRITING_FILES": "writing-files",
-           "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes"}
+           "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes", "comparison": "why"}
 
 
 def tracked_files() -> list[Path]:

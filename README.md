@@ -90,7 +90,7 @@ for event in islice(events, 3):
 | [Mimesis](https://github.com/lk-geimfari/mimesis) | you need fake but realistic values in several languages | 47 locales, schema-based generators, related data with foreign keys |
 | [dbldatagen](https://github.com/databrickslabs/dbldatagen) | your data is made with Spark in the Databricks environment | Spark DataFrames from a code specification; repeatable multi-table data with consistent primary and foreign keys |
 
-Scope table and benchmarks: [comparison page](https://marcoaureliomenezes.github.io/rand_engine/comparison/).
+When another tool is the better choice: [Why rand-engine](https://marcoaureliomenezes.github.io/rand_engine/why/).
 
 ## Get-started starters
 

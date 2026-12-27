@@ -83,7 +83,14 @@ Each column is `{"method": <name>, <parameter>: <value>, ...}`: the parameters s
 **Column fields** are required keys beside the method's parameters, not optional parameters. Only the three map
 methods require `cols`; the global optional modifiers are documented separately below.
 
-A weight is a finite `int` or `float`, never negative and never a `bool`; at least one weight must be above 0, and their sum must be finite. Weights are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`, and a weight of 0 is never drawn: its value is not in the pool on any engine, so the column's type comes from the values that can be drawn. This rule holds for `weighted_choice` and for the `(value, weight)` pairs of `weighted_choice_map`, where each key needs a weight above 0 and the sum is judged over every pair of the map. A `bool` or text weight is refused as `wrong_type`; a negative or non-finite weight, all weights at 0, or a sum past the float range is refused as `out_of_domain`.
+Weights of `weighted_choice` and `weighted_choice_map`:
+
+- They are relative: `{"a": 3, "b": 1}` draws `a` about three times as often as `b`.
+- Each is a finite `int` or `float`, 0 or more, never a `bool`. At least one is above 0, and their sum is finite.
+- A weight of 0 is never drawn, so its value does not affect the column's type. In `weighted_choice_map`,
+  each key needs a weight above 0.
+
+The [errors page](errors.md) gives the code of each refusal.
 
 The `pk` and `fk` parameters are explained on the [keys page](keys.md).
 
@@ -113,7 +120,7 @@ A bound that carries a timezone (for example `date_format` `%Y-%m-%d %z`) fails 
 
 `date`, `timestamp` and `decimal` are native columns. `get_df()` gives `date32[day][pyarrow]` for `date`, `timestamp[us, tz=UTC][pyarrow]` for `timestamp` (whole seconds, in UTC) and `decimal128(p, scale)[pyarrow]` for `decimal`. They take `null_rate` and refuse the anomaly keys. The precision `p` of a `decimal` is the digit count of the bound of larger magnitude at that `scale`, and never less than `scale`: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, `max` 0.05 at `scale` 2 gives `decimal128(2, 2)`, and `max` 1000000000000 at `scale` 1 gives `decimal128(14, 1)`; a precision above 18 is refused.
 
-CSV, JSON lines, SQLite and `stream_dict` write one text form for them: `2024-01-02` for a `date`, `2024-01-02T03:04:05Z` for a `timestamp`, and `12.30` for a `decimal` at `scale` 2. Parquet keeps the native types.
+CSV, JSON lines, SQLite and `stream_dict` write them as text, in [one form](writing-files.md#writer-contract). Parquet keeps the native types.
 
 ```python
 from rand_engine.validators.exceptions import SpecValidationError
@@ -188,11 +195,19 @@ for bad in ({"method": "float", "min": 0, "max": 1, "decimals": 309},
 
 ### Null and anomaly rates
 
-Each NumPy method except `pk`, `fk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` may carry `null_rate` (share of rows set to null), and, except on `date`, `timestamp` and `decimal`, `anomaly_rate` (share
-replaced by a draw from `anomaly_values`, a non-empty list of scalars required when the rate is
-above 0). Both are in [0, 1]; anomalies apply first, then nulls. Anomaly values that the column's dtype
-cannot keep are refused at construction (`SpecValidationError`) for a column with no embedded transformers;
-at generation, after the embedded and global transformers, they raise `RandEngineError` for any column. `date`, `timestamp` and `decimal` take `null_rate` and refuse the anomaly keys. `pk`, `choice_map`, `weighted_choice_map`, `choice_levels` and `compose` refuse both keys, and `fk` refuses the anomaly keys and takes `null_rate` only in `DataGenerator.from_dataset`. SparkGenerator refuses both keys.
+`null_rate` sets a share of the rows to null. `anomaly_rate` replaces a share with values drawn from
+`anomaly_values`. Both rates go from 0 to 1. Anomalies apply first, then nulls.
+
+| Method | `null_rate` | `anomaly_rate` |
+| --- | --- | --- |
+| `date`, `timestamp`, `decimal` | yes | refused |
+| `pk`, `choice_map`, `weighted_choice_map`, `choice_levels`, `compose` | refused | refused |
+| `fk` | only in `DataGenerator.from_dataset` | refused |
+| every other method | yes | yes |
+
+`anomaly_values` is a list of scalars, required when `anomaly_rate` is above 0. A value the column's type
+cannot hold is refused: at construction (`SpecValidationError`), or at generation (`RandEngineError`) when
+`apply` or `transformers()` decide the type. `SparkGenerator` refuses both rates.
 
 ```python
 spec = {
@@ -327,9 +342,6 @@ above the [memory budget](#memory-budget) is generated in chunks.
 A rate is a positive real number, one bound alone sets both, and `inf` never pauses. Text, a `bool`, a `Decimal`, zero, a negative
 number, `nan`, a `min_throughput` above `max_throughput`, or a rate so low that the pause is longer than
 the platform can sleep raises `RandEngineError` on the first `next()`.
-
-After that unchanged normalization, every microbatch uses pandas records, preserving public
-Python values for scalar, nested, mixed, custom and extension values, and non-string labels.
 
 ```python
 from itertools import islice
