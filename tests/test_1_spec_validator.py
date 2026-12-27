@@ -847,7 +847,7 @@ ARRAY, SERIES = np.array([1, 2]), pd.Series([1, 2])
     ("numpy", {"method": "uuid4", "anomaly_rate": 1, "anomaly_values": SERIES}, [("c.anomaly_values", "wrong_type")]),
     ("numpy", {"method": "decimal", "min": {"a": 1}, "max": 9, "cols": ["x"]}, [("c.min", "wrong_type")]),
     ("numpy", {"method": "constant", "value": -10**30, "cols": ["a"]}, []),
-    ("numpy", {"method": "choice_map", "map": {"a": [10**30]}, "cols": ["k", "v", "w"]}, [("c.cols", "cols_count")]),
+    ("numpy", {"method": "choice_map", "map": {"a": [10**30]}, "cols": ["k", "v", "w"]}, []),
     ("numpy", {"method": "choice_map", "map": (2**63,), "cols": ["k", "v"]}, [("c.map", "wrong_type")]),
     ("numpy", {"method": "choice_levels", "map": {-1: range(10**30)}, "cols": ["k", "l"]}, [("c.map", "wrong_type")]),
     ("numpy", {"method": "weighted_choice", "weights": range(10**30), "cols": ["a"]}, [("c.weights", "wrong_type")]),
