@@ -463,15 +463,21 @@ CHECKS = {f.__name__[1:]: f for f in (
 )}
 
 
+def _outputs(node, method):
+    """How many columns the column fills, read from its shape: a pair map two, a level map one plus its levels, the rest one; None when a level map has no levels to read."""
+    if "map_levels" not in method.checks:
+        return 2 if method.cols_required else 1
+    pools = node.get("map")
+    levels = next(iter(pools.values()), []) if isinstance(pools, dict) else None
+    return 1 + len(levels) if isinstance(levels, list) else None
+
+
 def _cols(node, method, path, add, top):
     if top and method.cols_required and "cols" not in node:
         add(f"{path}.cols", "cols_required", f"{node['method']} needs the output names", "add cols: a list of output names")
     elif top and isinstance(node.get("cols"), list):
-        try:
-            count = len(method.out(node))
-        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError, NotImplementedError):  # ponytail: what `out` cannot type is another rule's record, or the generator's
-            return
-        if len(node["cols"]) != count:
+        count = _outputs(node, method)
+        if count is not None and len(node["cols"]) != count:
             _bad(add, path, "cols", f"{node['method']} produces {count} output names, got {len(node['cols'])}", "cols_count")
 
 
