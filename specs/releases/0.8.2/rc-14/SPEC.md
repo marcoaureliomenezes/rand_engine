@@ -4,10 +4,10 @@
 **Release ID:** 0.8.2
 **Owner:** dd-product-engineer
 **Opened:** 2026-12-26
-**Origin:** backlog:docs-restructure,public-benchmark-page; bugs:stream-dict-numpy-float-rate-raises-typeerror,plan-format-list-raises-raw-typeerror,dataset-get-df-refusal-advises-size,write-stream-timeout-follows-wall-clock
+**Origin:** backlog:docs-restructure,public-benchmark-page; bugs:stream-dict-numpy-float-rate-raises-typeerror,plan-format-list-raises-raw-typeerror,dataset-get-df-refusal-advises-size,write-stream-timeout-follows-wall-clock,eval-recorder-crashes-on-pypi-release,wrong-type-format-compression-table-raises-raw-typeerror,stream-parquet-bz2-deletes-parts-then-raises,parquet-compression-outside-the-page-raises-raw-error,agent-context-nav-link-404,stream-tests-count-one-pass-from-a-zero-timeout
 
-- Sources: as-is review `.dadaia/reports/rand-engine/2026-12-26-rc14-asis.md` ("as-is §n", read at `24cf74e`); grill record `.dadaia/reports/rand-engine/2026-12-26T154500Z-main-thread-grill-rc14.md` (operator rulings 55-62, main-thread rulings D1-D5); `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md` ("intake n"). Line numbers are those of `24cf74e`.
-- The four bugs are defects of intake 488, 490 and 498, registered before this SPEC (`ace81ed`, `efca72d`, `8d9f52f`, `2862dbe`), standing-confirmed by the operator.
+- Sources: as-is review `.dadaia/reports/rand-engine/2026-12-26-rc14-asis.md` ("as-is §n", read at `24cf74e`); grill record `.dadaia/reports/rand-engine/2026-12-26T154500Z-main-thread-grill-rc14.md` (operator rulings 55-63, main-thread rulings D1-D16); `.dadaia/reports/rand-engine/0.8.2-rc4-intake.md` ("intake n"). Line numbers are those of `24cf74e`.
+- The four bugs are defects of intake 488, 490 and 498, registered before this SPEC (`ace81ed`, `efca72d`, `8d9f52f`, `2862dbe`), standing-confirmed by the operator. The six others were found by the reviews of Jobs 1, 3 and 5 and by CI, and closed inside the candidate (FR106).
 - Vehicle (operator, 2026-12-08): nothing is published before 1.0.0. `pyproject.toml` stays `0.8.2`; CHANGELOG under `## [Unreleased]`. The site deploys from `master` only, so every URL change here goes live with 1.0.
 - "Site" is `https://marcoaureliomenezes.github.io/rand_engine/`.
 
@@ -37,7 +37,7 @@ rc-13's four fixes (`c66ccc4..aa716d2`).
 - All 18 URLs of the live sitemap answer after 1.0 (AC100.1); the ten worst paragraphs are gone or short (AC103.1); the benchmark page holds no hand-typed figure and no silent gap (AC102.1, AC102.2).
 - No new runtime dependency, no new line in `verify:`, no new gate; a pull request pays nothing for the new benchmark (D101.5).
 - Order of value (as-is §5): FR98 and FR99, FR100, FR101 and FR102, FR103, FR104. If time runs short, the tail leaves first, by the operator's word.
-- Waves: 1 Jobs 1, 2 and 3; 2 Job 4, which waits for all three: it measures the code Job 1 changes. Jobs 1 and 3 both edit `tests/test_docs.py` (§5), so the PLAN orders those two edits.
+- Waves: 1 Jobs 1, 2 and 3; 2 Job 4, which waits for all three: it measures the code Job 1 changes. Jobs 1 and 3 both edit `tests/test_docs.py` (§5), so the PLAN orders those two edits. Added after approval: Job 5 (D10, D11), Job 6 (intake 508) and Job 7 (D15), FR106.
 
 ## 3. Non-goals
 
@@ -176,9 +176,26 @@ Labels: operator ruling, D<n> (main thread), agent default.
 - AC104.2 (unit, existing runners): the gallery and both recipes run; the gallery's printed output is compared (D100.6); the database blocks read their rows back.
 - AC104.3 (command): the strict build of AC100.2 renders `/changelog/` with the `[Unreleased]` heading.
 
+### FR106 — The finding batches (Jobs 5, 6 and 7, and two commits of Job 2; added after approval)
+
+- D106.1 (D10) `eval-recorder-crashes-on-pypi-release` (HIGH): the eval recorder reads the spec through a wrapped schema factory, so trials on the PyPI release are recorded and the rule "wheel not below PyPI" can fire.
+- D106.2 (D10) `wrong-type-format-compression-table-raises-raw-typeerror` (LOW): a format, a compression or a `from_dataset` table that is not text raises `RandEngineError`.
+- D106.3 (D11) `stream-parquet-bz2-deletes-parts-then-raises` (CRITICAL, data loss): an overwrite stream removes the earlier parts only after its first pass has written its part. Effects: that pass needs disk room for both, and a reader can briefly see both. An earlier part already gone does not stop the stream.
+- D106.4 (D11) `parquet-compression-outside-the-page-raises-raw-error` (MEDIUM): one table of accepted compression names per format, judged before any destination is touched; a Parquet name in any case.
+- D106.5 (intake 508) the docs batch: `agent-context-nav-link-404` (MEDIUM) and the ten findings of Job 3's review; each method example is runnable and gives the values its section lists.
+- D106.6 (D15) `stream-tests-count-one-pass-from-a-zero-timeout` (HIGH): the stream tests that count passes pause longer than a coarse clock's step. Inputs move; no assert does.
+- D106.7 (D14, as amended): `stream_dict` casts its text columns to `object` in microbatches of 300 rows or more before it makes the records: 1M records in 4.11 to 4.22 s against 6.69 to 7.12 s (review of round 5), same values and types, no size slower beyond noise.
+- AC106.1 (unit, `tests/integrations/test_eval_check.py`): a schema factory wrapped in a cache is recorded.
+- AC106.2 (unit, `tests/test_5_files_write_batch.py`, `tests/test_1_dataset.py`): a list as format, compression or table raises `RandEngineError`, and nothing is written.
+- AC106.3 (unit, `tests/test_5_files_write_stream.py`): after a first pass that fails (a transformer, mixed types, a budget chunk's type, a write error), the folder is byte for byte what it was; an earlier part removed during the pass does not stop the stream.
+- AC106.4 (unit, `tests/test_5_files_write_batch.py`): `bz2`, `lz4_raw` and `lz4_frame` are refused for Parquet naming the accepted ones; `GZIP` and a NumPy text write.
+- AC106.5 (unit, `tests/test_docs.py`): a navigation entry is a page or an https address; the method examples run.
+- AC106.6 (CI): the Windows legs of the push are green.
+- AC106.7 (unit, `tests/test_6_stream_objects.py`): in a microbatch of 500 rows, Arrow text gives `str` or `None` and Arrow lists give Python lists.
+
 ### FR105 — Closure
 
-- AC105.1 (the reconcile): `release.py check` exits 0; the two Origin entries exit delivered to 0.8.2; the four bugs are resolved; the memory pass covers `release.py drift`'s worklist, with the site map in the documentation atom and D102.6 in the benchmarks atom.
+- AC105.1 (the reconcile): `release.py check` exits 0; the two Origin entries exit delivered to 0.8.2; the ten Origin bugs are resolved; the memory pass covers `release.py drift`'s worklist, with the site map in the documentation atom and D102.6 in the benchmarks atom.
 - AC105.2 (the summary): the dispatched run's id and wall time beside the estimate of D101.5, the merges' `verify:` times beside rc-13's (211 to 283 s), and net lines per directory.
 - AC105.3 (a read): `## [Unreleased]` names the new pages, the redirects and the corrected types.
 - No ADR: only names are hard to reverse here, and the 1.0 freeze ADR covers them.
@@ -198,6 +215,7 @@ Labels: operator ruling, D<n> (main thread), agent default.
 | `tests/test_5_memory_budget.py` `advice` (`:75`) | D98.4's text | 60 | 1 |
 | `tests/test_docs.py` `record_save`, `record_start` (`:522`, `:526`, `:528`) | read the three private names; asserts unchanged | 61 | 1 |
 | `tests/test_benchmarks.py` `committed_report` (`:414`) | reads `benchmarks/record/` | 60, D1 | 4 |
+| `tests/test_5_files_write_stream.py`, `tests/test_5_memory_budget.py`, `tests/test_8_consistency.py` | inputs only: fakes gain `monotonic`, elapsed time is read from it, a one-pass stream pauses 0.05 s; asserts unchanged | D15 | 1, 7 |
 | `tests/test_benchmarks.py` `TERMINAL_HEAD` (`:408`) | the dispatched run's head | 60 | 4 |
 
 Any other assert that must move stops its job.
@@ -233,6 +251,20 @@ Every outcome not listed here is delivered by its FR.
 
 Residue left out, with its reason (as-is §4): the 19-digit budget text and the integer budget of hundreds of digits (488, 490: nobody writes them); the message for a too-small rate (490: the guide explains it); the memory of `int8` and `int16` above the estimate (491: documented).
 
+## 7a. What did not hold as written
+
+No AC was loosened. These lines were not met, or were met only in part:
+
+- **D103.1, "types no figure":** the Why page types no time or ratio, but it states by hand eight results of rand-engine against DuckDB. They are true of the page; no test ties them to it, and the two on large Parquet files are close (5 % on one run; 15 % the other way).
+- **D101.4 and D102.2, reasons:** AC101.3 holds, since each absent cell has a reason, but the reason of the three records cells at 100M ("it would take most of the run's time") is false: by the page's own figures they need about 69, 224 and 243 s, and the run used 674 s of its 90 minutes.
+- **D102.2, "by how much":** a lead under 5 % is said as "less than 5%", with no ratio.
+- **AC101.1, "a peak above 0":** not on Windows, which has no `resource` module: the peak is `None` there. The published run is on Linux.
+- **D101.5, the estimate of 42 minutes:** the harness job took 11 min 48 s and the whole run 11 min 56 s.
+- **D101.6, two pins:** three. Faker moved to its newest release in the same line (D12).
+- **D102.5, the new record:** it compares 2 of its 54 rows with 0.8.1, whose grammar differs; the page calls it "against its own previous release, method by method".
+
+The first two, the close Parquet lead stated from one run and the page's sentence on the record are corrected when the page is measured again on the 1.0 candidate (backlog `release-1-0`).
+
 ## 8. Operator rulings (verbatim)
 
 Operator, 2026-12-26, four questions in one call:
@@ -251,4 +283,6 @@ Operator, 2026-12-26, second call (59 and 60 as the grill record quotes them):
 - **61**: "Os writers da rand-engine têm mais três atributos públicos que nenhuma página ensina: write_format, write_mode e write_options. É o mesmo caso dos seis que você já mandou esconder, e a 1.0 os congelaria. Torno privados também? Três leituras em testes passam a usar o nome novo." → "Tornar privados (Recomendado)".
 - **62**: "O README da versão 0.7.0, que continua no PyPI, tem seis links para arquivos de documentação no GitHub com os nomes antigos. Quando a 1.0 chegar à branch master, esses seis links vão dar "página não encontrada". Os links das versões 0.8.0 e 0.8.1 continuam funcionando. Você aceita essa quebra?" → "Aceitar (Recomendado)".
 
-Main thread, delegated (grill record), each landed where it belongs: D1 (D102.4), D2 (D99.5), D3 (D98.2), D4 (D100.7), D5 (D102.7).
+- **63** (the PLAN): "Você aprova o plano técnico da rc-14 da rand-engine?" (four jobs; 1, 2 and 3 together; the measurement on GitHub starts once 1 and 2 are merged, without waiting for the site; past 90 minutes a cell becomes an explained gap) → "Aprovar (Recomendado)".
+
+Main thread, delegated (grill record), each landed where it belongs: D1 (D102.4), D2 (D99.5), D3 (D98.2), D4 (D100.7), D5 (D102.7), D6 to D8 (PLAN), D9, D12 and D13 (each comparator at its newest release and in its quickest competent form, one column recipe for Faker and Mimesis: `job2.md`), D10 and D11 (D106.1 to D106.4), D14 (D106.7), D15 (D106.6), D16 (`job4.md`).

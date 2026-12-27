@@ -8,6 +8,13 @@ Wave 1. FR101, D102.1-D102.3. One agent, `wt-main`. `benchmarks/speed.py` does n
 | J2.T2 | sr | AC101.1-AC101.3, AC102.2 | `benchmarks/endtoend.py` | the harness and renderer | J2.T1 |
 | J2.T3 | sr | AC101.5 | `.github/workflows/benchmarks.yml` | the new job; `--out` of the record | J2.T2 |
 | J2.T4 | sr | AC101.4 | `benchmarks/comparison.py`, `benchmarks/comparison-requirements.txt`, `.github/workflows/comparison.yml`, `tests/test_comparison.py` | deleted (ruling 57): the test file in a `test(J2.T4)` commit, the three others in the next | — |
+| J2.T5 | sr | AC101.2, AC102.2 | `tests/test_endtoend.py`, `benchmarks/endtoend.py`, `.github/workflows/benchmarks.yml` | DuckDB reads a table of row numbers so its threads share the work (D9); Faker 40.83.0 (D12); true gap and stop reasons; a lead under 5 % has no ratio (`7c5751b`, `eae3cf4`, `8e0b000`, `32f99c0`) | J2.T2 |
+| J2.T6 | sr | AC101.2 | `tests/test_endtoend.py`, `benchmarks/endtoend.py` | one column recipe for Faker and Mimesis (D13) (`2735df5`, `943655e`) | J2.T5 |
+| J2.T8 | sr | AC101.3 | `tests/test_endtoend.py`, `benchmarks/endtoend.py` | the records gap of Faker and Mimesis has a neutral reason (`c96e7f7`, `415b1f5`) | J2.T6 |
+
+J2.T5 to J2.T9 were added after approval (reviews: REJECTED at rounds 1, 2 and 4, APPROVED at rounds 3 and 5, `e1bc55f`); where the text below differs from them, they hold.
+
+- J2.T7 and J2.T9 (sr, AC106.7, D14), left out of the table because their files are Job 1's in the same wave: `rand_engine/main/data_generator.py` and `tests/test_6_stream_objects.py`, written after Job 1 had merged. J2.T7 casts the text columns of a stream to `object` (`d217d46`, `d56669f`, `09a2fe0`); J2.T9 casts each column on its own, from 300 rows only (`2984103`, `e1bc55f`).
 
 ## Interface of `benchmarks/endtoend.py`
 
