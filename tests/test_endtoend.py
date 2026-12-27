@@ -95,7 +95,8 @@ def test_a_stopped_child_keeps_its_last_message_unless_the_system_killed_it(monk
   ("numpy", "records", 10**8, "not run: it would take most of the run's time"),
   ("numpy", "parquet", 10**8, "builds the whole table in memory; not run at this size"),
   ("faker", "csv", 10**7, "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"),
-  ("mimesis", "records", 10**8, "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"),
+  ("mimesis", "records", 10**8, "measured at 1,000,000 rows only"),
+  ("faker", "records", 10**7, "measured at 1,000,000 rows only"),
 ])
 def test_a_gap_reason_says_what_is_true_of_that_tool_and_output(tool, output, rows, reason):
   assert (tool, output, rows, reason) in harness.grid()
