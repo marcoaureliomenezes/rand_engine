@@ -7,7 +7,6 @@ docs_dir: docs
 nav:
   - Home: index.md
   - Getting started: getting-started.md
-  - Agent context: getting-started.md#agent-context
   - Why rand-engine: why.md
   - Compatibility and migration: compatibility.md
   - Tutorials:
