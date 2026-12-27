@@ -40,8 +40,9 @@ Bug history: the raw-error shape was fixed five times, one argument each (`plan`
 | Job 2 | refusal texts, schema | FR109 | — | 1 | sr | `tests/test_1_spec_validator.py`, `tests/fixtures/f1_corpus_right.py`, `tests/fixtures/f1_corpus_wrong.py`, `rand_engine/validators/spec_validator.py`, `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `docs/methods.md` |
 | Job 3 | booleans, chunk floor, dead code, harness | FR110, D111.1, FR115 | — | 1 | sr | `tests/test_0_np_core.py`, `tests/test_5_memory_budget.py`, `rand_engine/core/_np_core.py`, `rand_engine/core/_py_core.py`, `rand_engine/file_handlers/_memory.py`, `tests/test_endtoend.py`, `benchmarks/endtoend.py`, `docs/benchmark.md` |
 | Job 4 | stability page, readers, agents; merged last | FR112, FR113, FR114 | — | 1 | sr | `tests/test_docs.py`, `tests/integrations/test_eval_check.py`, `evals/_check.py`, `docs/stability.md`, `docs/compatibility.md`, `docs/errors.md`, `mkdocs.yml`, `rand_engine/llms.txt`, `CHANGELOG.md`, `README.md`, `docs/data-generator.md`, `docs/spark-generator.md`, `docs/writing-files.md`, `docs/keys.md`, `docs/recipes.md`, `docs/why.md`, `pyproject.toml` |
+| Job 5 | residue of the reviews | FR107, FR115 | Jobs 1, 3 | 2 | sr | `tests/integrations/test_public_api.py`, `rand_engine/validators/arguments.py`, `rand_engine/file_handlers/file_handler.py`, `rand_engine/file_handlers/_writer_batch.py`, `rand_engine/file_handlers/_writer_stream.py`, `tests/test_5_files_write_batch.py`, `tests/test_4_rand_specs_helpers.py`, `rand_engine/examples/common_rand_specs.py`, `tests/test_endtoend.py`, `benchmarks/endtoend.py`, `docs/benchmark.md` |
 
-One wave, write sets disjoint. Each job is one agent in one `wt-main`. Job 4 merges last: it runs `WT sync` after Jobs 1 to 3, and its stability test is red until Job 1 is in.
+Wave 1 has disjoint write sets; Job 5 was added after the reviews and starts when Jobs 1 and 3 are in. Each job is one agent in one `wt-main`. Job 4 merges last: it runs `WT sync` after Jobs 1 to 3, and its stability test is red until Job 1 is in.
 
 ### Files two jobs would want
 
