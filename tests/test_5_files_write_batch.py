@@ -1747,6 +1747,32 @@ def test_a_value_a_writer_cannot_take_is_written_or_refused_with_a_fix_that_work
   assert len(_files(tmp_path)) == 1
 
 
+def _refused_appending_another_schema(folder):
+  path = str(folder / "out")
+  DataGenerator(PK_SPEC).size(2).write.format("parquet").save(path)
+  _column_of(["a", "b"]).write.format("parquet").mode("append").save(path)
+
+
+_REFUSED = {
+  "parquet": lambda folder: _write(_column_of([{}, {}]), "parquet", folder),
+  "parquet-of-no-rows": lambda folder: DataGenerator({"c": {"method": "choice", "values": [{}]}}).size(0).write.format("parquet").save(str(folder / "out")),
+  "csv-of-no-rows": lambda folder: DataGenerator({"c": {"method": "choice", "values": [{"a": 1}]}}).size(0).write.format("csv").save(str(folder / "out")),
+  "stream": lambda folder: _write(_column_of([{}, {}]), "start", folder),
+  "parquet-append-of-another-schema": _refused_appending_another_schema,
+}
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="the open files of a process are listed under /proc")
+@pytest.mark.parametrize("name", _REFUSED)
+def test_a_refused_write_leaves_no_file_of_the_output_open(tmp_path, name):
+  with pytest.raises(RandEngineError) as error:
+    _REFUSED[name](tmp_path)
+  # the exception is still held, so nothing it references has been collected
+  links = [os.path.join("/proc/self/fd", fd) for fd in os.listdir("/proc/self/fd")]
+  held = [target for link in links if os.path.islink(link) and (target := os.readlink(link)).startswith(str(tmp_path.resolve()))]
+  assert (error.value.__traceback__ is not None, held) == (True, [])
+
+
 def test_a_refusal_that_knows_no_column_names_none_in_its_fix(tmp_path):
   def add(text):
     def transform(df):
