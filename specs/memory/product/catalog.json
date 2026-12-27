@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T13:15:32Z",
+  "generated_at": "2026-12-27T03:02:50Z",
   "features": [
     {
       "rank": 1,
@@ -14,7 +14,7 @@
         "package",
         "exceptions"
       ],
-      "token_estimate": 1049,
+      "token_estimate": 1123,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -73,7 +73,7 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 1847,
+      "token_estimate": 1979,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
@@ -147,8 +147,8 @@
       "slug": "documentation",
       "title": "Documentation site, llms.txt and agent skill",
       "area": "onboarding",
-      "tldr": "Strict-built docs, README, llms.txt and Agent guidance cover APIs, tutorials, compatibility, migration, support and security routes.",
-      "summary": "Zensical builds an isolated site from Markdown and public docstrings, deployed to GitHub Pages from master only; README becomes the site home; every other page carries its own search description; rendered references and five tutorials cover package use; one compatibility guide covers tested boundaries, migration and recovery; llms.txt indexes rendered guides, the mirrored canonical skill and all six starter resources; and canonical contribution and security files route support and private reports.",
+      "tldr": "Strict-built docs, README, llms.txt and Agent guidance cover the methods, tutorials, recipes, a measured benchmark, migration, support and security routes.",
+      "summary": "Zensical builds an isolated site from Markdown and public docstrings, deployed to GitHub Pages from master only; README becomes the site home; every other page carries its own search description; rendered references, one generated page of every method, a gallery, recipes and five tutorials cover package use; every address the site has published answers, by its page or a redirect; one compatibility guide covers tested boundaries, migration and recovery; llms.txt indexes rendered guides, the mirrored canonical skill and all six starter resources; and canonical contribution and security files route support and private reports.",
       "path": "specs/memory/product/onboarding/documentation.md",
       "tags": [
         "docs",
@@ -157,17 +157,17 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 2298,
+      "token_estimate": 2697,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
         "benchmarks",
-        "get-started-cli",
-        "data-generator",
-        "pk-fk-constraints",
         "generation-methods",
         "rand-spec-grammar",
         "spark-generator",
+        "get-started-cli",
+        "data-generator",
+        "pk-fk-constraints",
         "templates-and-examples"
       ],
       "sources": [
@@ -177,6 +177,7 @@
         "context7.json",
         "README.md",
         "skills/**",
+        "CHANGELOG.md",
         ".github/workflows/docs.yml",
         "scripts/docs_site.py",
         "scripts/catalog_artifacts.py"
@@ -197,7 +198,7 @@
         "examples",
         "generate"
       ],
-      "token_estimate": 1312,
+      "token_estimate": 1338,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -232,7 +233,7 @@
         "parquet",
         "sqlite"
       ],
-      "token_estimate": 2306,
+      "token_estimate": 2568,
       "depends_on": [
         "data-generator"
       ],
@@ -254,7 +255,7 @@
         "ci",
         "quality"
       ],
-      "token_estimate": 2157,
+      "token_estimate": 2194,
       "depends_on": [
         "data-generator",
         "public-api",
@@ -277,8 +278,8 @@
       "slug": "benchmarks",
       "title": "Performance benchmarks",
       "area": "quality",
-      "tldr": "CI enforces same-runner rand-engine regression limits and separately records bounded, validated observations against Faker and dbldatagen.",
-      "summary": "The regression coordinator compares long-lived head workers against the latest closed release tag and enforces method, modifier and sink limits; a separate non-gating workflow installs pinned comparison dependencies and the public wheel, validates two named Python and Spark workloads, and retains raw samples, medians, plans and provenance without a winner or threshold.",
+      "tldr": "Two measurements in CI: a same-runner gate on rand-engine's own speed, and a public page that times it end to end against DuckDB, NumPy, Faker and Mimesis.",
+      "summary": "The regression coordinator compares long-lived head workers against the latest closed release tag and enforces method, modifier and sink limits. A separate harness, run by hand and gating nothing, writes one six-column table with five tools to four outputs at up to 100 million rows, one process per sample, and renders the public page, its charts and its raw JSON, losses and unmeasured cells included.",
       "path": "specs/memory/product/quality/benchmarks.md",
       "tags": [
         "performance",
@@ -286,7 +287,7 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 991,
+      "token_estimate": 1492,
       "depends_on": [
         "pk-fk-constraints",
         "documentation"
@@ -294,9 +295,8 @@
       "sources": [
         "benchmarks/**",
         ".github/workflows/benchmarks.yml",
-        ".github/workflows/comparison.yml",
-        "docs/BENCHMARKS.md",
-        "docs/benchmarks.json"
+        "docs/benchmark.*",
+        "docs/bench-*.svg"
       ]
     },
     {
@@ -344,7 +344,7 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 2352,
+      "token_estimate": 2365,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",

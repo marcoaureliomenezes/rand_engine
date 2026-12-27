@@ -1,15 +1,14 @@
 ---
 slug: benchmarks
 title: Performance benchmarks
-tldr: "CI enforces same-runner rand-engine regression limits and separately records bounded, validated observations against Faker and dbldatagen."
-summary: "The regression coordinator compares long-lived head workers against the latest closed release tag and enforces method, modifier and sink limits; a separate non-gating workflow installs pinned comparison dependencies and the public wheel, validates two named Python and Spark workloads, and retains raw samples, medians, plans and provenance without a winner or threshold."
+tldr: "Two measurements in CI: a same-runner gate on rand-engine's own speed, and a public page that times it end to end against DuckDB, NumPy, Faker and Mimesis."
+summary: "The regression coordinator compares long-lived head workers against the latest closed release tag and enforces method, modifier and sink limits. A separate harness, run by hand and gating nothing, writes one six-column table with five tools to four outputs at up to 100 million rows, one process per sample, and renders the public page, its charts and its raw JSON, losses and unmeasured cells included."
 tags: [performance, benchmarks, ci, regression]
 sources:
   - benchmarks/**
   - .github/workflows/benchmarks.yml
-  - .github/workflows/comparison.yml
-  - docs/BENCHMARKS.md
-  - docs/benchmarks.json
+  - docs/benchmark.*
+  - docs/bench-*.svg
 ---
 
 ## Coverage
@@ -27,20 +26,23 @@ sources:
 
 ## Delivery and gate
 
-- Pull requests to the principal or integration branch, and a manual dispatch, run stress tests and the speed benchmark in one CI job.
+- Pull requests to the principal or integration branch, and a manual dispatch, run stress tests and the speed benchmark in one CI job. The dispatch also runs the public benchmark, a job of its own that no pull request starts.
 - The generated Markdown is placed in the job summary and one updated pull-request comment; Markdown and JSON are uploaded as artifacts.
 - Any comparable method or sink row slower than 1.3 times its base fails the job, but the rows of the named set `EXEMPT` (`weighted_choice`, `weighted_choice_map`), timed and reported, never gated; a run that compares no row with the base fails.
 - A modifier's overhead (its row time minus the unmodified `integer` time) may be at most 1.75 times that unmodified time for `null_rate` and 2.5 times for `anomaly_rate`; a modified column therefore costs at most 2.75 and 3.5 times the plain column. Modifier rows have no base comparison.
 
-## Bounded cross-library observation
+## Public benchmark
 
-- A distinct observational workflow uses a pinned CI-only environment and the installed public, non-editable `rand-engine` wheel; its dedicated requirements do not modify the package dependency declarations or the project lock.
-- One contract materializes 100,000 three-field Python dictionaries from rand-engine and Faker. The other fully evaluates 1,000,000 three-field Spark rows at eight partitions from rand-engine and dbldatagen, retaining schemas, null and domain checks, aggregates and executed plans that hash every payload column.
-- Each side warms once, then runs three timed samples in AB/BA/AB order. Setup, warm-up and complete output validation stay outside those sample clocks; the versioned JSON retains raw samples, medians, environment and package identity, wheel and harness hashes, validations and plans.
-- The workflow is unscheduled and non-required, carries no limit or ranking field and cannot change the internal 1.3 regression authority. The public comparison guide records the bounded observations, each workload's median result and their limits, without a universal-speed or production-throughput claim ([[documentation]]).
+- `benchmarks/endtoend.py` times five tools that build the same six columns (`SINK_SPEC` of the speed benchmark): rand-engine, DuckDB SQL, hand-written NumPy with pyarrow, Faker and Mimesis. The outputs are Parquet, CSV, JSON lines and records (Python dicts read one by one).
+- rand-engine and DuckDB run every output at 1 and 10 million rows, and Parquet and CSV at 100 million; NumPy every output at 1 and 10 million; Faker and Mimesis every output at 1 million. Every other cell is on the page with a reason. A curve times rand-engine's Parquet write of 10 million rows at `maxRowsPerBatch` 10,000, 100,000, 1,000,000 and one frame.
+- Each sample is one new process. The clock starts after the imports and stops when the file is closed or the last record is read; peak memory is the process's largest resident size, imports included, and is absent on Windows. 1 and 10 million rows are the mean of three samples; 100 million is one. A sample whose row count is wrong, or that fails, leaves its cell with the error as its reason, and the others go on; no cell starts after 90 minutes.
+- Each tool runs the quickest form found for it, at its newest release when the pins were set: DuckDB reads a table of row numbers with `preserve_insertion_order` off, so its threads share a file write; Faker and Mimesis fill a column at a time by one recipe. DuckDB may use every core under a 1 GB limit; the others use one thread. The comparators are installed by that CI job alone: no dependency declaration or lock names DuckDB or Mimesis.
+- The JSON holds every sample, the commit, the machine, the versions, each tool's threads and memory limit, and the reasons. `--render` writes the page and its three SVG charts from it with the standard library, and a test renders the committed JSON and compares the result with the committed files, so no figure is typed by hand. Under each table the page names every tool that beat rand-engine and by how much; a lead under 5% has no ratio.
+- On the published run, DuckDB is quicker than rand-engine for JSON lines (1.8 and 1.7 times) and records (3.1 and 3.5 times) at 1 and 10 million rows; rand-engine is quicker for CSV at every size; Parquet is close, each ahead at some size.
+- Known limits of the page: the reason for the missing records cells at 100 million rows says they would take most of the run's time, which its own figures contradict; the sentence on the internal record does not say that the previous release can run only part of its rows.
+- At each release a person dispatches the workflow on the release's code and commits the JSON, the page and the charts; no bot commits. The page names the measured commit, and no Python file of the package or of the harness changes between that commit and the release ([[documentation]]).
 
 ## Benchmark record
 
-- A candidate whose code touches a measured path records the CI artifact of its last measured head byte for byte as `docs/benchmarks.json` and `docs/BENCHMARKS.md`; the record commit adds only `docs/` and `tests/`, so the measured paths stay at the recorded head.
-- The committed JSON names its head and base commits; tests check that it names the recorded commits, holds every inventory row at both sizes but the named set `UNRECORDED` of rows added since its recorded head, and passes every repo limit.
-- The renderer opens `docs/BENCHMARKS.md` with its front-matter search description, and the docs site serves it as its Benchmarks page ([[documentation]]).
+- The record of the regression gate lives outside the site, in `benchmarks/record/` (`benchmarks.json`, `BENCHMARKS.md`): the CI artifact of the last measured head, byte for byte. It is taken from the same dispatch as the public page, or from a run of its own when a change touches a measured path between releases; the commit that stores it changes no measured path.
+- Tests check that the committed JSON names the recorded head and base commits, holds every inventory row at both sizes but the named set `UNRECORDED` of rows added since its recorded head, and passes every repo limit. It compares only the rows the previous release can run: two `uuid4` rows, while that release reads the older grammar.

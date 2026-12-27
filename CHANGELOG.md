@@ -33,8 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A public benchmark page: rand-engine timed end to end on a GitHub runner against DuckDB, hand-written NumPy code, Faker and Mimesis, with the results it loses, the cells not measured and the raw data. The internal speed record it replaces on the site is now in `benchmarks/record/`.
 - Site pages: "Why rand-engine" (it replaces the comparison page), a method reference, a gallery, this changelog, a roadmap, and recipes for S3 and a database.
-- Site addresses: the numbered guides are now `data-generator`, `spark-generator`, `writing-files`, `keys` and `recipes`, and `comparison` is now `why`. Each old address redirects to the new one.
+- Site addresses: the numbered guides are now `data-generator`, `spark-generator`, `writing-files`, `keys` and `recipes`, `comparison` is now `why`, and `BENCHMARKS` is now `benchmark`. Each old address redirects to the new one.
 - `DataGenerator` and `from_dataset` take `max_memory`, and `plan()` shows how an output splits into chunks before you run it.
 - `rand-engine benchmark --max-memory 1GB` times Parquet, CSV and JSON writes on your machine.
 - `RandSpecs.from_schema` maps `decimal` and time-zoned timestamp fields, refused before; a decimal takes its precision from its bounds.
@@ -43,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rand-engine generate FILE --out DIR` writes a dataset as one file per table, or a column map with `--rows N`, as Parquet, CSV or JSON.
 - `llms.txt` and `Agent skill` Project-URLs in the package metadata, pointing at the published `llms.txt` and `skills/rand-engine/SKILL.md`.
 - `context7.json` at the repository root: `docs` is the indexed folder; `specs`, `tests`, `benchmarks` and `evals` are excluded.
-- A front-matter `description` of 50 to 160 characters on each of the 17 docs pages, each one distinct.
+- A front-matter `description` of 50 to 160 characters on each docs page, each one distinct.
 - One catalog declares every method, parameter and default for both generators; `SparkGenerator` adds only the limits Spark needs.
 - One validator checks a spec for either engine. Where the engines differ, the refusal says so: `cols` is refused on `SparkGenerator` with a `fix` that points to `DataGenerator`.
 - `SpecValidationError` is importable from `rand_engine` and still subclasses `RandEngineError`. Its `.errors` lists one record per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; each `code` is one of 18 listed in `docs/errors.md`. A record's `message` holds no path, and its `fix` is an action that does not repeat `message`.
@@ -65,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `timeout` of `writeStream` is timed by a monotonic clock, so a change of the system clock no longer ends or stretches a stream.
 - A `writeStream` overwrite removes the earlier parts only after its first new part is written, so a first write that fails no longer loses them.
 - A `format` or `compression` of the wrong type, a wrong-typed table name given to `from_dataset`, and a compression outside the documented names, raise `RandEngineError` instead of a raw error.
+- The "Agent context" entry of the site menu, which led to a missing page, is gone; the section stays in Getting started.
 - `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`, and one that parses neither way is refused at validation.
 - `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
 - A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.
@@ -92,7 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Specs 0.8.1 accepted and generated wrong data for are now refused at validation: a negative weight, and a `cols` name that repeats a column.
 - One spec 0.8.1 generated is now refused at construction: `anomaly_values` that fit a column only after a global transformer changes its dtype (a global transformer is applied after construction, so construction judges the method's dtype).
 - The `get-started test-data` starter no longer writes Databricks notebook markers (`# Databricks notebook source`, `# COMMAND ----------`).
-- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for. The README opens with what the library is for and three examples that print their output, the 4.8× Faker comparison stays in the comparison page, and the PyPI summary names what the library generates.
+- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for. The README opens with what the library is for and three examples that print their output, and the PyPI summary names what the library generates.
 - `llms.txt` moves from the repository root to `rand_engine/llms.txt`; the wheel ships it, and the docs site serves it byte-equal to that file.
 - Package keywords are 17 terms, with `data-generation`, `python` and `test-fixtures` added; the classifiers add `Topic :: Software Development :: Testing :: Mocking` and `Topic :: Software Development :: Libraries :: Python Modules`.
 - The SparkGenerator guide states the pool contract: the mixed pools Spark writes faithfully and the classes construction refuses. `docs/errors.md` states which errors come from construction and which from generation.

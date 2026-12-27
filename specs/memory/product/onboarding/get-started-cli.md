@@ -31,7 +31,7 @@ sources:
 
 ## benchmark
 
-- `rand-engine benchmark [--max-memory 1GB]` writes `RandSpecs.customers()` at seed 42 as Parquet (2,000,000 rows), CSV (2,000,000) and JSON lines (500,000) into a temporary folder it removes, and prints one line per format: `<format> rows=<n> chunk_rows=<n> rows_per_us=<rate> est_peak_mb=<n>`, its chunk rows and peak those of `plan(format)` at that budget. It reads no process memory. `--max-memory` takes `<n>KB`, `<n>MB` or `<n>GB`; a value outside those forms exits 1 with one `error:` line.
+- `rand-engine benchmark [--max-memory 1GB]` writes `RandSpecs.customers()` at seed 42 as Parquet (2,000,000 rows), CSV (2,000,000) and JSON lines (500,000) into a temporary folder it removes, and prints one line per format: `<format> rows=<n> chunk_rows=<n> rows_per_us=<rate> est_peak_mb=<n>`, its chunk rows and peak those of `plan(format)` at that budget. It reads no process memory. `--max-memory` takes `<n>KB`, `<n>MB` or `<n>GB`; a value outside those forms, or a write the system refuses, exits 1 with one `error:` line; any other error is a defect of the library and shows its traceback.
 
 ## Cases
 

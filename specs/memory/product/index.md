@@ -54,7 +54,7 @@ command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent ski
 
 | slug | title | tldr |
 |------|-------|------|
-| `documentation` | Documentation site, llms.txt and agent skill | Strict-built docs, README, llms.txt and Agent guidance cover APIs, tutorials, compatibility, migration, support and security routes. |
+| `documentation` | Documentation site, llms.txt and agent skill | Strict-built docs, README, llms.txt and Agent guidance cover the methods, tutorials, recipes, a measured benchmark, migration, support and security routes. |
 | `get-started-cli` | The rand-engine CLI | The rand-engine console script lists six starters, scaffolds one without overwriting, generates a JSON dataset's files and times writes under a memory budget. |
 
 ### output
@@ -68,7 +68,7 @@ command line ([[get-started-cli]]), with the docs site, `llms.txt` and agent ski
 | slug | title | tldr |
 |------|-------|------|
 | `agent-eval` | Agent eval | A CI gate on whether rand-engine's shipped docs let a headless agent use each feature: ten offline usage tasks, a sandbox canary, k trials per leg. |
-| `benchmarks` | Performance benchmarks | CI enforces same-runner rand-engine regression limits and separately records bounded, validated observations against Faker and dbldatagen. |
+| `benchmarks` | Performance benchmarks | Two measurements in CI: a same-runner gate on rand-engine's own speed, and a public page that times it end to end against DuckDB, NumPy, Faker and Mimesis. |
 
 ### relations
 

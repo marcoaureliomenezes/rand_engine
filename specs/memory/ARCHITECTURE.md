@@ -28,7 +28,7 @@ commit that carries its accepted ADR.
 - jsonschema `^4.23.0` (test group only, never runtime; pip-installed on the four CI test legs) — checks `rand_engine/randspec.schema.json` against the conformance corpus.
 - ruff `>=0.17.1` (test group) — pydocstyle `D` rules with the numpy convention on the public-surface modules.
 - Zensical `==0.0.70` and mkdocstrings-python `==2.0.9` (optional `docs` group, Python `>=3.11`) — the strict docs-site build and its API reference from numpy-style docstrings, over `mkdocs.yml`.
-- GitHub Actions — test matrix, advisory security scans, same-runner A/B regression benchmarks against the latest closed release, a non-gating isolated cross-library observation, an agent eval gate, publishing of closed releases through PyPI Trusted Publishing after the operator approves the `production` environment, and an isolated docs build with a guarded GitHub Pages deploy.
+- GitHub Actions — test matrix, advisory security scans, same-runner A/B regression benchmarks against the latest closed release, a public end-to-end benchmark run by hand that gates nothing, an agent eval gate, publishing of closed releases through PyPI Trusted Publishing after the operator approves the `production` environment, and an isolated docs build with a guarded GitHub Pages deploy.
 
 ## Structure
 
@@ -56,16 +56,17 @@ rand_engine/
     spec_validator.py      check(spec, engine, parents) — the one spec engine, CODES, recorder, stream_key
     dataset.py             the dataset compiler: check_dataset, compile_table, table_seed, is_dataset, legal_name with NAME (its alphabet) and DEVICES, the one name rule
     exceptions.py          RandEngineError family; SpecValidationError carries .errors
-  file_handlers/     _memory.py (parse_max_memory, chunk_rows: the one rows-per-frame decider, the measured factors), writer.py (FileWriter: the two modes, the wrong-shape refusal, _owned_parts, the one part matcher of both writers), _writer_batch.py (file and SQLite batch output), _writer_stream.py (file streams), file_handler.py (per-file-format sessions; _native_as_text; chunk_check, the type rule of budget chunks)
+  file_handlers/     _memory.py (parse_max_memory, chunk_rows: the one rows-per-frame decider, the measured factors), writer.py (FileWriter: the two modes, the wrong-shape refusal, _owned_parts, the one part matcher of both writers), _writer_batch.py (file and SQLite batch output), _writer_stream.py (file streams), file_handler.py (per-file-format sessions; _COMPRESSIONS, the one table of accepted compression names; _native_as_text; chunk_check, the type rule of budget chunks)
   examples/          CommonRandSpecs (alias RandSpecs, with faker_pool and from_schema), AdvancedRandSpecs
   templates/         WebServerLogs template, IRandomSpec
   utils/             StreamHandler
 scripts/
-  docs_site.py       isolated docs-site input and raw resources
-  catalog_artifacts.py  writes the JSON Schema (column map and dataset), the TypedDicts and four marker blocks (two guides' method tables, the skill table, the llms.txt grammar card) from the catalog; --check lists drift
+  docs_site.py       isolated docs-site input and raw resources; RENAMED, the old raw names still served
+  catalog_artifacts.py  writes the JSON Schema (column map and dataset), the TypedDicts and five marker blocks (two guides' method tables, the methods page, the skill table, the llms.txt grammar card) from the catalog; --check lists drift
 benchmarks/
-  comparison.py      isolated observational runner for bounded Python and Spark contracts
-  comparison-requirements.txt  pinned CI-only environment for that runner
+  speed.py           the regression gate: same-runner A/B against the latest release tag; SINK_SPEC, the six-column table both benchmarks write
+  endtoend.py        the public benchmark: one process per sample, five tools, four outputs; renders the page and charts from its JSON
+  record/            the regression gate's last CI artifact, byte for byte
 evals/
   run.py             CI-only agent eval runner: fresh venv per trial, isolated headless claude -p per round, the task's check
   _check.py          the usage checks' shared layers: artifact, provenance re-run under a recording shim, documented use
@@ -79,8 +80,8 @@ evals/
 - Generation is NumPy-first: every column is one array call; one `RandGenerator` decider makes an all-text column `string[pyarrow]`, then the columns are assembled into one DataFrame and transformed.
 - The Spark path builds ordinary columns as native expressions plus one broadcast join per `choice` or `weighted_choice` column; a key-only `mapInPandas` adapter applies the shared indexed `Keys` authority, with no row-wise Python UDF or Spark hash substitute.
 - Relations are stateless `pk` and `fk` column methods; an `fk` lives in a table of a dataset document, and `validators.dataset` checks the whole document and resolves each `references` to the parent `pk` column and rows before any row exists; no database read, lookup SQL, checkpoint or retained key state participates in generation. The SQLite integration persists generated rows only.
-- File writers stage output beside the destination and move it in only after every file closes; a final file is generated in `chunk_rows`' near-equal chunks above the memory budget, or one `maxRowsPerBatch` row batch at a time, each budget chunk passing `chunk_check`. A single file is replaced atomically; a folder overwrite moves the new parts in, then removes the part files one matcher says the writers own, removing the moved parts again when a move raises. The text writers and `stream_dict` render `date`, `timestamp` and `decimal` columns through `native_text`, decided by the column type. SQLite overwrite stages an adjacent database and replaces only the selected table; append uses one transaction.
-- Documentation preparation copies tracked sources into a caller-owned isolated input and emits raw Markdown, a site-root byte copy of `rand_engine/llms.txt`, all starter resources and a byte copy of the canonical Agent Skill. The workflow renders that isolated input with Zensical and combines its HTML with those prepared resources.
+- File writers stage output beside the destination and move it in only after every file closes; a final file is generated in `chunk_rows`' near-equal chunks above the memory budget, or one `maxRowsPerBatch` row batch at a time, each budget chunk passing `chunk_check`. A single file is replaced atomically; a folder overwrite moves the new parts in, then removes the part files one matcher says the writers own, removing the moved parts again when a move raises. A stream overwrite removes the earlier parts only after its first microbatch has written its part. The text writers and `stream_dict` render `date`, `timestamp` and `decimal` columns through `native_text`, decided by the column type. SQLite overwrite stages an adjacent database and replaces only the selected table; append uses one transaction.
+- Documentation preparation copies tracked sources into a caller-owned isolated input and emits raw Markdown under the current and the old page names, a site-root byte copy of `rand_engine/llms.txt`, all starter resources and a byte copy of the canonical Agent Skill. The workflow renders that isolated input with Zensical and combines its HTML with those prepared resources.
 - Only a push to `master` uploads the site and deploys it to GitHub Pages, through one bounded `pages-public-site` queue.
 
 <!-- dadaia:fixed slop-code -->
