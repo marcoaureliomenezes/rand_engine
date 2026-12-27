@@ -64,8 +64,8 @@ Wave 1 has disjoint write sets; Job 5 was added after the reviews and starts whe
 
 1. Merge Jobs 1, 2, 3 as they are ready; then Job 4's `WT sync`, review, merge.
 2. Push `wt-rc`, watch CI (the pandas 2.2.0 leg is the only gate for AC108.3).
-3. Resolve the eight bugs; build the candidate wheel and run the one discovery round (E7), by hand, gating nothing.
-4. Closure: AC116.1 to AC116.3 (memory pass; two blind judges).
+3. Resolve the eight bugs. No discovery round (E24).
+4. Closure: AC116.1 to AC116.3 (memory pass; no third scoring, ruling 72).
 
 ## 3. Gates and environment
 

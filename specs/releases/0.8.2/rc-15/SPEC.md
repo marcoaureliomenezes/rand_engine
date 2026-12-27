@@ -122,7 +122,7 @@ Bugs `refusal-texts-mislead` and `schema-accepts-refused-values`.
 ### FR112 — One page says what 1.0 keeps (Job 4)
 
 - D112.1 (E3): `docs/stability.md`, about 40 lines. It lists the public names; the spec grammar and its schema; the command line; the error codes and `.errors`; the seed rule and its limits. It says what is not promised: the text of an error message, names that start with an underscore, and equal values between NumPy versions. It says how a name is retired.
-- D112.2: it is written in the future tense of 1.0 and joins the Reference menu and `llms.txt`.
+- D112.2: it is written in the present tense and joins the Reference menu and `llms.txt`.
 - D112.3 (528): the migration page says that setting an old writer attribute, such as `writer.write_format = …`, has no effect; call `format()`. It says a stream overwrite keeps the old files until the first new one is written.
 - AC112.1 (unit, `tests/test_docs.py`): the page names exactly the names of `rand_engine.__all__` and every error code of the catalog.
 - AC112.2 (a read by the reviewer): each promise is checked against the code.
@@ -160,7 +160,7 @@ Bugs `refusal-texts-mislead` and `schema-accepts-refused-values`.
 ### FR116 — Closure
 
 - AC116.1: `release.py check` exits 0; the Origin bugs are resolved; the memory pass covers `release.py drift`.
-- AC116.2: two read-only judges score the merged head on the 15 dimensions, blind to each other. Each point lost has a named cause. A judge discounts only a point whose cause is written and outside the reach of the work (ruling 67); the full list of discounts goes to the operator before the freeze. `quality-rubric-nine` exits only if every dimension then stands at 9 or more.
+- AC116.2: fell by ruling 72; the 1.0 no longer waits for the score. Two judges scored the candidate a second time, before Jobs 9 to 11, and not every dimension reached 9; there is no third scoring. `quality-rubric-nine` leaves the backlog as rejected.
 - AC116.3 (a read): the CHANGELOG and the migration page hold every line of section 5.
 
 ## 5. Breaking changes against 0.8.1
@@ -173,10 +173,18 @@ The 0.8.1 behaviour of the first three rows, and of `force_ascii="no"`, was run 
 | `anomaly_values` alone (ruling 65) | **Breaking:** `anomaly_values` without `anomaly_rate` is refused; it was ignored. | Add `anomaly_rate`, or remove `anomaly_values`. |
 | `transformers` (ruling 65) | **Breaking:** `transformers()` takes a list or tuple of functions. | Wrap a generator or set in `list(...)`. |
 | option values (ruling 68) | **Breaking:** a writer option of the wrong type, such as `force_ascii="no"`, is refused. | Pass `True` or `False`; `timeout` and `trigger` take a number of seconds, 0 or more. |
-| error class | **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`. | Catch `rand_engine.RandEngineError`. |
+| error class | **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError`, or an `OSError` such as `FileNotFoundError` or `PermissionError`. | Catch `rand_engine.RandEngineError`. |
 | `stream_dict` with size 0 (ruling 68) | **Breaking:** `stream_dict` refuses a size of 0, which never returned. | Use a size of at least 1. |
+| `timeout` | **Breaking:** a `Decimal` or negative `timeout` is refused. | Pass an `int` or a `float`, 0 or more. |
+| `sep=None` | **Breaking:** `sep=None` is refused. | Leave `sep` out to write commas. |
+| long `trigger` | **Breaking:** `trigger` refuses a pause longer than the platform can sleep. | Pass a shorter pause. |
+| counts | **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. | Pass a smaller number. |
+| `faker_pool` | **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name, or a list, tuple or dict of names. | Pass a whole number, and a locale such as `"en_US"`. |
+| empty path | **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. | Pass the file name. |
+| path without a file name | **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. | End the path with a file name. |
+| names alike as text | **Breaking:** every file writer refuses two columns whose names read the same as text, such as `1` and `"1"`. | Rename one of them. `get_df` still keeps both. |
 
-Not breaking, one line each: `RandEngineError` in the package (Added); quicker booleans and small budgets (Changed); lists in stream records and the stream with no columns (Fixed). `max_memory` and the JSON Schema are not in 0.8.1.
+Not breaking, one line each: `RandEngineError` in the package (Added); quicker booleans and small budgets (Changed); lists in stream records and the stream with no columns (Fixed). `max_memory` and the JSON Schema are not in 0.8.1. Also under Fixed: a `save` of 0 rows to CSV, JSON or Parquet takes a column named by an integer; a path through a link and `..` works; a Parquet `append` under `~` reads the file it replaces; `append` onto a damaged file, and a value a writer cannot write, raise `RandEngineError`.
 
 ## 6. Existing asserts that move
 
@@ -195,8 +203,9 @@ Found by running the suite on a scratch copy with the changes of FR107 to FR110 
 | 9 | `…::test_save_above_the_budget_generates_in_chunks` (json), `…::test_sqlite_above_the_budget_writes_its_chunks` | 25 chunks of 8,000, and 23 of about 8,696, become 20 of 10,000 | D110.2 (ruling 66) | 3 |
 | 10 | `tests/test_endtoend.py`: `PLANNED`, and one row of `test_a_gap_reason_says_what_is_true_of_that_tool_and_output` | three cells join the grid; the row with the false reason leaves | D115.1 | 3 |
 | 11 | `tests/test_docs.py::test_every_nav_page_but_home_has_its_own_search_description` | 21 pages become 22, 22 descriptions become 23 | D112.1 | 4 |
+| 12 | `tests/test_docs.py::test_reference_navigation_exposes_the_main_writer_and_error_destinations` | the Reference menu gains a fifth entry, `Stability` | D112.2 (ruling 70) | 4 |
 
-All eleven rows are approved (ruling 69), the row that leaves in 10 included. Any other assert that must move stops its job.
+Rows 1 to 11 are approved by ruling 69, the row that leaves in 10 included, and row 12 by ruling 70. Any other assert that must move stops its job.
 
 ## Replaces
 
@@ -226,6 +235,18 @@ All eleven rows are approved (ruling 69), the row that leaves in 10 included. An
 - **Discounts** (ruling 67). A point with a written cause outside the reach of the work does not count: the PyPI page before publication, or an `fk` slower than raw NumPy because its keys do not depend on the batch size. The operator sees the whole list before the freeze.
 - This candidate removes the causes we can remove. It does not guarantee a 9: the judges give the score.
 
+## 7a. What did not hold as written
+
+- **The jobs.** Four were planned and eleven ran. Jobs 5 to 8 took the findings of the reviews and of CI, Jobs 9 and 10 those of the second scoring, and Job 11 the public types (ruling 71) and the last page lines. Ruling 72 approved them and closed the list. They serve FR107, FR109, FR112, FR113 and FR114, so no FR was added.
+- **The rule of the 9**, at the top of this SPEC: it ended with ruling 72.
+- **D107.6:** any `os.PathLike` of text is a path, not only `pathlib.Path` (E18).
+- **D109.3:** the refusal of a list or tuple covers `choice`, `weighted_choice` and those inside `compose`; the three map methods still take them, as in 0.8.1 (E16).
+- **D109.6:** the schema accepts an empty `parts`, as the library does (E15). It also refuses a `choice` pool of mixed types and a permuted `pk` without `domain`.
+- **D110.2:** the smallest chunk is 10,000 rows only while such a chunk is estimated at 20 MB or less; wider rows get fewer, never under 1,000 (E13).
+- **D112.1:** the page also promises the names of `rand_engine.randspec_types` (ruling 71).
+- **D114.3:** no discovery round ran on the candidate, since that round meets only what is published (E24).
+- **E19:** a wrong count of `cols` is refused for every pool, as decided, but the CHANGELOG line that E19 asked for falls (E36). 0.8.1 already refused every wrong count and lost no level; the gap was born in rc-10 and never published, so a "Fixed" line would be false.
+
 ## 8. Operator rulings (verbatim)
 
 Operator, 2026-12-27:
@@ -236,5 +257,8 @@ Operator, 2026-12-27:
 - **67**: "Alguns pontos não dá para ganhar antes da 1.0, por mais que se trabalhe. Exemplos: a página do PyPI só muda ao publicar, e fk é mais lenta que NumPy puro porque garante as mesmas chaves em qualquer tamanho de lote. Como aplico a regra do 9 nesses casos?" → "Descontar com causa escrita (Recomendado)".
 - **68** (this SPEC): "O escopo da rc-15 está escrito com as suas quatro respostas. Ela faz todo valor errado (seed, caminho, opção, taxa) dar um erro claro da rand-engine; tira as falhas silenciosas e dois streams que travam para sempre; acelera booleanos e gravação com pouca memória; cria uma página com o que a 1.0 promete manter; e melhora README, site e textos para agentes. Além do que você já aprovou, opção de gravação com tipo errado e stream de tamanho zero também passam a dar erro. RandEngineError entra na lista de nomes públicos da constituição. Aprova?" → "Aprovo o escopo (Recomendado)".
 - **69** (section 6): "A rc-15 muda 11 grupos de testes existentes. Oito trocam o valor esperado ou a entrada: 5 nomes públicos viram 6; seed=True vira seed=1; anomaly_values sozinho e listas em choice viram recusa; um 'a int' vira 'an int'; o site ganha uma página. Isso inclui mais quatro casos do pedaço mínimo de 10.000 linhas: você aprovou dois, mas o ensaio mostrou que são seis. No benchmark, três medições entram e sai um caso que conferia um motivo falso na página. Aprova a lista?" → "Aprovo a lista (Recomendado)".
+- **70** (section 6, row 12), on the fifth entry of the Reference menu → "Aprovo o quinto item (Recomendado)".
+- **71**, on publishing one type per method (`IntegerSpec` and the others) → "Publicar na 1.0 (Recomendado)".
+- **72**: "Posso retirar a exigência de nota 9 e terminar a 1.0.0 só com essa lista fechada, deixando para a 1.0.1 todo achado que não perca dados, trave ou gere resultado errado?" → "então, congele o escopo e siga até o final".
 
 Main thread, delegated: E1 (D109.2), E2 (D107.8, D109.3), E3 (D112.1), E4 (D107.1 to D107.3), E5 (D108.4), E6 (D110.2), E7 (D114.3), E8 (the four jobs, D111.2), E9 (FR115), E10 (section 3), E11 (D114.2), E12 (the PLAN stands approved while it is these four parallel jobs).
