@@ -1504,3 +1504,74 @@ def test_a_pool_of_dicts_reads_back_equal_from_parquet_and_json(tmp_path, format
 
   assert read(path)["c"].tolist() == [{"a": 1}, {"a": 1}]
 
+
+def _unreadable(path, case, save):
+  """Leave at ``path`` an existing file that ``append`` cannot read and return its bytes."""
+  if case == "garbage":
+    path.write_bytes(b"not a compressed file\n" * 3)
+  elif case == "truncated":
+    save()
+    path.write_bytes(path.read_bytes()[:-10])
+  elif case == "damaged-row-group":
+    save()
+    data = path.read_bytes()
+    path.write_bytes(data[:4] + b"\xff" * 40 + data[44:])
+  else:
+    save()
+  data = path.read_bytes()
+  if case == "no-read-permission":
+    path.chmod(0)
+    if os.access(path, os.R_OK):
+      pytest.skip("this user reads a file without read permission")
+  return data
+
+
+@pytest.mark.parametrize("case", ["garbage", "truncated", "no-read-permission"])
+@pytest.mark.parametrize("format_type,compression,name", [
+  ("csv", "gzip", "out.csv.gz"), ("csv", "zip", "out.csv.zip"), ("csv", "bz2", "out.csv.bz2"), ("csv", "xz", "out.csv.xz"),
+  ("json", "gzip", "out.json.gz"), ("json", "zip", "out.json.zip"), ("json", "bz2", "out.json.bz2"), ("json", "xz", "out.json.xz"),
+  ("parquet", "snappy", "out.parquet"), ("csv", None, "out.csv"), ("json", None, "out.json"),
+])
+def test_append_onto_a_file_it_cannot_read_raises_rand_engine_error_and_leaves_it(tmp_path, format_type, compression, name, case):
+  if compression is None and case != "no-read-permission":
+    pytest.skip("append copies the bytes of an uncompressed text file")
+  path = tmp_path / name
+
+  def save(mode="overwrite"):
+    writer = DataGenerator(PK_SPEC).size(100).write.format(format_type).mode(mode)
+    (writer.option("compression", compression) if compression else writer).save(str(path))
+
+  before = _unreadable(path, case, save)
+  with pytest.raises(RandEngineError, match="append cannot read") as error:
+    save("append")
+
+  assert error.value.fix
+  assert [entry.name for entry in tmp_path.iterdir()] == [name]
+  path.chmod(0o600)
+  assert path.read_bytes() == before
+
+
+def test_append_onto_a_parquet_file_with_a_damaged_row_group_raises_rand_engine_error_and_leaves_it(tmp_path):
+  path = tmp_path / "out.parquet"
+
+  def save(mode="overwrite"):
+    DataGenerator(PK_SPEC).size(100).write.format("parquet").mode(mode).save(str(path))
+
+  before = _unreadable(path, "damaged-row-group", save)
+  with pytest.raises(RandEngineError, match="append cannot read") as error:
+    save("append")
+
+  assert error.value.fix and path.read_bytes() == before
+  assert [entry.name for entry in tmp_path.iterdir()] == ["out.parquet"]
+
+
+def test_append_onto_a_zip_of_two_members_raises_rand_engine_error_with_a_fix(tmp_path):
+  path = tmp_path / "out.csv.zip"
+  with zipfile.ZipFile(path, "w") as archive:
+    archive.writestr("a.csv", "id\n1\n")
+    archive.writestr("b.csv", "id\n2\n")
+  before = path.read_bytes()
+  with pytest.raises(RandEngineError, match="exactly one data file") as error:
+    DataGenerator(PK_SPEC).size(2).write.format("csv").option("compression", "zip").mode("append").save(str(path))
+
+  assert error.value.fix and path.read_bytes() == before
