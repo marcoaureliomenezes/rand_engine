@@ -1924,3 +1924,26 @@ def test_an_object_column_arrow_cannot_type_is_refused_with_a_fix_that_works(tmp
   assert list(tmp_path.iterdir()) == []
   _with_object_column(values, repair).write.format(format_type).save(str(tmp_path / "out"))
   assert [entry.name for entry in tmp_path.iterdir()] == [f"out.{format_type}"]
+
+
+_ONE_TEXT = {1: {"method": "integer", "min": 0, "max": 9}, "1": {"method": "integer", "min": 0, "max": 9}}
+
+
+@pytest.mark.parametrize("size", [0, 2])
+@pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start"])
+def test_two_names_a_file_would_show_alike_are_refused_by_every_file_writer(tmp_path, sink, size):
+  generator = DataGenerator(_ONE_TEXT, seed=1).size(size)
+  assert list(generator.get_df().columns) == [1, "1"]
+  with pytest.raises(RandEngineError, match="two columns are named '1'") as error:
+    _write(generator, sink, tmp_path)
+
+  assert error.value.fix
+  assert _files(tmp_path) == []
+  renamed = DataGenerator({"one": _ONE_TEXT[1], "1": _ONE_TEXT["1"]}, seed=1).size(size)
+  _write(renamed, sink, tmp_path)
+  assert _files(tmp_path) != []
+
+
+def test_stream_dict_keeps_both_names_that_a_file_would_show_alike():
+  record = next(DataGenerator(_ONE_TEXT, seed=1).size(1).stream_dict())
+  assert {1, "1"} <= set(record)
