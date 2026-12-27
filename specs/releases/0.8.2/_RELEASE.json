@@ -1,7 +1,7 @@
 {
   "schema": "release-state-v1",
   "release": "0.8.2",
-  "phase": "CLOSURE",
+  "phase": "DEFINITION",
   "defined": {
     "ts": "2026-12-27T12:42:56Z"
   },
@@ -851,6 +851,12 @@
       "kind": "summary",
       "candidate": "rc-15",
       "text": "delivered: rc-15 SPEC FR107-FR116 (rulings 64-73). A wrong call argument raises RandEngineError with a fix, from one judge of arguments and one table of writer options; two streams that never returned are corrected, and a Parquet append under ~ no longer loses rows; refusals name the change that works; 10M booleans take 0.038-0.041 s against 0.122-0.136 s, and 3M Parquet rows under a 100MB budget 2.51-3.55 s against 9.71-14.49 s (review of Job 3); the Stability page, the public spec types, UUID and orphan key recipes, share tags. Eleven jobs merged on APPROVED verdicts, four of them planned (SPEC section 7a); the suite went from 3756 passed at the merge of Job 3 to 4786 at that of Job 11. CI Tests on Push 52186767918 of c0e83d9: every job green. Agent eval after Job 7: candidate wheel 29 of 30, 0.8.1 11 of 30; discovery on the published release 0 of 3. 24 bugs registered, 22 resolved and 2 superseded by a successor. The eight of the Origin, all resolved: call-arguments-raise-raw-errors, transformers-iterator-applies-once, stream-dict-size-zero-never-returns, stream-dict-without-columns-never-returns, stream-dict-list-with-null-yields-arrays, csv-dict-pool-raises-raw-arrow-error, refusal-texts-mislead, schema-accepts-refused-values. Six name another bug of this candidate as their cause: numpy-array-of-another-shape-beside-datetime64-crashes-arrow, column-conversion-failure-raises-raw-error, output-names-equal-as-text-write-two-columns, save-through-a-link-and-dots-fails, parquet-on-a-full-disk-keeps-the-file-open, parquet-append-onto-a-damaged-file-keeps-it-open. Net lines per directory since rc-14, without specs (AC111.2): benchmarks +34 -22, docs +349 -35, evals +13 -2, rand_engine +778 -401, root files +46 -5, scripts +26 -5, skills +2 -2, tests +1435 -30, in all +2683 -502. AC116.2 fell by ruling 72. Memory pass: 12 atoms read, 10 changed, with index.md, the catalog and ARCHITECTURE.md; carried: setuptools-ghsa-xmj3-open-on-master, until master takes 1.0.0; to 1.0.1, the review findings that lose no data, do not crash and give no wrong result, docs/writing-files.md naming OSError for a folder on another filesystem among them; backlog exits: quality-rubric-nine rejected (ruling 72); release-1-0, adoption-measured, native-core-research and stream-datetime-stable-text stay live"
+    },
+    {
+      "ts": "2026-12-27T23:50:43Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
     }
   ]
 }
