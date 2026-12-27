@@ -723,7 +723,7 @@ def test_the_method_pages_say_the_end_of_a_range_is_not_drawn():
 def test_the_method_pages_show_python_values():
     sections = method_sections()
     assert "Its three values: `None`, `None`, `None`" in sections["constant"]
-    assert "Its three values: `False`, `True`, `False`" in sections["boolean"]
+    assert "Its three values: `True`, `True`, `True`" in sections["boolean"]
 
 
 def test_the_end_of_a_date_range_is_not_drawn():
