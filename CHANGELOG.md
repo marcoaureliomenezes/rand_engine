@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `trigger(frequency=)` is now `trigger(interval=)`.
 - **Breaking:** `SparkGenerator(metadata=)` and its `.metadata` attribute are now `random_spec`.
 - **Breaking:** `wrapped_df_generator` and `FileWriterError` are gone.
-- **Breaking:** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`, `microbatch_def` and `file_def` are private.
+- **Breaking:** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`, `microbatch_def`, `file_def`, `write_format`, `write_mode` and `write_options` are private.
 - The spec grammar has one form, the flat column: `{'method': 'integer', 'min': 18, 'max': 80}`. The `kwargs` wrapper is gone. A column that still carries `kwargs` is refused with `legacy_kwargs`, and its `fix` gives the same column written flat, with the old names already renamed. There is no alias and no deprecation window.
 - Method, parameter and column-key names changed once, with no alias: 13 methods, 10 parameters and 3 column keys. `transformers` is now `apply`; `args` and `constraints` are gone. An old name is refused with `renamed`, and its `fix` gives the new spelling. The full table is in the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
 - A seed gives different values than in 0.8. Each column now draws from its own random streams, so a column's values do not change when other columns are added, removed or reordered. For `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `exponential`, `lognormal`, `constant` and `uuid4`, a column's values do not depend on how rows are split across `get_df` calls; `poisson`, `zipf` and the correlated methods are outside that guarantee. For the same seed, `pk` values and a `constant`'s value are the same as in 0.8; a `constant`'s nulls can fall on other rows, and `fk` values and every other seeded `DataGenerator` value change once. On `SparkGenerator` the `pk` values are the same, its ordinary columns stay unseeded, and a seeded `fk` value changes once; unseeded output behaves as before. Renaming a column changes its seeded values. The weighted and count methods `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw from one new sampler, so their seeded values change once too, integer weights included: re-record any expected value you fixed for them.
@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Site pages: "Why rand-engine" (it replaces the comparison page), a method reference, a gallery, this changelog, a roadmap, and recipes for S3 and a database.
+- Site addresses: the numbered guides are now `data-generator`, `spark-generator`, `writing-files`, `keys` and `recipes`, and `comparison` is now `why`. Each old address redirects to the new one.
 - `DataGenerator` and `from_dataset` take `max_memory`, and `plan()` shows how an output splits into chunks before you run it.
 - `rand-engine benchmark --max-memory 1GB` times Parquet, CSV and JSON writes on your machine.
 - `RandSpecs.from_schema` maps `decimal` and time-zoned timestamp fields, refused before; a decimal takes its precision from its bounds.
@@ -56,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
+- `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
+- The `get_df` refusal above the memory budget no longer advises `size()`, which a `from_dataset` generator refuses.
+- The `timeout` of `writeStream` is timed by a monotonic clock, so a change of the system clock no longer ends or stretches a stream.
 - `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`, and one that parses neither way is refused at validation.
 - `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
 - A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.
@@ -76,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Public types: a parameter whose default is `None`, such as `seed` or a `stream_dict` rate, is typed to accept `None`, and every public method of the generators and writers declares what it returns.
 - The docs, the starters, the agent skill, the eval task and the benchmark use the dataset form for `fk`: a dataset document with `references`, built through `from_dataset`.
 - `size` must be a non-negative integer or a callable returning one; anything else is refused when the size is resolved, with `size must be a non-negative integer, got <value>`; generating with no size set raises `No size set: call .size(n) with an int or a callable returning one.` `SparkGenerator` now takes a callable size too, where 0.8.1 raised a raw `TypeError`.
 - Specs 0.8.1 accepted and then failed on are now refused at validation or construction: a date bound that is not a date, a start after its end, a timezone-aware start or end, an all-zero weight, `distincts_map` categories of mixed types, `complex_distincts` with a multi-character replacement, reported together with the column's template errors; on `DataGenerator` also an ordinary method with `cols: []` or with several `cols` names, `distincts` with mixed value types, and an fk `born_before` whose first row has no eligible parent. `SparkGenerator` keeps generating the `distincts` pools of mixed types that it writes faithfully, such as `['x', None]` or `[1, 2.5]`; the Fixed entry names the refused ones.
