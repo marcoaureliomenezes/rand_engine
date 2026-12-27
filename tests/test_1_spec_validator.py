@@ -1,12 +1,15 @@
 """The engine `check(spec, engine)` over the conformance corpus."""
 
 import ast
+import json
 import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
+import jsonschema
 import numpy as np
 import pandas as pd
 import pytest
@@ -674,3 +677,34 @@ def test_anomaly_values_without_a_rate_names_both_ways_out():
 def test_a_refusal_states_its_message_and_fix(spec, message, fix):
     (record,) = check(spec, "numpy")
     assert (record["message"], record["fix"]) == (message, fix)
+
+
+SCHEMA = jsonschema.Draft202012Validator(json.loads(
+    (Path(__file__).resolve().parents[1] / "rand_engine" / "randspec.schema.json").read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("column", [
+    {"method": "choice", "values": []},
+    {"method": "weighted_choice", "weights": {}},
+    {"method": "choice_map", "map": {}, "cols": ["k", "v"]},
+    {"method": "weighted_choice_map", "map": {}, "cols": ["k", "v"]},
+    {"method": "choice_levels", "map": {}, "cols": ["k", "v"]},
+    {"method": "compose", "pattern": "x", "slot": "x", "parts": []},
+    {"method": "pk", "step": 0},
+    {"method": "constant", "value": [1]},
+    {"method": "constant", "value": {"a": 1}},
+    {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]},
+])
+def test_the_schema_refuses_what_one_value_shows(column):
+    assert check({"c": column}, "numpy") != []
+    assert not SCHEMA.is_valid({"c": column})
+
+
+@pytest.mark.parametrize("column", [
+    {"method": "integer", "min": 0, "max": 9, "anomaly_rate": 0, "anomaly_values": []},
+    {"method": "pk", "step": -1},
+    *[{"method": "constant", "value": value} for value in (None, True, 7, 1.5, "x")],
+])
+def test_the_schema_accepts_what_the_library_accepts_beside_those_refusals(column):
+    assert check({"c": column}, "numpy") == []
+    assert SCHEMA.is_valid({"c": column})
