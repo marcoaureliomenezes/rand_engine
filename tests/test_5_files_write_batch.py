@@ -1720,20 +1720,47 @@ _UNWRITABLE = {
   "list-that-holds-itself": [_LOOP, _LOOP],
 }
 
+# the cases where the writer does not know which column failed
+_NO_COLUMN = {("surrogate", "sqlite"), ("bytes-not-utf8", "csv"), ("empty-dicts", "csv"), ("empty-dicts", "parquet"), ("empty-dicts", "start")}
+_WORDS = "turn the values into text that UTF-8 can encode, in a transformers() function"
+_AS_TEXT = "df['c'] = df['c'].astype(object).map(lambda v: str(v).encode('utf-8', 'replace').decode())"
 
-@pytest.mark.parametrize("values", _UNWRITABLE.values(), ids=_UNWRITABLE)
+
+@pytest.mark.parametrize("name", _UNWRITABLE)
 @pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start"])
-def test_a_value_a_writer_cannot_take_is_written_or_refused_with_a_fix_that_works(tmp_path, values, sink):
+def test_a_value_a_writer_cannot_take_is_written_or_refused_with_a_fix_that_works(tmp_path, name, sink):
+  values = _UNWRITABLE[name]
   try:
     _write(_column_of(values), sink, tmp_path)
     return
   except RandEngineError as error:
     fix = error.fix
 
-  assert fix and "df['c'] = " in fix
+  if (name, sink) in _NO_COLUMN:
+    assert fix == _WORDS
+    repair = _AS_TEXT  # the words, followed by hand
+  else:
+    assert fix and "df['c'] = " in fix
+    repair = fix[fix.index("df['c'] = "):]
   assert _files(tmp_path) == []  # a stream leaves the folder it made, with no part
-  _write(_column_of(values, fix[fix.index("df['c'] = "):]), sink, tmp_path)
+  _write(_column_of(values, repair), sink, tmp_path)
   assert len(_files(tmp_path)) == 1
+
+
+def test_a_refusal_that_knows_no_column_names_none_in_its_fix(tmp_path):
+  def add(text):
+    def transform(df):
+      column = pd.Series([{"a": 1}, {"a": 2}], index=df.index, dtype=object)
+      return df.assign(payload=column.map(str) if text else column)
+
+    return DataGenerator(PK_SPEC).size(2).transformers([transform])
+
+  with pytest.raises(RandEngineError, match="the frame holds values Arrow cannot write") as error:
+    add(text=False).write.format("csv").save(str(tmp_path / "out.csv"))
+
+  assert error.value.fix == _WORDS
+  add(text=True).write.format("csv").save(str(tmp_path / "out.csv"))
+  assert pd.read_csv(tmp_path / "out.csv")["payload"].tolist() == ["{'a': 1}", "{'a': 2}"]
 
 
 @pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start", "stream_dict"])
