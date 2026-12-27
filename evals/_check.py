@@ -65,7 +65,7 @@ def listing(path):
 seam = DataGenerator._file_seam
 def file_seam(self):
     pair = seam(self)
-    note(pair[0].args[0])
+    note(getattr(pair[0], "__wrapped__", pair[0]).args[0])
     return pair
 DataGenerator._file_seam = file_seam
 
