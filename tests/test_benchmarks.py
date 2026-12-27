@@ -405,13 +405,13 @@ def test_run_times_a_variant_on_the_base_tree_when_base_has_the_method_but_not_t
                        [{"method": "date_text_time", "rows": 10, "get_df_s": 1.0}]) == ([("date_text_time", 10)], [])
 
 
-TERMINAL_HEAD = "c66ccc49c48abc8ba2c33b10da5fad07cca518ea"
+TERMINAL_HEAD = "e1bc55f103d4bc58b5afb006a4e06fcbec096c1d"
 TERMINAL_BASE = "46ce1b1508406b7f071d45f5ad0d7c606106d116"
 
 
 @pytest.fixture(scope="module")
 def committed_report():
-  return json.loads((Path(__file__).parents[1] / "docs" / "benchmarks.json").read_text(encoding="utf-8"))
+  return json.loads((Path(__file__).parents[1] / "benchmarks" / "record" / "benchmarks.json").read_text(encoding="utf-8"))
 
 
 def test_committed_benchmark_artifact_names_the_final_feature_and_base_commits(committed_report):

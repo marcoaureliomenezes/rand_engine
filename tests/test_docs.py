@@ -636,7 +636,7 @@ def test_why_page_is_sourced_and_links_the_benchmark_page():
       "https://databrickslabs.github.io/dbldatagen/public_docs/reference/api/dbldatagen.data_generator.html",
   } <= urls
   links = LINK.findall(text)
-  assert "BENCHMARKS.md" in links
+  assert "benchmark.md" in links
   nav = _text(ROOT / "mkdocs.yml")
   llms = _text(ROOT / "rand_engine" / "llms.txt")
   assert "why.md" in nav
@@ -844,7 +844,7 @@ PUBLISHED_URLS = ["", "1_DATA_GENERATOR/", "2_SPARK_GENERATOR/", "3_WRITING_FILE
                   "reference/", "tutorials/databricks/", "tutorials/faker/", "tutorials/kafka/", "tutorials/lake/",
                   "tutorials/test-data/"]
 RENAMED = {"1_DATA_GENERATOR": "data-generator", "2_SPARK_GENERATOR": "spark-generator", "3_WRITING_FILES": "writing-files",
-           "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes", "comparison": "why"}
+           "4_CONSTRAINTS": "keys", "5_RECIPES": "recipes", "comparison": "why", "BENCHMARKS": "benchmark"}
 
 
 def test_every_published_url_still_answers():
@@ -864,6 +864,14 @@ def test_docs_preparation_serves_every_renamed_page_under_its_old_raw_name(tmp_p
   served = public_root / "docs"
   assert [old for old, new in RENAMED.items()
           if not (served / f"{old}.md").is_file() or (served / f"{old}.md").read_bytes() != (DOCS / f"{new}.md").read_bytes()] == []
+
+
+def test_docs_preparation_serves_the_benchmark_json_under_both_old_raw_names(tmp_path):
+  """The benchmark JSON is served at the root and under docs/ by its old raw name."""
+  _, public_root = _prepare_docs(tmp_path)
+  record = (DOCS / "benchmark.json").read_bytes()
+  assert (public_root / "benchmarks.json").read_bytes() == record
+  assert (public_root / "docs" / "benchmarks.json").read_bytes() == record
 
 
 def test_docstrings_of_this_file_carry_no_ac_id():
@@ -1078,7 +1086,7 @@ def test_docs_workflow_deploys_pages_from_master_only():
   assert set(re.findall(r"refs/heads/[\w./-]+", text)) == {"refs/heads/master"}
 
 
-SPEED_SCAN = ["README.md", "rand_engine/llms.txt", "rand_engine/cli.py", "rand_engine/cases/faker.py.txt",
+SPEED_SCAN = ["README.md", "rand_engine/llms.txt", "rand_engine/cli.py", "rand_engine/cases/faker.py.txt", "docs/benchmark.md",
               "docs/explanation.md", "docs/recipes.md", "docs/why.md", "mkdocs.yml",
               "skills/rand-engine/SKILL.md", "pyproject.toml", "rand_engine/__init__.py", "AGENTS.md"]
 SPEED_WORDS = re.compile(r"\bfastest\b|\bvery fast\b|\bfast\b|numpy speed|\bslow\b", re.I)

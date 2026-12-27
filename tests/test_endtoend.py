@@ -1,9 +1,13 @@
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import benchmarks.endtoend as harness
+
+DOCS = Path(__file__).parents[1] / "docs"
 
 ALL = ("parquet", "csv", "json", "records")
 PLANNED = {
@@ -113,3 +117,14 @@ def test_a_near_tie_is_not_printed_as_a_ratio(seconds, sentence):
     "cells": [_cell("rand-engine", "csv", 1.0), _cell("duckdb", "csv", seconds)],
   }
   assert sentence in harness.render(data)["benchmark.md"]
+
+
+def test_the_committed_json_renders_the_committed_page_and_charts_byte_for_byte():
+  rendered = harness.render(json.loads((DOCS / "benchmark.json").read_text(encoding="utf-8")))
+  for name, text in rendered.items():
+    assert text == (DOCS / name).read_text(encoding="utf-8"), name
+
+
+def test_the_page_links_the_program_that_writes_the_record():
+  page = (DOCS / "benchmark.md").read_text(encoding="utf-8")
+  assert re.search(r"\]\([^)\s]*benchmarks/speed\.py\)", page)
