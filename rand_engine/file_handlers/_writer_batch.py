@@ -65,8 +65,13 @@ class FileBatchWriter(FileWriter):
     moved = []
     try:
       for part in staging.iterdir():
-        os.replace(part, destination / part.name)
-        moved.append(destination / part.name)
+        target = destination / part.name
+        # The first move creates the output: nothing has moved when the system refuses it.
+        if moved:
+          os.replace(part, target)
+        else:
+          creating(os.replace, part, target)
+        moved.append(target)
     except Exception:
       for path in moved:
         path.unlink(missing_ok=True)
@@ -212,7 +217,7 @@ class FileBatchWriter(FileWriter):
     creating(os.makedirs, destination.parent, exist_ok=True)
 
     if self._write_mode == "append":
-      destination_existed = destination.exists()
+      destination_existed = creating(destination.exists)
       try:
         with closing(sqlite3.connect(str(destination))) as database:
           database.execute("BEGIN")
@@ -335,7 +340,7 @@ class FileBatchWriter(FileWriter):
     owned before (``part[_-]<uuid>.<ext>``, the one name pattern of both writers); a foreign file, a
     subfolder, a link, a name with a prefix or suffix and a part of another extension stay. A symlinked
     folder is written into while its target is on the filesystem of the staging folder beside the link;
-    on another one the first move raises ``OSError`` and the target keeps what it held. A part that
+    on another one the first move raises ``RandEngineError`` and the target keeps what it held. A part that
     fails to move in removes the parts already moved and raises, leaving an existing folder as it was
     and a folder that did not exist as an empty one. A process killed
     after the move, or a failure while the earlier parts are removed, leaves old parts beside the new
@@ -343,14 +348,14 @@ class FileBatchWriter(FileWriter):
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str or os.PathLike
         Relative or absolute path; a single file gets the format's extension.
 
     Raises
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged), or ``numFiles`` or ``maxRowsPerBatch`` is not a positive integer.
-        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the system refuses to create the output, its staging or a folder of it.
+        If ``path`` is not a non-empty text without NUL (or an ``os.PathLike`` of one), names no file for a single-file save, or the system refuses to create the output, its staging or a folder of it.
         If the format is not ``"csv"``, ``"json"``, ``"parquet"`` or ``"sqlite"``, an option is not documented for it, or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient``, ``force_ascii`` or ``compression``; parquet ``compression``).
         For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, an append whose schema differs from the table, or a write that fails.
         For SQLite: a column label that is not a unique NUL-free string, an integer outside signed 64 bits, a value of a type SQLite cannot store, or an append that does not create its database file (for example ``:memory:``).
@@ -374,11 +379,11 @@ class FileBatchWriter(FileWriter):
     10
     """
     path = arguments.path(path)
-    if self._write_format == "sqlite":
+    if isinstance(self._write_format, str) and self._write_format == "sqlite":
       try:
-        self._save_sqlite(path)
+        self._save_sqlite(arguments.file_path(path))
       except sqlite3.Error as error:
-        raise RandEngineError(f"sqlite write failed: {error}", fix="pass a path you can create and write, holding a SQLite database or nothing") from error
+        raise RandEngineError(f"sqlite write failed: {error}", fix="pass a table name SQLite does not reserve and a path you can write that holds a SQLite database or nothing") from error
       return
 
     write_options = dict(self._write_options)
@@ -387,6 +392,8 @@ class FileBatchWriter(FileWriter):
     _documented(self._write_format, {"maxRowsPerBatch": batch_limit}, ("maxRowsPerBatch",))
     FileHandler.to_file(self._write_format, lambda: None, path, write_options, ("numFiles",))
     num_files = write_options.pop("numFiles", 1)
+    if num_files == 1:
+      arguments.file_path(path)
     total = self._size_def()
 
     stem, extension = FileHandler.handle_path(path, self._write_format, write_options)

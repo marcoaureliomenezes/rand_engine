@@ -108,7 +108,7 @@ _COMPRESSIONS = {"csv": _TEXT_CODECS, "json": _TEXT_CODECS, "parquet": ("snappy"
 
 
 def _count(value: object) -> bool:
-  return isinstance(value, int) and not isinstance(value, bool) and value > 0
+  return isinstance(value, int) and not isinstance(value, bool) and 0 < value < 2**63
 
 
 # option -> (accepts(value, format), refusal, fix); the texts take {format}, {value} and {names}, the compressions of the format.
@@ -129,7 +129,7 @@ _OPTIONS = {
   # Parquet takes a codec name in any case.
   "compression": (lambda value, format: value is None or isinstance(value, str) and (value.lower() if format == "parquet" else value) in _COMPRESSIONS[format],
                   "{format} compression '{value}' is not documented; accepted: {names}", "pass one of {names}"),
-  "table": (lambda value, _: isinstance(value, str) and bool(value) and "\x00" not in value,
+  "table": (lambda value, _: arguments.is_text(value),
             "sqlite option 'table' must be a non-empty NUL-free string", "pass option('table', name)"),
 }
 

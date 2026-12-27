@@ -90,14 +90,14 @@ class FileStreamWriter(FileWriter):
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str or os.PathLike
         Directory to write the part files into, created if missing.
 
     Raises
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
-        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the system refuses to create the folder or a part file.
+        If ``path`` is not a non-empty text without NUL (or an ``os.PathLike`` of one), or the system refuses to create the folder or a part file.
         If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (``timeout``; csv ``index``, ``sep`` or ``compression``; json ``orient``, ``force_ascii`` or ``compression``; parquet ``compression``).
         If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
@@ -117,13 +117,13 @@ class FileStreamWriter(FileWriter):
     True
     """
     path = arguments.path(path)
-    if self._write_format == "sqlite":
+    if isinstance(self._write_format, str) and self._write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save", fix="call write.save, or pick format 'csv', 'json' or 'parquet'")
-    path, ext = FileHandler.handle_path(path, self._write_format, self._write_options)
-    size, offset = self._size_def(), 0
     write_options = dict(self._write_options)
-    # Refuses a format or option before anything is created.
+    # Refuses a format or option before the path is rewritten or anything is created.
     FileHandler.to_file(self._write_format, lambda: None, path, write_options, ("timeout",))
+    path, ext = FileHandler.handle_path(path, self._write_format, write_options)
+    size, offset = self._size_def(), 0
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
     self._refuse_wrong_shape(path, True)

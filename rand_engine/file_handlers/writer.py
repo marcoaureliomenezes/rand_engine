@@ -52,7 +52,7 @@ class FileWriter:
     if not folder.is_dir():
       return []
     pattern = re.compile(rf"part[_-][0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}(-[0-9a-f]{{4}}-[0-9a-f]{{12}})?\.{re.escape(extension)}")
-    return [p for p in folder.iterdir() if pattern.fullmatch(p.name) and not p.is_symlink() and p.is_file()]
+    return creating(lambda: [p for p in folder.iterdir() if pattern.fullmatch(p.name) and not p.is_symlink() and p.is_file()])
 
 
   def mode(self, write_mode: str) -> Self:
@@ -88,7 +88,7 @@ class FileWriter:
     >>> len(pd.read_csv(path))
     20
     """
-    if write_mode not in ("overwrite", "append"):
+    if not (isinstance(write_mode, str) and write_mode in ("overwrite", "append")):
       raise RandEngineError(f"mode must be 'overwrite' or 'append', not {write_mode!r}", fix="pass 'overwrite' or 'append'")
     self._write_mode = write_mode
     return self
