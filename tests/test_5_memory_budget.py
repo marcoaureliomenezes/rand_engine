@@ -337,7 +337,7 @@ def test_every_method_in_chunks_equals_one_frame(tmp_path):
 
 @pytest.mark.parametrize("fmt", ["csv", "json", "parquet"])
 @pytest.mark.parametrize("build, expected", [
-  (_every_method, {"csv": [10_000] * 20, "json": [10_000] * 20, "parquet": [10_000] * 20}),
+  (_every_method, {"csv": [10_000] * 20, "json": [5_556] * 35 + [5_540], "parquet": [10_000] * 20}),
   (lambda **kwargs: _generator(WIDE, **kwargs), {"csv": [5_000] * 40, "json": [1_653] * 120 + [1_640], "parquet": [8_000] * 25}),
 ], ids=["every_method", "wide"])
 def test_a_budget_below_the_baseline_writes_small_chunks_with_the_values_of_no_budget(build, expected, fmt, tmp_path):
