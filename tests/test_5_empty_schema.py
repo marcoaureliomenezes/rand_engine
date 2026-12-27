@@ -514,3 +514,11 @@ def test_an_empty_save_of_untypable_values_is_refused_with_a_fix_that_works(tmp_
         DataGenerator({"c": {"method": "choice", "values": [value]}}).size(0).write.format(format_type).save(str(tmp_path / "out"))
     assert error.value.fix == "give column 'c' values that are numbers or UTF-8 text"
     DataGenerator({"c": {"method": "choice", "values": [str(value)]}}).size(0).write.format(format_type).save(str(tmp_path / "out"))
+
+
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
+def test_an_empty_save_names_an_integer_column_as_its_rows_would(tmp_path, format_type):
+    spec = {1: {"method": "integer", "min": 0, "max": 9}}
+    DataGenerator(spec).size(0).write.format(format_type).save(str(tmp_path / "out"))
+    DataGenerator(spec).size(0).write.format("parquet").save(str(tmp_path / "typed"))
+    assert pq.read_schema(tmp_path / "typed").names == ["1"]
