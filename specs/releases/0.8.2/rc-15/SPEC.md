@@ -9,7 +9,7 @@
 - **Rule of the operator** (2026-10-31, "Rubrica medida + 2 juízes (Recomendado)"): 1.0 freezes only with each of the 15 dimensions at 9 or more. Round 1 on `65b88fc` gave 6 to 8.5, none at 9.
 - **Function approved by name** (constitution, invariant 12): `NPCore.gen_booleans` (ruling 66). No other protected body changes: not `NPCore.gen_distincts`, not `StreamHandler`, no `gen_*` of `_py_core.py` or `_spark_core.py`.
 - **The eight bugs** were found by the two judges and the as-is, and registered before this SPEC (`234bac5` to `80dee62`), under the operator's standing confirmation.
-- **Sources**, in `.dadaia/reports/rand-engine/`: as-is `2026-12-27-rc15-asis.md` ("item n"), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-69, E1-E12), rubric `2026-12-27-rubric-nine.md`, round 1 `2026-12-27-rubric-round1.md`, intake 305, 339, 505, 507, 519, 520, 525, 528-531.
+- **Sources**, in `.dadaia/reports/rand-engine/`: as-is `2026-12-27-rc15-asis.md` ("item n"), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-73, E1-E36), rubric `2026-12-27-rubric-nine.md`, round 1 `2026-12-27-rubric-round1.md`, intake 305, 339, 505, 507, 519, 520, 525, 528-531.
 - Nothing is published before 1.0.0. The version stays `0.8.2`; the CHANGELOG lines go under `## [Unreleased]`.
 
 ## Bug window review
@@ -180,11 +180,11 @@ The 0.8.1 behaviour of the first three rows, and of `force_ascii="no"`, was run 
 | long `trigger` | **Breaking:** `trigger` refuses a pause longer than the platform can sleep. | Pass a shorter pause. |
 | counts | **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. | Pass a smaller number. |
 | `faker_pool` | **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name, or a list, tuple or dict of names. | Pass a whole number, and a locale such as `"en_US"`. |
-| empty path | **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. | Pass the file name. |
+| empty path | **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`, and `start("")` resolved to the filesystem root. | Pass the file or folder name. |
 | path without a file name | **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. | End the path with a file name. |
 | names alike as text | **Breaking:** every file writer refuses two columns whose names read the same as text, such as `1` and `"1"`. | Rename one of them. `get_df` still keeps both. |
 
-Not breaking, one line each: `RandEngineError` in the package (Added); quicker booleans and small budgets (Changed); lists in stream records and the stream with no columns (Fixed). `max_memory` and the JSON Schema are not in 0.8.1. Also under Fixed: a `save` of 0 rows to CSV, JSON or Parquet takes a column named by an integer; a path through a link and `..` works; a Parquet `append` under `~` reads the file it replaces; `append` onto a damaged file, and a value a writer cannot write, raise `RandEngineError`.
+Not breaking, one line each: `RandEngineError` in the package (Added); quicker booleans (Changed); lists in stream records and the stream with no columns (Fixed). `max_memory` and the JSON Schema are not in 0.8.1. Also under Fixed: a `save` of 0 rows to CSV, JSON or Parquet takes a column named by an integer; a path through a link and `..` works; a Parquet `append` under `~` reads the file it replaces; `append` onto a damaged file, and a value a writer cannot write, raise `RandEngineError`.
 
 ## 6. Existing asserts that move
 
@@ -260,5 +260,6 @@ Operator, 2026-12-27:
 - **70** (section 6, row 12), on the fifth entry of the Reference menu → "Aprovo o quinto item (Recomendado)".
 - **71**, on publishing one type per method (`IntegerSpec` and the others) → "Publicar na 1.0 (Recomendado)".
 - **72**: "Posso retirar a exigência de nota 9 e terminar a 1.0.0 só com essa lista fechada, deixando para a 1.0.1 todo achado que não perca dados, trave ou gere resultado errado?" → "então, congele o escopo e siga até o final".
+- **73**, on replacing the made-up addresses of a page's example in the commits not yet pushed → "Autorizo a troca (Recomendado)".
 
 Main thread, delegated: E1 (D109.2), E2 (D107.8, D109.3), E3 (D112.1), E4 (D107.1 to D107.3), E5 (D108.4), E6 (D110.2), E7 (D114.3), E8 (the four jobs, D111.2), E9 (FR115), E10 (section 3), E11 (D114.2), E12 (the PLAN stands approved while it is these four parallel jobs).

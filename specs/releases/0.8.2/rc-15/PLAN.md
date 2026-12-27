@@ -5,7 +5,7 @@
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-15/SPEC.md`
 
-Sources: as-is `.dadaia/reports/rand-engine/2026-12-27-rc15-asis.md` (read at `65b88fc`), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-69, E1-E12). Approved by ruling 68 as four parallel jobs (E12); Jobs 5 to 11 came later and were approved by ruling 72, which froze the scope. Line numbers are those of `65b88fc`; no source or docs file has changed since.
+Sources: as-is `.dadaia/reports/rand-engine/2026-12-27-rc15-asis.md` (read at `65b88fc`), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-73, E1-E36). Approved by ruling 68 as four parallel jobs (E12); Jobs 5 to 11 came later and were approved by ruling 72, which froze the scope. Line numbers are those of `65b88fc`; no source or docs file had changed since then when this PLAN was written.
 
 ## 1. As-is review
 
