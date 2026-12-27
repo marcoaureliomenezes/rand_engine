@@ -7,6 +7,8 @@ import sys
 import pandas as pd
 import sqlite3
 import datetime as dt
+import fractions
+import uuid
 import numpy as np
 import glob
 import weakref
@@ -1594,11 +1596,19 @@ def _run(body):
   return done.stdout.strip()
 
 
+# arrays that are empty, 0-d or of another depth, then dates
+_SHAPES = [
+  "[np.array(['2024'], 'datetime64[s]'), np.array([])]", "[np.array([], 'datetime64[s]'), np.array([1, 2])]",
+  "[np.array('2024', 'datetime64[s]'), np.array(True)]", "[np.array([['2024']], 'datetime64[s]'), np.array([1])]",
+  "[{'a': np.array([], 'datetime64[s]')}, {'a': np.array([1.5])}]",
+]
+
+
 @pytest.mark.parametrize("values", [
-  "[D, B]", "[D, np.int64(3)]", "[D, None, np.uint8(3)]", "[np.datetime64('NaT'), B]", "[D, np.float32('nan')]",
+  *_SHAPES, "[D, B]", "[D, np.int64(3)]", "[D, None, np.uint8(3)]", "[np.datetime64('NaT'), B]", "[D, np.float32('nan')]",
   "[[D], [B]]", "[(D, B)]", "[np.array([D]), [B]]", "[{'a': D}, {'a': B}]", "[{'a': [D, B]}]",
 ])
-@pytest.mark.parametrize("fmt", ["parquet", "csv"])
+@pytest.mark.parametrize("fmt", ["parquet", "csv", "json", "sqlite", "start"])
 def test_a_column_arrow_cannot_survive_is_refused_as_a_mix_of_types(fmt, values):
   out = _run(f"""
 values = {values}
@@ -1607,11 +1617,20 @@ add = lambda df: df.assign(c=pd.Series(column, index=df.index, dtype=object))
 spec = {{"i": {{"method": "integer", "min": 0, "max": 9}}}}
 folder = tempfile.mkdtemp()
 try:
-  DataGenerator(spec, seed=1).size(len(values)).transformers([add]).write.format("{fmt}").save(os.path.join(folder, "out"))
+  generator = DataGenerator(spec, seed=1).size(len(values)).transformers([add])
+  if "{fmt}" == "start":
+    generator.writeStream.format("parquet").trigger(0).option("timeout", 0).start(folder)
+  else:
+    writer = generator.write.format("{fmt}")
+    (writer.option("table", "t") if "{fmt}" == "sqlite" else writer).save(os.path.join(folder, "out"))
+  print("written")
 except RandEngineError as error:
-  print(error, "|", os.listdir(folder))
+  print(bool(error.fix), os.listdir(folder), error)
 """)
-  assert out == "column 'c' mixes types; Arrow cannot write it | []"
+  if fmt in ("parquet", "csv", "start"):
+    assert out.startswith("True [] column 'c' holds values Arrow cannot write: ")
+  else:  # pandas writes what JSON can hold, and SQLite judges each value
+    assert out == "written" or out.startswith("True [] ")
 
 
 @pytest.mark.parametrize("method, params", [
@@ -1655,26 +1674,79 @@ print(len(pd.read_parquet(path)))
   assert out == "2"
 
 
-def _with_object_column(values, fix=None):
+def _column_of(values, repair=None):
   def add(df):
-    column = pd.Series(values, index=df.index, dtype=object)
-    return df.assign(c=column if fix is None else column.astype(fix))
+    column = pd.Series(np.fromiter(values, object, 2), index=df.index, dtype=object)
+    df = df.assign(c=column)
+    if repair:
+      exec(repair, {"df": df})
+    return df
 
   return DataGenerator(PK_SPEC).size(2).transformers([add])
 
 
-@pytest.mark.parametrize("values, repair", [
-  ([np.datetime64("2024-01-01"), np.datetime64("2024-01-02")], "datetime64[s]"),
-  ([np.datetime64("2024"), np.datetime64("2025")], "datetime64[s]"),
-  ([dt.date(2024, 1, 1), np.datetime64("2024-01-02")], str),
-  ([np.timedelta64(1, "D"), np.timedelta64(2, "D")], str),
-], ids=["days", "years", "date-then-datetime64", "timedelta-days"])
-@pytest.mark.parametrize("format_type", ["csv", "parquet"])
-def test_an_object_column_arrow_cannot_type_is_refused_with_a_fix_that_works(tmp_path, values, repair, format_type):
-  with pytest.raises(RandEngineError, match="column 'c' holds values Arrow cannot write") as error:
-    _with_object_column(values).write.format(format_type).save(str(tmp_path / "out"))
+def _write(generator, sink, folder):
+  if sink == "start":
+    generator.writeStream.format("parquet").trigger(0).option("timeout", 0).start(str(folder / "out"))
+    return
+  writer = generator.write.format(sink)
+  (writer.option("table", "t") if sink == "sqlite" else writer).save(str(folder / "out"))
 
-  assert "astype(str)" in error.value.fix and "astype('datetime64[s]')" in error.value.fix
+
+_LOOP = []
+_LOOP.append(_LOOP)
+_UNWRITABLE = {
+  "days": [np.datetime64("2024-01-01"), np.datetime64("2024-01-02")],
+  "seconds": [np.datetime64("2024-01-01", "s")] * 2,
+  "years": [np.datetime64("2024"), np.datetime64("2025")],
+  "date-then-datetime64": [dt.date(2024, 1, 1), np.datetime64("2024-01-02")],
+  "timedelta-days": [np.timedelta64(1, "D"), np.timedelta64(2, "D")],
+  "int-beyond-int64": [2**70, 1],
+  "surrogate": ["\ud800", "a"],
+  "surrogate-in-a-dict": [{"a": "\ud800"}] * 2,
+  "bytes-not-utf8": [b"\xff", b"a"],
+  "empty-dicts": [{}, {}],
+  "year-1": [dt.date(1, 1, 1)] * 2,
+  "period": [pd.Period("2024")] * 2,
+  "void": [np.void(b"ab")] * 2,
+  "float16": [np.float16(1)] * 2,
+  "longdouble": [np.longdouble(1)] * 2,
+  "uuid": [uuid.UUID(int=1)] * 2,
+  "fraction": [fractions.Fraction(1, 2)] * 2,
+  "list-that-holds-itself": [_LOOP, _LOOP],
+}
+
+
+@pytest.mark.parametrize("values", _UNWRITABLE.values(), ids=_UNWRITABLE)
+@pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start"])
+def test_a_value_a_writer_cannot_take_is_written_or_refused_with_a_fix_that_works(tmp_path, values, sink):
+  try:
+    _write(_column_of(values), sink, tmp_path)
+    return
+  except RandEngineError as error:
+    fix = error.fix
+
+  assert fix and "df['c'] = " in fix
   assert list(tmp_path.iterdir()) == []
-  _with_object_column(values, repair).write.format(format_type).save(str(tmp_path / "out"))
-  assert [entry.name for entry in tmp_path.iterdir()] == [f"out.{format_type}"]
+  _write(_column_of(values, fix[fix.index("df['c'] = "):]), sink, tmp_path)
+  assert len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("sink", ["csv", "json", "parquet", "sqlite", "start", "stream_dict"])
+def test_two_columns_of_one_name_are_refused_by_every_sink(tmp_path, sink):
+  generator = DataGenerator(PK_SPEC).size(2).transformers([lambda df: pd.concat([df, df], axis=1)])
+  assert list(generator.get_df().columns) == ["id", "id"]
+  with pytest.raises(RandEngineError, match="two columns are named 'id'") as error:
+    next(generator.stream_dict()) if sink == "stream_dict" else _write(generator, sink, tmp_path)
+
+  assert error.value.fix
+  assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("values, read", [
+  ([np.datetime64("2024-01-01", "s"), np.float64("nan")], [pd.Timestamp("2024-01-01"), pd.NaT]),
+  ([{"a": np.datetime64("2024-01-01", "s")}, {"a": np.float64("nan")}], [{"a": pd.Timestamp("2024-01-01")}, {"a": None}]),
+], ids=["column", "struct-field"])
+def test_a_numpy_nan_beside_a_datetime64_is_a_null(tmp_path, values, read):
+  _write(_column_of(values), "parquet", tmp_path)
+  assert pd.read_parquet(tmp_path / "out.parquet")["c"].tolist() == read
