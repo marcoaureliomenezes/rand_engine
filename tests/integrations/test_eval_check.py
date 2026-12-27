@@ -478,6 +478,22 @@ def test_current_names_are_not_caught(check, text):
     assert check.legacy_hits(text) == []
 
 
+RENAMED_IN_1_0 = {name: f'{{"method": "{name}", "min": 1}}' for name in (
+    "integers", "int_zfilled", "floats", "floats_normal", "booleans", "distincts", "distincts_prop", "unix_timestamps", "dates",
+    "distincts_map", "distincts_map_prop", "distincts_multi_map", "complex_distincts")}
+RENAMED_IN_1_0["kwargs"] = '{"method": "integer", "kwargs": {"min": 1}}'
+
+
+@pytest.mark.parametrize("name", RENAMED_IN_1_0)
+def test_a_name_the_installed_release_renamed_is_caught(check, name):
+    assert check.legacy_hits(RENAMED_IN_1_0[name]) == [name]
+
+
+def test_a_name_is_current_on_a_release_that_did_not_rename_it(check, monkeypatch):
+    monkeypatch.setitem(sys.modules, "rand_engine.validators.catalog", None)  # 0.8.1 has no such module
+    assert [check.legacy_hits(text) for text in RENAMED_IN_1_0.values()] == [[]] * 14
+
+
 def test_documented_method_and_kwargs(check):
     specs = [json.loads(SPEC)]
     assert check.documented_method(specs, "integer", {"min", "max"})
