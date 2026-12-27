@@ -266,3 +266,5 @@ MAP_POOLS_OF_SEQUENCES = [
        spark=no_spark("c")),
 ]
 RIGHT += MAP_POOLS_OF_SEQUENCES
+
+RIGHT += [ok("weighted_choice_tuple_key_of_weight_0", {"c": {"method": "weighted_choice", "weights": {(1, 2): 0, "a": 1}}})]
