@@ -1445,7 +1445,7 @@ def test_a_path_is_any_path_like_whose_fspath_is_text(tmp_path):
     _gen().write.save(_PathLike(str(tmp_path / "one")))
     _gen().write.option("numFiles", 2).save(entry)
     assert len(list((tmp_path / "folder").iterdir())) == 2
-    _gen().writeStream.trigger(0).option("timeout", 0).start(entry)
+    _gen().writeStream.trigger(0.05).option("timeout", 0).start(entry)  # one pass whatever the clock's step
 
     assert len(list((tmp_path / "folder").iterdir())) == 1
     assert (tmp_path / "one.csv").is_file()

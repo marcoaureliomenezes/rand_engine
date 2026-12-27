@@ -1690,8 +1690,8 @@ def _column_of(values, repair=None):
 
 
 def _write(generator, sink, folder):
-  if sink == "start":
-    generator.writeStream.format("parquet").trigger(0).option("timeout", 0).start(str(folder / "out"))
+  if sink == "start":  # a pause longer than the Windows clock's step: one pass
+    generator.writeStream.format("parquet").trigger(0.05).option("timeout", 0).start(str(folder / "out"))
     return
   writer = generator.write.format(sink)
   (writer.option("table", "t") if sink == "sqlite" else writer).save(str(folder / "out"))
