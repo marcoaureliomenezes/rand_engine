@@ -828,6 +828,7 @@ def test_reference_navigation_exposes_the_main_writer_and_error_destinations():
     ("Methods", "methods.md"),
     ("Returned writers", "writing-files.md"),
     ("Errors", "errors.md"),
+    ("Stability", "stability.md"),
   ]
 
 
