@@ -60,6 +60,35 @@ assert df["code"].iloc[0] == "C-000001"
 assert DataGenerator(spec, seed=99).size(1_000).get_df().equals(df)
 ```
 
+### UUID keys
+
+A `uuid4` column cannot be a parent: an `fk` follows only a `pk`. For keys that look like UUIDs, give a
+permuted `pk` a `format` with a fixed head and 12 hex digits at the end:
+
+```python
+uuid_key = {"method": "pk", "style": "permuted", "domain": 2**48, "format": "9f1c2b7e-5d3a-4c11-8e42-{:012x}"}
+uuid_dataset = {"tables": {
+    "accounts": {"rows": 1_000, "columns": {"account_id": uuid_key}},
+    "payments": {"rows": 2_000, "columns": {"account_id": {"method": "fk", "references": "accounts.account_id"}}},
+}}
+accounts = DataGenerator.from_dataset(uuid_dataset, "accounts", seed=1).get_df()
+payments = DataGenerator.from_dataset(uuid_dataset, "payments", seed=1).get_df()
+
+assert accounts["account_id"].is_unique and payments["account_id"].isin(accounts["account_id"]).all()
+print("\n".join(accounts["account_id"].head(3)))
+```
+
+```text
+9f1c2b7e-5d3a-4c11-8e42-6c532bb5793a
+9f1c2b7e-5d3a-4c11-8e42-f2998668438b
+9f1c2b7e-5d3a-4c11-8e42-d20af363b668
+```
+
+Each key is unique and reads as a version 4 UUID. It is not a random UUID: the first four groups are the
+same in every key, and only the last one changes. A version 4 parser accepts it because the third group
+starts with `4` and the fourth with `8`, so keep those two when you change the head. Two `pk` columns with
+the same `format`, `domain` and `key` hold the same keys: give each table its own head.
+
 ## `fk`
 
 | kwarg | Meaning |

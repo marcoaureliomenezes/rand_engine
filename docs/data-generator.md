@@ -96,7 +96,11 @@ Weights of `weighted_choice` and `weighted_choice_map`:
 
 The [errors page](errors.md) gives the code of each refusal.
 
-The `pk` and `fk` parameters are explained on the [keys page](keys.md).
+The `pk` and `fk` parameters are explained on the [keys page](keys.md). A `uuid4` column cannot be a parent:
+an `fk` follows only a `pk`. See [UUID keys](keys.md#uuid-keys).
+
+The `values` of `choice` hold one type. Ints with floats, such as `[1, 2.5]`, are refused: write every value
+as a float, `[1.0, 2.5]`. A missing value is not a `None` in the list; use `null_rate`.
 
 Annotate a spec with `RandSpec` to have an editor or type checker check it, and the packaged JSON Schema checks the column grammar; `DataGenerator` accepts any dict, and the library decides the rest (value rules and cross-column rules), as the [errors page](errors.md) lists.
 
@@ -348,6 +352,19 @@ above the [memory budget](#memory-budget) is generated in chunks.
 A rate is a positive real number, one bound alone sets both, and `inf` never pauses. Text, a `bool`, a `Decimal`, zero, a negative
 number, `nan`, a `min_throughput` above `max_throughput`, or a rate so low that the pause is longer than
 the platform can sleep raises `RandEngineError` on the first `next()`.
+
+For a given rate, start with a `size` of about one hundredth of it:
+
+| Rate, records a second | `size` |
+| --- | --- |
+| up to 100 | 1 |
+| 1,000 | 10 |
+| 10,000 | 100 |
+| 100,000 | 1,000 |
+
+This is a rule of thumb, not a promise: the rate you get depends on the machine and on the spec, and a
+wide spec needs the larger `size` most. Near 1,000,000 records a second, building the dicts is itself the
+limit, and a larger `size` does not remove it. Count the records you receive, or use `write` for files.
 
 ```python
 from itertools import islice

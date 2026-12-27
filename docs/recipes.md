@@ -172,6 +172,72 @@ assert orders.merge(customers, on="customer_id").shape[0] == 2_000
 assert items.merge(orders, on="order_id").shape[0] == 3_000
 ```
 
+## Orphan keys
+
+To test that a pipeline catches a child row with no parent, break a share of the keys on the child table.
+An `fk` refuses `anomaly_rate`, so use a `transformers()` function. Keep the column's type: here an int key
+turns negative, and no parent key is negative because `start` is 1.
+
+```python
+import numpy as np
+
+from rand_engine import DataGenerator
+
+shop = {"tables": {
+    "buyers": {"rows": 500, "columns": {"buyer_id": {"method": "pk", "start": 1}}},
+    "purchases": {"rows": 2_000, "columns": {"buyer_id": {"method": "fk", "references": "buyers.buyer_id"}}},
+}}
+
+
+def orphans(share, seed):
+    rng = np.random.default_rng(seed)
+
+    def break_keys(df):
+        broken = rng.random(len(df)) < share
+        df.loc[broken, "buyer_id"] = -df.loc[broken, "buyer_id"]
+        return df
+
+    return break_keys
+
+
+buyers = DataGenerator.from_dataset(shop, "buyers", seed=1).get_df()
+purchases = DataGenerator.from_dataset(shop, "purchases", seed=1).transformers([orphans(0.05, seed=7)]).get_df()
+
+orphan = ~purchases["buyer_id"].isin(buyers["buyer_id"])
+print(orphan.sum(), purchases["buyer_id"].dtype)
+```
+
+```text
+93 int64
+```
+
+The share is a chance for each row, so 0.05 gives about 5% of the rows, not exactly 100 of 2,000.
+The same two seeds break the same rows in every run. A second `get_df` on the same generator goes on and
+breaks other rows. If the key is text, write a text value no parent has, such as `"orphan-" + key`. Do not
+put text in an int column: the column changes type.
+
+## IPv4 and hex text
+
+`compose` joins parts into text. Each `x` of `pattern` takes one part. Every other character is kept.
+
+```python
+octet = {"method": "integer", "min": 0, "max": 255}
+hex_pair = {"method": "choice", "values": [f"{i:02x}" for i in range(256)]}
+
+hosts = DataGenerator({
+    "ip": {"method": "compose", "pattern": "192.0.2.x", "parts": [octet]},
+    "mac": {"method": "compose", "pattern": "02:x:x:x:x:x", "parts": [hex_pair] * 5},
+}, seed=1).size(3).get_df()
+print(hosts.to_string(index=False))
+```
+
+```text
+         ip               mac
+192.0.2.235 02:e2:43:ad:4e:4c
+ 192.0.2.60 02:96:35:0a:fe:87
+ 192.0.2.77 02:b9:47:37:36:ea
+```
+
 ## S3 or other object storage
 
 Write the Parquet file in memory, then hand the bytes to your own S3 client. `upload` takes any object with a

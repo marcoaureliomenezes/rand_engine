@@ -59,8 +59,9 @@ assert len(os.listdir("out/clients_json")) == 4
 
 - If a timestamp batch holds a fraction of a second, every row of that batch gets six fraction digits
   (`2024-01-02T03:04:05.000000Z`). A batch is one `maxRowsPerBatch` chunk, one budget chunk, or the whole file.
-- Other types are written as they are. A decimal of precision above 18 is written by `csv` and `json`; `sqlite`
-  refuses it. `parquet` keeps the native types.
+- Other types are written as they are. The `decimal` method refuses a precision above 18, so such a column
+  only comes from a `transformers()` function: `csv` and `json` write it, and `sqlite` refuses it.
+  `parquet` keeps the native types.
 - Three refusals, each a `RandEngineError` raised before anything is written or deleted:
   - a `mode` other than `"overwrite"` or `"append"` is refused by `mode()`, for batch and stream writers alike: `mode must be 'overwrite' or 'append', not 'replace'`;
   - a batch destination of the wrong shape: a `numFiles` folder onto a regular file gives `destination '<path>' is a file, not a folder`, and a single file onto a folder gives `destination '<path>' is a folder, not a file`;
