@@ -9,6 +9,7 @@ Run these tests after installing the package: pip install -e .
 
 import inspect
 import json
+from decimal import Decimal
 from email.parser import BytesParser
 import os
 from pathlib import Path
@@ -17,6 +18,8 @@ import sys
 from typing import Any, get_args
 from zipfile import ZipFile
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from rand_engine import DataGenerator, SparkGenerator
@@ -1260,7 +1263,21 @@ def test_every_chainable_writer_method_is_annotated_as_returning_the_writer():
 
 _ONE = {"a": {"method": "integer", "min": 0, "max": 9}}
 _DATASET = {"tables": {"t": {"rows": 2, "columns": _ONE}}}
-_WRONG = {"none": None, "bool": True, "negative": -1, "float": 1.5, "text": "x", "bytes": b"x", "list": [1], "object": object()}
+_WRONG = {"none": None, "bool": True, "negative": -1, "float": 1.5, "text": "x", "bytes": b"x", "list": [1], "object": object(),
+          "array": np.array([1, 2]), "series": pd.Series([1, 2]), "NA": pd.NA, "decimal": Decimal("2"), "timedelta": np.timedelta64(3),
+          "huge": 10**400, "lazy": (1 / 0 for _ in range(1))}
+
+
+class _PathLike:
+    def __init__(self, path):
+        self.path = path
+
+    def __fspath__(self):
+        return self.path
+
+
+_NO_PATH = {"empty": "", "nul": "a\x00b", "surrogate": "\ud800", "bytes-path-like": _PathLike(b"x")}
+_NO_FILE = {**_NO_PATH, "dot": ".", "folder": "d/", "empty-path": Path("")}
 
 
 def _wrong(*legal, **extra):
@@ -1281,19 +1298,22 @@ def _stream(option, value, format="csv"):
 
 # entry point and argument -> (the call of one wrong value, the wrong values of that argument)
 _WRONG_CALLS = {
-    "DataGenerator-seed": (lambda v: DataGenerator(_ONE, seed=v), _wrong("none")),
-    "from_dataset-seed": (lambda v: DataGenerator.from_dataset(_DATASET, "t", seed=v), _wrong("none")),
+    "DataGenerator-seed": (lambda v: DataGenerator(_ONE, seed=v), _wrong("none", "huge")),
+    "from_dataset-seed": (lambda v: DataGenerator.from_dataset(_DATASET, "t", seed=v), _wrong("none", "huge")),
+    "from_dataset-size": (lambda v: DataGenerator.from_dataset(_DATASET, "t").size(v), {"rows": 3}),
+    "spark_from_dataset-size": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, "t").size(v), {"rows": 3}),
     "from_dataset-table": (lambda v: DataGenerator.from_dataset(_DATASET, v), _wrong()),
-    "SparkGenerator-seed": (lambda v: SparkGenerator(object(), object(), _ONE, seed=v), _wrong("none")),
-    "spark_from_dataset-seed": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, "t", seed=v), _wrong("none")),
+    "SparkGenerator-seed": (lambda v: SparkGenerator(object(), object(), _ONE, seed=v), _wrong("none", "huge")),
+    "spark_from_dataset-seed": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, "t", seed=v), _wrong("none", "huge")),
     "spark_from_dataset-table": (lambda v: SparkGenerator.from_dataset(object(), object(), _DATASET, v), _wrong()),
-    "size": (lambda v: DataGenerator(_ONE).size(v).get_df(), _wrong()),
+    "size": (lambda v: DataGenerator(_ONE).size(v).get_df(), _wrong(beyond_int64=2**63)),
+    "plan-size": (lambda v: DataGenerator(_ONE).size(v).plan(), {"huge": 10**400}),
     "spark-size": (lambda v: SparkGenerator(object(), object(), _ONE).size(v).get_df(), _wrong()),
     "transformers": (lambda v: _gen().transformers(v), _wrong(set={len}, generator=(f for f in [len]), function=len)),
-    "max_memory": (lambda v: DataGenerator(_ONE, max_memory=v), _wrong("none")),
+    "max_memory": (lambda v: DataGenerator(_ONE, max_memory=v), _wrong("none", text_beyond_int64="9999999999GB")),
     "plan-format": (lambda v: _gen().plan(v), _wrong()),
-    "min_throughput": (lambda v: next(_gen().stream_dict(min_throughput=v)), _wrong("none", "float", huge=10**400)),
-    "max_throughput": (lambda v: next(_gen().stream_dict(max_throughput=v)), _wrong("none", "float", huge=10**400)),
+    "min_throughput": (lambda v: next(_gen().stream_dict(min_throughput=v)), _wrong("none", "float")),
+    "max_throughput": (lambda v: next(_gen().stream_dict(max_throughput=v)), _wrong("none", "float")),
     "write-mode": (lambda v: _gen().write.mode(v), _wrong()),
     "writeStream-mode": (lambda v: _gen().writeStream.mode(v), _wrong()),
     "write-format": (lambda v: _gen().write.format(v).save("out"), _wrong()),
@@ -1301,8 +1321,8 @@ _WRONG_CALLS = {
     "write-option-name": (lambda v: _gen().write.option(v, 1).save("out"), _wrong()),
     "write-options-name": (lambda v: _gen().write.options(engine=v).save("out"), {"text": "x"}),
     "writeStream-option-name": (lambda v: _gen().writeStream.option(v, 1).start("out"), _wrong()),
-    "trigger": (lambda v: _gen().writeStream.trigger(v), _wrong("float", nan=float("nan"), inf=float("inf"), huge=10**400)),
-    "timeout": (lambda v: _stream("timeout", v), _wrong("float", nan=float("nan"))),
+    "trigger": (lambda v: _gen().writeStream.trigger(v), _wrong("float", nan=float("nan"), inf=float("inf"))),
+    "timeout": (lambda v: _stream("timeout", v), _wrong("float", "huge", nan=float("nan"))),
     "numFiles": (lambda v: _write("numFiles", v), _wrong(zero=0)),
     "maxRowsPerBatch": (lambda v: _write("maxRowsPerBatch", v), _wrong("none", zero=0)),
     "sep": (lambda v: _write("sep", v), _wrong("text", two="ab", empty="", newline="\n", quote='"', accent="\u00e9")),
@@ -1310,12 +1330,13 @@ _WRONG_CALLS = {
     "orient": (lambda v: _write("orient", v, "json"), _wrong()),
     "force_ascii": (lambda v: _write("force_ascii", v, "json"), _wrong("bool", no="no")),
     "stream-force_ascii": (lambda v: _stream("force_ascii", v, "json"), {"no": "no"}),
+    "stream-compression": (lambda v: _stream("compression", v), _wrong("none")),
     "compression": (lambda v: _write("compression", v), _wrong("none")),
-    "sqlite-table": (lambda v: _write("table", v, "sqlite"), _wrong("text", empty="", nul="a\x00")),
+    "sqlite-table": (lambda v: _write("table", v, "sqlite"), _wrong("text", empty="", nul="a\x00", surrogate="\ud800")),
     "sqlite-option-name": (lambda v: _gen().write.format("sqlite").options(table="t", engine=v).save("out"), {"text": "x"}),
-    "save-path": (lambda v: _gen().write.save(v), _wrong("text", empty="", nul="a\x00b")),
-    "sqlite-path": (lambda v: _gen().write.format("sqlite").option("table", "t").save(v), _wrong("text", empty="", nul="a\x00b")),
-    "start-path": (lambda v: _gen().writeStream.start(v), _wrong("text", empty="", nul="a\x00b")),
+    "save-path": (lambda v: _gen().write.save(v), _wrong("text", **_NO_FILE)),
+    "sqlite-path": (lambda v: _gen().write.format("sqlite").option("table", "t").save(v), _wrong("text", **_NO_FILE)),
+    "start-path": (lambda v: _gen().writeStream.start(v), _wrong("text", **_NO_PATH)),
 }
 
 
@@ -1324,6 +1345,7 @@ _WRONG_CALLS = {
     for argument, (call, values) in _WRONG_CALLS.items() for name, value in values.items()
 ])
 def test_every_wrong_call_argument_raises_rand_engine_error_with_a_fix_and_writes_nothing(call, value, tmp_path, monkeypatch):
+    """What stays raw: an object whose own ``repr`` or ``__fspath__`` raises."""
     def slept(_seconds):
         raise AssertionError("a refused call never sleeps")
 
@@ -1352,7 +1374,8 @@ _CREATORS = {
     *((call, "out") for call in _CREATORS),
     ("csv", "sub/out"),
     ("start", ""),
-], ids=[*_CREATORS, "csv-nested", "start-on-it"])
+    ("parts", ""),
+], ids=[*_CREATORS, "csv-nested", "start-on-it", "parts-on-it"])
 def test_an_output_the_system_refuses_to_create_raises_rand_engine_error_with_a_fix(call, inside, blocker, tmp_path):
     parent = tmp_path / "parent"
     if blocker == "a-file":
@@ -1367,3 +1390,40 @@ def test_an_output_the_system_refuses_to_create_raises_rand_engine_error_with_a_
     assert error.value.fix
     assert [p.name for p in tmp_path.iterdir()] == ["parent"]
     assert parent.is_file() or list(parent.iterdir()) == []
+
+
+@pytest.mark.parametrize("call", ["parts", "start"])
+def test_a_folder_that_cannot_be_listed_raises_rand_engine_error_with_a_fix(call, tmp_path):
+    folder = tmp_path / "folder"
+    folder.mkdir(mode=0o300)
+    if os.access(folder, os.R_OK):
+        pytest.skip("this user lists a folder without read permission")
+    with pytest.raises(RandEngineError) as error:
+        _CREATORS[call](str(folder))
+
+    assert error.value.fix
+    folder.chmod(0o700)
+    assert list(folder.iterdir()) == []
+
+
+@pytest.mark.parametrize("call", list(_CREATORS))
+def test_a_name_too_long_raises_rand_engine_error_with_a_fix(call, tmp_path):
+    with pytest.raises(RandEngineError) as error:
+        _CREATORS[call](str(tmp_path / ("x" * 300)))
+
+    assert error.value.fix
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_path_is_any_path_like_whose_fspath_is_text(tmp_path):
+    (tmp_path / "folder").mkdir()
+    entry = next(os.scandir(tmp_path))
+
+    _gen().write.save(_PathLike(str(tmp_path / "one")))
+    _gen().write.option("numFiles", 2).save(entry)
+    assert len(list((tmp_path / "folder").iterdir())) == 2
+    _gen().writeStream.trigger(0).option("timeout", 0).start(entry)
+
+    assert len(list((tmp_path / "folder").iterdir())) == 1
+    assert (tmp_path / "one.csv").is_file()
+
