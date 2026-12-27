@@ -136,15 +136,15 @@ editors and for validators outside Python. It states the column grammar: each me
 name, its parameters with their types, the required ones, a declared minimum, maximum or
 list of allowed values, and that no other key is accepted. A JSON document cannot carry
 `apply` (a callable), so the schema refuses that key. It also refuses an empty `values`, `weights`
-or `map`, a `pk` `step` of 0, a list or dict as a `constant` value, and `anomaly_values` without
-`anomaly_rate`. It never refuses a spec the library accepts, so some specs pass it and the library
+or `map`, a `choice` pool that holds a list or mixes types, a `pk` `step` of 0, a permuted `pk` without
+`domain`, a list or dict as a `constant` value, and `anomaly_values` without `anomaly_rate`. It never refuses a spec the library accepts, so some specs pass it and the library
 still refuses them. The library alone decides these:
 
 - a whole number written with a point, such as `"decimals": 2.0` or `"rows": 3.0`: JSON Schema reads it as a whole number;
 - a rule between two values: `max` below `min`, a `start` after its `end`, an `integer` range past its `int_type`, and `anomaly_rate` above 0 with no `anomaly_values`;
 - a key a column cannot carry because of its method, such as `null_rate` on a `pk` column, and which keys a `pk` `style` takes;
 - a rule about a `compose` part or its pattern: a part cannot be `pk`, and the parts must match the slots;
-- a check on the contents of a value: a pool of two types, a list in a `choice` pool, a date that does not parse, the `format` of a `pk`, and the weight rule of the [DataGenerator guide](data-generator.md) (finite, not negative, not a `bool`, at least one above 0);
+- a check on the contents of a value: a pool of whole numbers beside numbers with a point (`[1, 2.5]`), a date that does not parse, the `format` of a `pk`, and the weight rule of the [DataGenerator guide](data-generator.md) (finite, not negative, not a `bool`, at least one above 0);
 - `cols`: the number of names the method produces, and names used twice;
 - a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
 - `cannot_generate` and `stream_collision`.
