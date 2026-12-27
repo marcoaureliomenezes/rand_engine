@@ -76,7 +76,7 @@ These reach you as they are:
 - an error from your own code: a `transformers()` function, a callable spec or size, or a method of an
   object you pass;
 - Python's `TypeError` for a missing or unknown argument;
-- what the system refuses while a file is being written, such as a full disk;
+- what the system refuses while a CSV, JSON or Parquet file is being written, such as a full disk;
 - running out of memory.
 
 ## Error codes
@@ -94,15 +94,16 @@ On `DataGenerator`, the same spec, seed, size and NumPy version give the same va
 
 The limits:
 
-- Without a seed, each run gives other values.
+- Without a seed, the values are not promised to repeat from one run to the next.
 - The `timestamp_created` field of `stream_dict` comes from the clock.
 - Your own functions must give the same results for the same input.
 - A Faker pool also depends on your Faker version.
 - `zipf`, and `compose` with two or more random parts, can give other values when the output is made in
   pieces: by `write`, `writeStream` or `stream_dict` above `max_memory`, or with `numFiles` or `maxRowsPerBatch`.
   Another release may cut the pieces at other sizes.
-- Above `max_memory`, your `apply` and `transformers()` functions are called differently. See
-  [Memory budget and chunks](writing-files.md#memory-budget-and-chunks).
+- Above 100,000 rows in one `get_df` call, file or microbatch, your `apply` functions can get 100 extra rows,
+  even within `max_memory`. Above `max_memory`, `write`, `writeStream` and `stream_dict` call your `transformers()`
+  functions once per chunk. See [Memory budget and chunks](writing-files.md#memory-budget-and-chunks).
 - On `SparkGenerator`, the seed covers `pk` and `fk` columns only.
 
 ## What is not promised
