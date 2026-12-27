@@ -833,3 +833,32 @@ def test_a_date_format_without_a_directive_is_the_thing_to_change(date_format):
     spec = {"d": {"method": "date", "start": "01/02/2024", "end": "2024-12-31", "date_format": date_format}}
     (record,) = check(spec, "numpy")
     assert (record["path"], record["fix"]) == ("d.start", "set date_format to the format of your dates, such as '%d/%m/%Y'")
+
+
+ARRAY, SERIES = np.array([1, 2]), pd.Series([1, 2])
+
+
+@pytest.mark.parametrize("engine, column, records", [
+    ("numpy", {"method": "pk", "style": ARRAY}, [("c.style", "wrong_type")]),
+    ("numpy", {"method": "pk", "style": pd.NA}, [("c.style", "wrong_type")]),
+    ("numpy", {"method": "pk", "format": "{0.x}"}, [("c.format", "key_rule")]),
+    ("numpy", {"method": "uuid4", pd.NA: 1}, [("c.<NA>", "unknown_param")]),
+    ("numpy", {"method": "uuid4", "kwargs": {pd.NA: 1}}, [("c.kwargs", "legacy_kwargs")]),
+    ("numpy", {"method": "uuid4", "anomaly_rate": 1, "anomaly_values": SERIES}, [("c.anomaly_values", "wrong_type")]),
+    ("numpy", {"method": "decimal", "min": {"a": 1}, "max": 9, "cols": ["x"]}, [("c.min", "wrong_type")]),
+    ("numpy", {"method": "constant", "value": -10**30, "cols": ["a"]}, []),
+    ("numpy", {"method": "choice_map", "map": {"a": [10**30]}, "cols": ["k", "v", "w"]}, [("c.cols", "cols_count")]),
+    ("numpy", {"method": "choice_map", "map": (2**63,), "cols": ["k", "v"]}, [("c.map", "wrong_type")]),
+    ("numpy", {"method": "choice_levels", "map": {-1: range(10**30)}, "cols": ["k", "l"]}, [("c.map", "wrong_type")]),
+    ("numpy", {"method": "weighted_choice", "weights": range(10**30), "cols": ["a"]}, [("c.weights", "wrong_type")]),
+    ("spark", {"method": "choice", "values": [range(3)]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "choice", "values": [range(10**30)]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "choice", "values": [ARRAY]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "choice", "values": [SERIES, "x"]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "choice", "values": [Decimal("sNaN")]}, [("c.values", "out_of_domain")]),
+    ("spark", {"method": "integer", "min": 0, "max": 9, "int_type": ARRAY}, [("c.int_type", "wrong_type")]),
+])
+def test_check_answers_a_value_it_cannot_judge_with_a_record(engine, column, records):
+    if engine == "spark":
+        pyspark_or_skip()
+    assert [(r["path"], r["code"]) for r in check({"c": column}, engine)] == records
