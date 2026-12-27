@@ -158,7 +158,9 @@ def _documented(format: str, write_options: dict, accepted: tuple) -> None:
 
 
 def _judged(column):
-  return arrow_safe(column) if column.dtype == object else column
+  if column.dtype == object:
+    arrow_safe(column.to_numpy())  # an array is walked faster than a Series
+  return column
 
 
 def _arrow_table(df: PDDataFrame) -> pa.Table:
