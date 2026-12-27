@@ -10,6 +10,8 @@ have the method.
 In each example the column is named after the method. The values depend on the column name and on the seed,
 so another name gives other values.
 
+The keys are on the [Keys](keys.md) page, for `pk` and `fk`. An example run as a script needs `print` to show its values, and the map methods list one row per value.
+
 <!-- catalog:reference:begin -->
 ## `integer`
 

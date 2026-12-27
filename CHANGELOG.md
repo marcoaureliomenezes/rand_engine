@@ -104,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A refusal's `fix` names the key to change, remove or give. An integer range past int32 names `int_type`.
 - `rand-engine generate` refuses a negative `--rows` with exit 1 and one `error:` line (`error: size must be a non-negative integer, got -1`), and creates no output folder. `--rows 0` writes a file with no rows.
 - The dependency lock pins pandas 3.1.2 (from 2.2.3); `pytz` is no longer locked, since pandas no longer needs it.
+- `stream_dict` is quicker in microbatches of 300 rows or more that hold text.
 
 ### Removed
 
