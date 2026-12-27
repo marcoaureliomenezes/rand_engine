@@ -831,6 +831,39 @@ def test_reference_navigation_exposes_the_main_writer_and_error_destinations():
   ]
 
 
+@pytest.mark.parametrize("name", ["README.md", "docs/data-generator.md", "docs/keys.md", "docs/recipes.md",
+                                  "docs/spark-generator.md", "docs/writing-files.md"])
+def test_a_page_whose_examples_build_on_each_other_says_so_before_the_first_one(name):
+  """A page with a block that needs an earlier one says, above its first block, to run them in order."""
+  text = (ROOT / name).read_text(encoding="utf-8")
+  assert "The examples on this page build on each other: run them in order." in text.split("\n```python", 1)[0]
+
+
+def _section(path: Path, heading: str) -> str:
+  match = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", path.read_text(encoding="utf-8"), re.M | re.S)
+  assert match is not None, f"{path.name}: no '## {heading}' section"
+  return match.group(1)
+
+
+def test_stability_page_names_exactly_the_public_names_and_the_error_codes():
+  """stability.md lists each name of `rand_engine.__all__`, `RandEngineError` among them, and each spec error code."""
+  import rand_engine
+  from rand_engine.validators.spec_validator import CODES
+
+  page = DOCS / "stability.md"
+  names = re.findall(r"^- `(\w+)`", _section(page, "Public names"), re.M)
+  assert "RandEngineError" in names
+  assert sorted(names) == sorted(rand_engine.__all__)
+  assert sorted(re.findall(r"`(\w+)`", _section(page, "Error codes"))) == sorted(CODES)
+
+
+def test_llms_names_the_ready_templates_and_links_the_stability_page():
+  """llms.txt names the two ready-made specs an agent can run at once, and links the stability page."""
+  text = (ROOT / "rand_engine" / "llms.txt").read_text(encoding="utf-8")
+  assert "RandSpecs.customers()" in text and "RandSpecs.orders()" in text
+  assert f"{SITE}stability/" in LINK.findall(text)
+
+
 def test_methods_page_has_one_section_per_catalog_method():
   """methods.md holds one `## `name`` section per catalog method, in catalog order."""
   from rand_engine.validators.catalog import METHOD_CATALOG
@@ -1119,7 +1152,7 @@ def test_every_nav_page_but_home_has_its_own_search_description():
   assert match is not None, "mkdocs.yml: no site_description line"
   site = match.group(1)
   pages = nav_pages()
-  assert len(pages) == 21
+  assert len(pages) == 22
   descriptions = {}
   for page in pages:
     match = re.match(r"---\n(.*?)\n---\n", (DOCS / page).read_text(encoding="utf-8"), re.S)
@@ -1131,7 +1164,7 @@ def test_every_nav_page_but_home_has_its_own_search_description():
     assert value[0] in "\"'" or not re.search(r": | #", value), f"{page}: an unquoted description holding ': ' or ' #' is not one YAML value"
     descriptions[page] = value.strip("\"'")
   assert {page: 50 <= len(text) <= 160 for page, text in descriptions.items()} == dict.fromkeys(pages, True)
-  assert len(set(descriptions.values()) | {site}) == 22
+  assert len(set(descriptions.values()) | {site}) == 23
 
 
 GENERATOR = ROOT / "scripts" / "catalog_artifacts.py"
