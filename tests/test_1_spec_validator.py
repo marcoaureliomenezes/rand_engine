@@ -708,3 +708,24 @@ def test_the_schema_refuses_what_one_value_shows(column):
 def test_the_schema_accepts_what_the_library_accepts_beside_those_refusals(column):
     assert check({"c": column}, "numpy") == []
     assert SCHEMA.is_valid({"c": column})
+
+
+def method_sections():
+    text = (Path(__file__).resolve().parents[1] / "docs" / "methods.md").read_text(encoding="utf-8")
+    return dict(section.split("`\n", 1) for section in text.split("\n## `")[1:])
+
+
+def test_the_method_pages_say_the_end_of_a_range_is_not_drawn():
+    said = {name for name, body in method_sections().items() if "`end` is not included" in body}
+    assert said == {"date", "date_text", "timestamp", "epoch_seconds"}
+
+
+def test_the_method_pages_show_python_values():
+    sections = method_sections()
+    assert "Its three values: `None`, `None`, `None`" in sections["constant"]
+    assert "Its three values: `False`, `True`, `False`" in sections["boolean"]
+
+
+def test_the_end_of_a_date_range_is_not_drawn():
+    spec = {"d": {"method": "date", "start": "2024-01-01", "end": "2024-01-02"}}
+    assert DataGenerator(spec, seed=1).size(1000).get_df()["d"].astype(str).unique().tolist() == ["2024-01-01"]
