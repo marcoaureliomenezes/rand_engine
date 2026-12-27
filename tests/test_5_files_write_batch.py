@@ -1653,3 +1653,28 @@ DataGenerator({"i": {"method": "integer", "min": 0, "max": 9}}, seed=1).size(2).
 print(len(pd.read_parquet(path)))
 """)
   assert out == "2"
+
+
+def _with_object_column(values, fix=None):
+  def add(df):
+    column = pd.Series(values, index=df.index, dtype=object)
+    return df.assign(c=column if fix is None else column.astype(fix))
+
+  return DataGenerator(PK_SPEC).size(2).transformers([add])
+
+
+@pytest.mark.parametrize("values, repair", [
+  ([np.datetime64("2024-01-01"), np.datetime64("2024-01-02")], "datetime64[s]"),
+  ([np.datetime64("2024"), np.datetime64("2025")], "datetime64[s]"),
+  ([dt.date(2024, 1, 1), np.datetime64("2024-01-02")], str),
+  ([np.timedelta64(1, "D"), np.timedelta64(2, "D")], str),
+], ids=["days", "years", "date-then-datetime64", "timedelta-days"])
+@pytest.mark.parametrize("format_type", ["csv", "parquet"])
+def test_an_object_column_arrow_cannot_type_is_refused_with_a_fix_that_works(tmp_path, values, repair, format_type):
+  with pytest.raises(RandEngineError, match="column 'c' holds values Arrow cannot write") as error:
+    _with_object_column(values).write.format(format_type).save(str(tmp_path / "out"))
+
+  assert "astype(str)" in error.value.fix and "astype('datetime64[s]')" in error.value.fix
+  assert list(tmp_path.iterdir()) == []
+  _with_object_column(values, repair).write.format(format_type).save(str(tmp_path / "out"))
+  assert [entry.name for entry in tmp_path.iterdir()] == [f"out.{format_type}"]
