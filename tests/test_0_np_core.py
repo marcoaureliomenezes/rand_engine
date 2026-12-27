@@ -937,6 +937,9 @@ def _sha(values):
 @pytest.mark.parametrize("call, expected_hash", [
   (lambda rng: NPCore.gen_ints(1000, 0, 1000, "int32", rng=rng), "c18f905e36ef6fcebce39e102fc2035681704e01007c56c922801e02a33bc60c"),
   (lambda rng: NPCore.gen_booleans(1000, 0.3, rng=rng), "99ff144e3a7a708ad72749bf7e187ede1b00a4321bafd324fc02abdb48a23c3f"),
+  (lambda rng: NPCore.gen_booleans(1000, 0, rng=rng), "541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53"),
+  (lambda rng: NPCore.gen_booleans(1000, 0.5, rng=rng), "cb4363ab12b3c5188c7f7d4dc74828fef54e952be2d2c69570bf256aab1701a0"),
+  (lambda rng: NPCore.gen_booleans(1000, 1, rng=rng), "353c38352a855c80f4ecb0793a76493228541b5fab5ef7af26effac91e77ec46"),
   (lambda rng: NPCore.gen_unix_timestamps(1000, "2020-01-01", "2021-01-01", rng=rng), "b20d427300ad15f14136a2987d088f9c15329f488ab364d6d4017ac19f9b76ad"),
 ])
 def test_gen_numeric_injected_rng_golden(call, expected_hash):
