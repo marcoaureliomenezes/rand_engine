@@ -80,13 +80,14 @@ def test_peak_memory_is_in_bytes_where_the_system_counts_kilobytes_and_where_it_
   assert harness._peak_bytes() == peak
 
 
-@pytest.mark.parametrize("code, reason", [
-  (-9, "the system stopped it (signal 9), most often for lack of memory"),
-  (-15, "the system stopped it (signal 15)"),
-  (3, "it ended with exit code 3 and no message"),
+@pytest.mark.parametrize("code, stderr, reason", [
+  (-9, "a warning\n", "the system stopped it (signal 9), most often for lack of memory"),
+  (-6, "a warning\nassertion failed\n", "assertion failed"),
+  (-15, "", "it ended on signal 15 with no message"),
+  (3, "", "it ended with exit code 3 and no message"),
 ])
-def test_a_child_that_left_no_message_gets_a_reason_in_plain_words(monkeypatch, code, reason):
-  monkeypatch.setattr(harness.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=code, stderr="", stdout=""))
+def test_a_stopped_child_keeps_its_last_message_unless_the_system_killed_it(monkeypatch, code, stderr, reason):
+  monkeypatch.setattr(harness.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=code, stderr=stderr, stdout=""))
   assert harness.run_cell("numpy", "csv", 10)["reason"] == reason
 
 
