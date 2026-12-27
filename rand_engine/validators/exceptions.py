@@ -9,7 +9,8 @@ that failed: spec validation, column generation, or a per-column transformer.
 class RandEngineError(Exception):
     """Base class of the errors Rand Engine raises on purpose.
 
-    Raised directly for size faults, an fk column with no eligible parent, a
+    Raised directly for a wrong call argument (a seed, size, path, rate, table name or
+    writer option), an output the system refuses to create, an fk column with no eligible parent, a
     modifier column that a global transformer dropped, anomaly values that
     cannot keep the dtype the column's transformers (embedded or global) left, a global transformer
     that changes the row count, an empty schema that cannot be derived, the pk

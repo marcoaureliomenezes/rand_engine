@@ -35,6 +35,14 @@ def _zip_read(path: str):
       yield member
 
 
+def creating(create: Callable, *args, **kwargs):
+  """Return ``create(*args, **kwargs)``, a call that creates an output, its staging or a folder; its ``OSError`` raises ``RandEngineError``."""
+  try:
+    return create(*args, **kwargs)
+  except OSError as error:
+    raise RandEngineError(f"cannot create the output: {error}", fix="pass a path you can create and write") from error
+
+
 ONE_FRAME_ADVICE = "max_memory=None judges the whole column in one frame"
 TEXT_VALUES_ADVICE = "write parquet or json, or turn the values into text"
 
@@ -251,8 +259,8 @@ class _TextSession(_Session):
   def _open(self):
     if self._file is not None:
       return
-    self._file_context = _OUTPUT_OPENERS[self._compression](self._path)
-    self._file = self._file_context.__enter__()
+    self._file_context = creating(_OUTPUT_OPENERS[self._compression], self._path)
+    self._file = creating(self._file_context.__enter__)
     if self._append_from is not None:
       with _INPUT_OPENERS[self._compression](self._append_from) as source:
         total, last = _copy_bytes(source, self._file)
@@ -383,7 +391,7 @@ class _ParquetFile(_Session):
       physical = candidate
     self._schema = candidate
     self._physical_schema = physical
-    self._writer = pq.ParquetWriter(self._path, physical, compression=self._compression)
+    self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
     if source is not None:
       for row_group in range(source.metadata.num_row_groups):
         self._writer.write_table(source.read_row_group(row_group))

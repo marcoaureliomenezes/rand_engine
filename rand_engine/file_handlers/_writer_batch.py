@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 
 from rand_engine.file_handlers._memory import chunk_rows
-from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, TEXT_VALUES_ADVICE, FileHandler, _documented, _native_as_text, chunk_check
+from rand_engine.file_handlers.file_handler import ONE_FRAME_ADVICE, TEXT_VALUES_ADVICE, FileHandler, _documented, _native_as_text, chunk_check, creating
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
@@ -61,7 +61,7 @@ class FileBatchWriter(FileWriter):
 
   def _commit_parts(self, staging: Path, destination: Path, extension: str, append: bool) -> None:
     owned = [] if append else self._owned_parts(destination, extension)
-    self._make_folder(destination)
+    creating(os.makedirs, destination, exist_ok=True)
     moved = []
     try:
       for part in staging.iterdir():
@@ -209,7 +209,7 @@ class FileBatchWriter(FileWriter):
     first = next(chunks)
     columns, types, _rows = first
     destination = Path(path)
-    self._make_folder(destination.parent)
+    creating(os.makedirs, destination.parent, exist_ok=True)
 
     if self._write_mode == "append":
       destination_existed = destination.exists()
@@ -232,8 +232,8 @@ class FileBatchWriter(FileWriter):
         raise RandEngineError("sqlite append did not create its destination")
       return
 
-    descriptor, staging_name = tempfile.mkstemp(
-      prefix=f".{destination.name}.", suffix=".staging", dir=destination.parent
+    descriptor, staging_name = creating(
+      tempfile.mkstemp, prefix=f".{destination.name}.", suffix=".staging", dir=destination.parent
     )
     os.close(descriptor)
     staging = Path(staging_name)
@@ -350,7 +350,7 @@ class FileBatchWriter(FileWriter):
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged), or ``numFiles`` or ``maxRowsPerBatch`` is not a positive integer.
-        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or a folder of it cannot be created.
+        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the system refuses to create the output, its staging or a folder of it.
         If the format is not ``"csv"``, ``"json"``, ``"parquet"`` or ``"sqlite"``, an option is not documented for it, or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient``, ``force_ascii`` or ``compression``; parquet ``compression``).
         For SQLite: a ``table`` option that is missing or not a non-empty NUL-free string, any other option, an append whose schema differs from the table, or a write that fails.
         For SQLite: a column label that is not a unique NUL-free string, an integer outside signed 64 bits, a value of a type SQLite cannot store, or an append that does not create its database file (for example ``:memory:``).
@@ -378,7 +378,7 @@ class FileBatchWriter(FileWriter):
       try:
         self._save_sqlite(path)
       except sqlite3.Error as error:
-        raise RandEngineError(f"sqlite write failed: {error}") from error
+        raise RandEngineError(f"sqlite write failed: {error}", fix="pass a path you can create and write, holding a SQLite database or nothing") from error
       return
 
     write_options = dict(self._write_options)
@@ -394,8 +394,8 @@ class FileBatchWriter(FileWriter):
     parent = destination.parent
     file_sizes = self._file_sizes(total, num_files)
     self._refuse_wrong_shape(destination, num_files > 1)
-    self._make_folder(parent)
-    staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.", suffix=".staging", dir=parent))
+    creating(os.makedirs, parent, exist_ok=True)
+    staging = Path(creating(tempfile.mkdtemp, prefix=f".{destination.name}.", suffix=".staging", dir=parent))
     try:
       append = self._write_mode == "append"
       append_from = destination if num_files == 1 and append and destination.exists() else None

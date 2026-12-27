@@ -5,7 +5,7 @@ import time
 from typing import Generator, Self
 import uuid
 from rand_engine.file_handlers._memory import chunk_rows
-from rand_engine.file_handlers.file_handler import FileHandler
+from rand_engine.file_handlers.file_handler import FileHandler, creating
 from rand_engine.file_handlers.writer import FileWriter
 from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
@@ -97,7 +97,7 @@ class FileStreamWriter(FileWriter):
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
-        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the folder cannot be created.
+        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the system refuses to create the folder or a part file.
         If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (``timeout``; csv ``index``, ``sep`` or ``compression``; json ``orient``, ``force_ascii`` or ``compression``; parquet ``compression``).
         If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
@@ -127,7 +127,7 @@ class FileStreamWriter(FileWriter):
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
     self._refuse_wrong_shape(path, True)
-    self._make_folder(path)
+    creating(os.makedirs, path, exist_ok=True)
     replaced = self._owned_parts(path, ext) if self._write_mode == "overwrite" else []
     start_time = time.monotonic()
     while True:

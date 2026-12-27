@@ -1,9 +1,9 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
-import os
 import re
 from pathlib import Path
 from typing import Any, Self
 
+from rand_engine.file_handlers.file_handler import creating
 from rand_engine.validators.exceptions import RandEngineError
 
 class FileWriter:
@@ -40,17 +40,9 @@ class FileWriter:
   def _refuse_wrong_shape(destination, folder: bool) -> None:
     """Raise ``RandEngineError`` when ``destination`` exists and is a folder where a file is wanted or a file where a folder is wanted; touches nothing."""
     destination = Path(destination)
-    if destination.exists() and destination.is_dir() != folder:
-      raise RandEngineError(f"destination '{destination}' is {'a folder, not a file' if not folder else 'a file, not a folder'}")
-
-
-  @staticmethod
-  def _make_folder(folder) -> None:
-    """Create ``folder`` and its missing parents; raise ``RandEngineError`` when the system refuses."""
-    try:
-      os.makedirs(folder, exist_ok=True)
-    except OSError as error:
-      raise RandEngineError(f"cannot create the folder '{folder}': {error.strerror}", fix="pass a path whose folders you can create") from error
+    if creating(destination.exists) and destination.is_dir() != folder:
+      wanted = "a folder" if folder else "a file"
+      raise RandEngineError(f"destination '{destination}' is {'a folder, not a file' if not folder else 'a file, not a folder'}", fix=f"pass a path that is {wanted} or does not exist")
 
 
   @staticmethod
