@@ -483,3 +483,21 @@ def test_stream_dict_refuses_the_chunk_that_would_change_a_value(value):
 def test_stream_dict_above_the_budget_gives_the_values_and_types_of_no_budget(value, count):
   assert _budget_records(value, count, "151MB") == _budget_records(value, count, None)
 
+
+@pytest.mark.parametrize("size", [0, lambda: 0], ids=["value", "callable"])
+def test_stream_dict_refuses_a_size_of_0_on_the_first_next_and_get_df_keeps_it(size, monkeypatch):
+  generator = DataGenerator({"a": {"method": "integer", "min": 0, "max": 9}}).size(size)
+  stream = generator.stream_dict()
+  calls = []
+
+  def seam():
+    calls.append(1)
+    assert len(calls) == 1, "a stream of size 0 loops for ever"
+    return DataGenerator._file_seam(generator)
+
+  monkeypatch.setattr(generator, "_file_seam", seam)
+  with pytest.raises(RandEngineError) as error:
+    next(stream)
+
+  assert error.value.fix
+  assert generator.get_df().shape == (0, 1)
