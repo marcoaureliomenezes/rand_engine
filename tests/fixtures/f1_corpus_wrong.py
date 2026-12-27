@@ -603,6 +603,15 @@ FIX_CASES = [
          fix="write every value as one type"),
     case("choice_text_beside_a_series", {"c": {"method": "choice", "values": ["a", pd.Series([1, 2])]}}, "out_of_domain", "c",
          "c.values", fix="write every value as one type"),
+] + [
+    case(label, {"c": {"method": method, "map": pools, "cols": names}}, "cols_count", "c", "c.cols", spark=no_spark("c"), fix="change cols")
+    for label, method, pools, names in [
+        ("levels_of_mixed_types_and_fewer_names", "choice_levels", {"a": [[1, "x"], ["d"], ["e"]]}, ["k", "l"]),
+        ("levels_arrow_cannot_type_and_fewer_names", "choice_levels", {"a": [[10**30], ["d"], ["e"]]}, ["k", "l"]),
+        ("levels_of_mixed_types_and_more_names", "choice_levels", {"a": [[1, "x"], ["d"]]}, ["k", "l", "m", "n"]),
+        ("choice_map_of_mixed_types_and_three_names", "choice_map", {"a": [1, "x"]}, ["k", "v", "w"]),
+        ("weighted_choice_map_of_mixed_types_and_one_name", "weighted_choice_map", {"a": [[1, 1], ["x", 1]]}, ["k"]),
+    ]
 ]
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES
