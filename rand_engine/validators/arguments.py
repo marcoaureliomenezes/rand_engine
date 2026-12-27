@@ -1,0 +1,93 @@
+"""Judges of the arguments of public calls: each returns the value the caller uses, or raises ``RandEngineError`` with a ``fix``."""
+import numbers
+import os
+from pathlib import PurePath
+from threading import TIMEOUT_MAX
+
+from rand_engine.validators.exceptions import RandEngineError
+
+
+def _real(value) -> bool:
+  return isinstance(value, numbers.Real) and not isinstance(value, bool)
+
+
+def is_seconds(value, longest: float) -> bool:
+  """Return whether ``value`` is a number of seconds from 0 to ``longest``; a bool or NaN is not."""
+  return _real(value) and 0 <= value <= longest
+
+
+def seed(value):
+  """Return ``value``, ``None`` or a non-negative integer (NumPy integers included, a bool excluded)."""
+  if value is not None and (isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 0):
+    raise RandEngineError(f"seed must be None or a non-negative integer, got {value!r}", fix="pass None or a whole number from 0")
+  return value
+
+
+def size(value) -> int:
+  """
+  Return the row count a size setting resolves to.
+
+  Parameters
+  ----------
+  value : int, callable or None
+      A non-negative integer, or a callable returning one; ``None`` means unset.
+
+  Returns
+  -------
+  int
+      The resolved size.
+
+  Raises
+  ------
+  RandEngineError
+      If the size is unset, or is not a non-negative integer (a callable's return value is judged).
+  """
+  fix = "call .size(n) with a non-negative integer or a callable returning one"
+  if value is None:
+    raise RandEngineError("No size set: call .size(n) with an int or a callable returning one.", fix=fix)
+  rows = value() if callable(value) else value
+  if isinstance(rows, bool) or not isinstance(rows, numbers.Integral) or rows < 0:
+    raise RandEngineError(f"size must be a non-negative integer, got {rows!r}", fix=fix)
+  return rows
+
+
+def path(value) -> str:
+  """Return ``value``, a non-empty ``str`` or ``pathlib`` path without a NUL character, as ``str``."""
+  if isinstance(value, (str, PurePath)):
+    text = os.fspath(value)
+    if text and "\x00" not in text:
+      return text
+  raise RandEngineError(f"path must be a non-empty text or pathlib.Path without NUL, got {value!r}", fix="pass the path as a text or a pathlib.Path")
+
+
+def interval(value) -> float:
+  """Return ``value``, the pause between two writes, in seconds the platform can sleep."""
+  if not is_seconds(value, TIMEOUT_MAX):
+    raise RandEngineError(f"trigger interval must be a number of seconds, 0 or more, got {value!r}", fix="pass trigger a number of seconds, 0 or more")
+  return float(value)
+
+
+def stream(rows: int, min_throughput, max_throughput) -> tuple[float | None, float | None]:
+  """
+  Return the ``(low, high)`` rates of a stream of ``rows`` rows per microbatch, both ``None`` without a rate.
+
+  One bound alone sets both. Raises ``RandEngineError`` unless the rates are positive real numbers with
+  ``low <= high`` and the platform can sleep a pause of ``rows / low`` seconds.
+  """
+  low = max_throughput if min_throughput is None else min_throughput
+  high = min_throughput if max_throughput is None else max_throughput
+  if low is None:
+    return None, None
+  try:
+    # The type is judged before float(): a float16 overflows the comparison, a text converts.
+    if _real(low) and _real(high):
+      low, high = float(low), float(high)
+      # rows <= low * TIMEOUT_MAX: the longest pause, rows / low, is one the platform can sleep
+      if 0 < low <= high and rows <= low * TIMEOUT_MAX:
+        return low, high
+  except OverflowError:
+    pass
+  raise RandEngineError(
+    f"min_throughput and max_throughput must be positive records per second with min <= max, got {min_throughput!r} and {max_throughput!r}",
+    fix="give min_throughput and max_throughput as positive numbers with min <= max",
+  )

@@ -7,7 +7,7 @@ import pyarrow as pa
 
 from rand_engine.core._keys import Keys
 from rand_engine.core._spark_core import SparkCore
-from rand_engine.main.data_generator import resolve_size
+from rand_engine.validators import arguments
 from rand_engine.validators.catalog import METHOD_CATALOG, call_args
 from rand_engine.validators.dataset import compile_table, table_seed
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
@@ -34,6 +34,8 @@ class SparkGenerator:
   ------
   SpecValidationError
       If ``random_spec`` is invalid.
+  RandEngineError
+      If ``seed`` is not ``None`` or a non-negative integer.
 
   Examples
   --------
@@ -48,7 +50,7 @@ class SparkGenerator:
   def __init__(self, spark, F, random_spec, seed: int | None = None):
     if records := check(random_spec, "spark"):
       raise SpecValidationError(records)
-    self._setup(spark, F, random_spec, seed)
+    self._setup(spark, F, random_spec, arguments.seed(seed))
 
   @classmethod
   def from_dataset(cls, spark, F, dataset, table, seed: int | None = None) -> Self:
@@ -78,7 +80,7 @@ class SparkGenerator:
     SpecValidationError
         If the document is invalid.
     RandEngineError
-        If ``table`` is not in the document.
+        If ``table`` is not in the document, or ``seed`` is not ``None`` or a non-negative integer.
 
     Examples
     --------
@@ -191,7 +193,7 @@ class SparkGenerator:
     >>> SparkGenerator(spark, F, spec).size(100).get_df().count()  # doctest: +SKIP
     100
     """
-    size = resolve_size(self._size)
+    size = arguments.size(self._size)
     mapped_methods = self._map_methods()
     dataframe = self.spark.range(size)
     source_index = next(

@@ -1,4 +1,5 @@
 """Settings shared by the batch and stream file writers: format, mode and options."""
+import os
 import re
 from pathlib import Path
 from typing import Any, Self
@@ -41,6 +42,15 @@ class FileWriter:
     destination = Path(destination)
     if destination.exists() and destination.is_dir() != folder:
       raise RandEngineError(f"destination '{destination}' is {'a folder, not a file' if not folder else 'a file, not a folder'}")
+
+
+  @staticmethod
+  def _make_folder(folder) -> None:
+    """Create ``folder`` and its missing parents; raise ``RandEngineError`` when the system refuses."""
+    try:
+      os.makedirs(folder, exist_ok=True)
+    except OSError as error:
+      raise RandEngineError(f"cannot create the folder '{folder}': {error.strerror}", fix="pass a path whose folders you can create") from error
 
 
   @staticmethod
@@ -87,7 +97,7 @@ class FileWriter:
     20
     """
     if write_mode not in ("overwrite", "append"):
-      raise RandEngineError(f"mode must be 'overwrite' or 'append', not {write_mode!r}")
+      raise RandEngineError(f"mode must be 'overwrite' or 'append', not {write_mode!r}", fix="pass 'overwrite' or 'append'")
     self._write_mode = write_mode
     return self
 
@@ -132,12 +142,17 @@ class FileWriter:
         ``"maxRowsPerBatch"`` (rows per write batch) or ``"timeout"`` (seconds a
         ``start`` runs, default 20). SQLite accepts only ``"table"``.
     value : Any
-        Option value.
+        Option value, judged by ``save`` or ``start``.
 
     Returns
     -------
     FileWriter
         This writer, for chaining.
+
+    Raises
+    ------
+    RandEngineError
+        If ``key`` is not a text.
 
     Examples
     --------
@@ -149,6 +164,8 @@ class FileWriter:
     >>> len(os.listdir(path))
     2
     """
+    if not isinstance(key, str):
+      raise RandEngineError(f"writer option name must be a text, got {key!r}", fix="pass the option name as a str")
     self._write_options[key] = value
     return self
   

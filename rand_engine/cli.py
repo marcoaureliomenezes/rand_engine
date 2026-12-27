@@ -8,7 +8,7 @@ from importlib import resources
 from pathlib import Path
 
 from rand_engine import DataGenerator, RandSpecs
-from rand_engine.main.data_generator import resolve_size
+from rand_engine.validators import arguments
 from rand_engine.validators.dataset import check_dataset, is_dataset
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 
@@ -76,7 +76,7 @@ def _generate(args, parser):
       if not (isinstance(doc, dict) and doc and isinstance(doc.get("tables", {}), dict)):
         raise SpecValidationError(check_dataset(doc, "numpy"))
       parser.error("a column map needs --rows")
-    resolve_size(args.rows)
+    arguments.size(args.rows)
     stem = Path(args.file).stem
     if errors := [r for r in check_dataset({"tables": {stem: {}}}, "numpy") if r["path"] == f"tables.{stem}"]:
       raise SpecValidationError(errors)

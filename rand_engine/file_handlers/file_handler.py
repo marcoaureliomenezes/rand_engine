@@ -1,6 +1,7 @@
 import bz2
 import gzip
 import lzma
+import math
 import os
 import zipfile
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ from pandas import ArrowDtype, DataFrame as PDDataFrame, DatetimeTZDtype
 from pandas.arrays import ArrowExtensionArray
 
 from rand_engine.core._np_core import native_text
+from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
 
 
@@ -96,17 +98,44 @@ _TEXT_CODECS = tuple(filter(None, _OUTPUT_OPENERS))
 _COMPRESSIONS = {"csv": _TEXT_CODECS, "json": _TEXT_CODECS, "parquet": ("snappy", "gzip", "zstd", "brotli", "lz4")}
 
 
+def _count(value: object) -> bool:
+  return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+# option -> (accepts(value, format), refusal, fix); the texts take {format}, {value} and {names}, the compressions of the format.
+_OPTIONS = {
+  "timeout": (lambda value, _: arguments.is_seconds(value, math.inf),
+              "writer option 'timeout' must be a number of seconds, 0 or more, got {value!r}", "pass timeout as a number of seconds, 0 or more"),
+  "numFiles": (lambda value, _: _count(value),
+               "writer option 'numFiles' must be a positive integer", "pass numFiles as an int of 1 or more"),
+  "maxRowsPerBatch": (lambda value, _: value is None or _count(value),
+                      "writer option 'maxRowsPerBatch' must be a positive integer", "pass maxRowsPerBatch as an int of 1 or more, or None"),
+  "force_ascii": (lambda value, _: isinstance(value, bool),
+                  "json option 'force_ascii' accepts only True or False", "pass force_ascii=True or False"),
+  "sep": (lambda value, _: isinstance(value, str) and len(value) == 1 and value.isascii() and value not in '\x00\r\n"',
+          "csv option 'sep' is invalid: it must be one ASCII character, not a quote or a line break", "pass one character, such as ';'"),
+  "index": (lambda value, _: value is False, "csv option 'index' accepts only False", "remove the index option or pass False"),
+  "orient": (lambda value, _: isinstance(value, str) and value == "records",
+             "json option 'orient' accepts only 'records'", "remove the orient option or pass 'records'"),
+  # Parquet takes a codec name in any case.
+  "compression": (lambda value, format: value is None or isinstance(value, str) and (value.lower() if format == "parquet" else value) in _COMPRESSIONS[format],
+                  "{format} compression '{value}' is not documented; accepted: {names}", "pass one of {names}"),
+  "table": (lambda value, _: isinstance(value, str) and bool(value) and "\x00" not in value,
+            "sqlite option 'table' must be a non-empty NUL-free string", "pass option('table', name)"),
+}
+
+
 def _documented(format: str, write_options: dict, accepted: tuple) -> None:
+  """Raise ``RandEngineError`` for the first option of ``write_options`` that is not in ``accepted`` or holds a value ``_OPTIONS`` refuses."""
   for key in write_options:
     if key not in accepted:
-      raise RandEngineError(f"{format} option '{key}' is not documented; accepted: {', '.join(accepted)}")
-  compression = write_options.get("compression")
-  if compression is None:
-    return
-  names = _COMPRESSIONS[format]
-  # Parquet takes a codec name in any case.
-  if not isinstance(compression, str) or (compression.lower() if format == "parquet" else compression) not in names:
-    raise RandEngineError(f"{format} compression '{compression}' is not documented; accepted: {', '.join(names)}")
+      message = "sqlite accepts only the 'table' option" if format == "sqlite" else f"{format} option '{key}' is not documented; accepted: {', '.join(accepted)}"
+      raise RandEngineError(message, fix=f"remove the option; {format} accepts {', '.join(accepted)}")
+  for key, value in write_options.items():
+    accepts, message, fix = _OPTIONS[key]
+    if not accepts(value, format):
+      texts = {"format": format, "value": value, "names": ", ".join(_COMPRESSIONS.get(format, ()))}
+      raise RandEngineError(message.format(**texts), fix=fix.format(**texts))
 
 
 def _arrow_table(df: PDDataFrame) -> pa.Table:
@@ -190,13 +219,8 @@ class _CsvFile:
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
     _documented("csv", options, self.ACCEPTED)
-    if options.get("index", False) is not False:
-      raise RandEngineError("csv option 'index' accepts only False")
     self._compression = options.get("compression")
-    try:
-      self._write_options = pa_csv.WriteOptions(delimiter=options.get("sep", ","))
-    except (TypeError, ValueError, pa.ArrowInvalid) as error:
-      raise RandEngineError(f"csv option 'sep' is invalid: {error}") from error
+    self._write_options = pa_csv.WriteOptions(delimiter=options.get("sep", ","))
     self._path = path
     self._append_from = append_from
     self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
@@ -275,8 +299,6 @@ class _JsonFile:
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
     _documented("json", options, self.ACCEPTED)
-    if options.get("orient", "records") != "records":
-      raise RandEngineError("json option 'orient' accepts only 'records'")
     self._compression = options.get("compression")
     self._options = {k: v for k, v in options.items() if k not in ("orient", "compression")}
     self._path = path
@@ -362,7 +384,7 @@ class _ParquetFile:
     compression = options.get("compression", "snappy")
     self._compression = None if compression is None else compression.lower()  # pyarrow refuses a str subclass
     if self._compression is not None and not pa.Codec.is_available(self._compression):
-      raise RandEngineError(f"parquet compression '{self._compression}' is not available")
+      raise RandEngineError(f"parquet compression '{self._compression}' is not available", fix="pass a compression this PyArrow build has, such as 'snappy'")
     self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
     self._physical_schema = expected_schema
     self._writer = None
@@ -436,7 +458,7 @@ _SESSIONS = {"csv": _CsvFile, "json": _JsonFile, "parquet": _ParquetFile}
 
 def _session(format: str):
   if not isinstance(format, str) or format not in _SESSIONS:
-    raise RandEngineError(f"unsupported write format '{format}'")
+    raise RandEngineError(f"unsupported write format '{format}'", fix="pass format 'csv', 'json', 'parquet' or, with write.save, 'sqlite'")
   return _SESSIONS[format]
 
 

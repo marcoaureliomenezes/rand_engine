@@ -3,6 +3,7 @@ import re
 
 from numpy.random import SeedSequence
 
+from rand_engine.validators import arguments
 from rand_engine.validators.catalog import DATASET, TABLE, Method
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.spec_validator import _isint, check, recorder, stream_key, walk
@@ -23,7 +24,7 @@ def is_dataset(doc):
 
 def table_seed(seed, table):
     """Return the 128-bit seed of one table: the dataset seed's entropy mixed with the table name's stream key."""
-    sequence = SeedSequence([SeedSequence(seed).entropy, stream_key(table)])
+    sequence = SeedSequence([SeedSequence(arguments.seed(seed)).entropy, stream_key(table)])
     return int.from_bytes(sequence.generate_state(4).tobytes(), "little")
 
 
@@ -84,7 +85,8 @@ def compile_table(doc, table, engine):
     if errors := check_dataset(doc, engine):
         raise SpecValidationError(errors)
     if not isinstance(table, str) or table not in doc["tables"]:
-        raise RandEngineError(f"no table {table!r}; the tables are {', '.join(map(repr, doc['tables']))}")
+        names = ", ".join(map(repr, doc["tables"]))
+        raise RandEngineError(f"no table {table!r}; the tables are {names}", fix=f"pass one of {names}")
     parents = _parents(doc["tables"])
     spec = {c: {**n, "references": dict(zip(("parent", "rows"), parents[n["references"]]))} if "references" in n else n
             for c, n in doc["tables"][table]["columns"].items()}

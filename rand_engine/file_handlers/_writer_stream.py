@@ -7,6 +7,7 @@ import uuid
 from rand_engine.file_handlers._memory import chunk_rows
 from rand_engine.file_handlers.file_handler import FileHandler
 from rand_engine.file_handlers.writer import FileWriter
+from rand_engine.validators import arguments
 from rand_engine.validators.exceptions import RandEngineError
 
 
@@ -45,6 +46,11 @@ class FileStreamWriter(FileWriter):
     FileStreamWriter
         This writer, for chaining.
 
+    Raises
+    ------
+    RandEngineError
+        If ``interval`` is not a number of seconds from 0 the platform can sleep.
+
     Examples
     --------
     >>> from rand_engine import DataGenerator
@@ -53,7 +59,7 @@ class FileStreamWriter(FileWriter):
     >>> stream.trigger(interval=0.5) is stream
     True
     """
-    self._freq = interval
+    self._freq = arguments.interval(interval)
     return self
 
 
@@ -84,14 +90,15 @@ class FileStreamWriter(FileWriter):
 
     Parameters
     ----------
-    path : str
+    path : str or pathlib.Path
         Directory to write the part files into, created if missing.
 
     Raises
     ------
     RandEngineError
         If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
-        If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (csv ``index``, ``sep`` or ``compression``; json ``orient`` or ``compression``; parquet ``compression``).
+        If ``path`` is empty, holds a NUL or is not a text or ``pathlib.Path``, or the folder cannot be created.
+        If the format is ``"sqlite"`` (batch only) or is not ``"csv"``, ``"json"`` or ``"parquet"``, an option is not documented for it (``numFiles`` and ``maxRowsPerBatch`` are batch options), or an option value is refused (``timeout``; csv ``index``, ``sep`` or ``compression``; json ``orient``, ``force_ascii`` or ``compression``; parquet ``compression``).
         If ``path`` exists and is a regular file, refused before anything is written.
         If a csv or parquet column mixes types.
         If a column's type varies between the chunks of a microbatch above the memory budget; ``max_memory=None`` judges the whole column.
@@ -109,17 +116,18 @@ class FileStreamWriter(FileWriter):
     >>> bool(files) and all(len(pd.read_csv(os.path.join(target, name))) == 10 for name in files)
     True
     """
+    path = arguments.path(path)
     if self._write_format == "sqlite":
-      raise RandEngineError("sqlite is available only through write.save")
+      raise RandEngineError("sqlite is available only through write.save", fix="call write.save, or pick format 'csv', 'json' or 'parquet'")
     path, ext = FileHandler.handle_path(path, self._write_format, self._write_options)
     size, offset = self._size_def(), 0
     write_options = dict(self._write_options)
+    # Refuses a format or option before anything is created.
+    FileHandler.to_file(self._write_format, lambda: None, path, write_options, ("timeout",))
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
-    # Refuses a format or option before anything is created.
-    FileHandler.to_file(self._write_format, lambda: None, path, self._write_options, ("timeout",))
     self._refuse_wrong_shape(path, True)
-    os.makedirs(path, exist_ok=True)
+    self._make_folder(path)
     replaced = self._owned_parts(path, ext) if self._write_mode == "overwrite" else []
     start_time = time.monotonic()
     while True:

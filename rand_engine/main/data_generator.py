@@ -1,9 +1,7 @@
 """Generate pandas DataFrames, dict streams and files from one RandSpec and one seed."""
 from functools import cache, partial
 import math
-import numbers
 import time
-from threading import TIMEOUT_MAX
 import pandas as pd
 import numpy as np
 import pyarrow as pa
@@ -15,6 +13,7 @@ from rand_engine.file_handlers._writer_batch import FileBatchWriter
 from rand_engine.file_handlers.file_handler import _native_as_text, chunk_check
 from rand_engine.file_handlers._writer_stream import FileStreamWriter
 from rand_engine.utils.stream_handler import StreamHandler
+from rand_engine.validators import arguments
 from rand_engine.validators.catalog import METHOD_CATALOG
 from rand_engine.validators.exceptions import RandEngineError, SpecValidationError
 from rand_engine.validators.dataset import compile_table, table_seed
@@ -23,33 +22,6 @@ from rand_engine.validators.spec_validator import check, recorder, stream_key
 # The rows of a stream microbatch from which casting its text columns costs less than it saves in ``to_dict``.
 TEXT_CAST_ROWS = 300
 ARROW_TEXT = (pd.ArrowDtype(pa.string()), pd.ArrowDtype(pa.large_string()))
-
-
-def resolve_size(size) -> int:
-  """
-  Return the row count a size setting resolves to.
-
-  Parameters
-  ----------
-  size : int, callable or None
-      A non-negative integer, or a callable returning one; ``None`` means unset.
-
-  Returns
-  -------
-  int
-      The resolved size.
-
-  Raises
-  ------
-  RandEngineError
-      If ``size`` is unset, or is not a non-negative integer (a callable's return value is judged).
-  """
-  if size is None:
-    raise RandEngineError("No size set: call .size(n) with an int or a callable returning one.")
-  value = size() if callable(size) else size
-  if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 0:
-    raise RandEngineError(f"size must be a non-negative integer, got {value!r}")
-  return value
 
 
 class DataGenerator:
@@ -84,7 +56,7 @@ class DataGenerator:
   SpecValidationError
       If the evaluated spec is invalid.
   RandEngineError
-      If ``max_memory`` is not one of the forms above.
+      If ``seed`` is not ``None`` or a non-negative integer, or ``max_memory`` is not one of the forms above.
 
   Examples
   --------
@@ -103,7 +75,7 @@ class DataGenerator:
   def __init__(self, random_spec: Callable[[], RandSpec] | RandSpec | Callable[[], dict] | dict, seed: int | None = None, max_memory: int | str | None = "1GB"):
     if not callable(random_spec):
       self.__refuse_invalid(random_spec)
-    self._setup(random_spec, seed, max_memory)
+    self._setup(random_spec, arguments.seed(seed), max_memory)
 
 
   def _setup(self, random_spec, seed, max_memory):
@@ -151,7 +123,7 @@ class DataGenerator:
     SpecValidationError
         If the document is invalid.
     RandEngineError
-        If ``table`` is not in the document, or ``max_memory`` is not a documented form.
+        If ``table`` is not in the document, ``seed`` is not ``None`` or a non-negative integer, or ``max_memory`` is not a documented form.
 
     Examples
     --------
@@ -301,7 +273,7 @@ class DataGenerator:
 
 
   def _resolve_size(self) -> int:
-    return resolve_size(self._size)
+    return arguments.size(self._size)
 
 
   def _catalog_schema(self, evaluated_spec: dict, exact: bool = False) -> pa.Schema:
@@ -444,17 +416,7 @@ class DataGenerator:
     ['age', 'timestamp_created']
     """
     size, offset = self._resolve_size(), 0
-    low = max_throughput if min_throughput is None else min_throughput
-    high = min_throughput if max_throughput is None else max_throughput
-    usable = lambda rate: isinstance(rate, numbers.Real) and not isinstance(rate, bool)
-    if usable(low) and usable(high):
-      low, high = float(low), float(high)
-    # size <= low * TIMEOUT_MAX: the longest pause, size / low, is one the platform can sleep
-    if low is not None and not (usable(low) and usable(high) and 0 < low <= high and size <= low * TIMEOUT_MAX):
-      raise RandEngineError(
-        f"min_throughput and max_throughput must be positive records per second with min <= max, got {min_throughput!r} and {max_throughput!r}",
-        fix="give min_throughput and max_throughput as positive numbers with min <= max",
-      )
+    low, high = arguments.stream(size, min_throughput, max_throughput)
     while True:
       started = time.monotonic()
       _, batch, row_bytes = self._file_seam()
