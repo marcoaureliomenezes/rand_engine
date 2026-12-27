@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.
 - A column value that a writer cannot write, such as one a `transformers()` function put there, raises `RandEngineError` in every file format. NumPy `datetime64` values mixed with other NumPy values ended the process in CSV, JSON and Parquet.
 - A file or folder the system refuses to create raises `RandEngineError`.
+- A Parquet `append` to a path that starts with `~` reads the file it replaces, not one in the home folder, so no row is lost.
 - `rand-engine get-started` prints one `error:` line when `--out` cannot be created or written, instead of a traceback.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
