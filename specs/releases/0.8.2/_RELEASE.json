@@ -820,6 +820,30 @@
       "candidate": "rc-15",
       "milestone": "implemented",
       "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-27T23:30:06Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 2f27a13404e982f6b6b86f232f9e2ee4427b71a7..b422424dc051: 2 reviewed, 10 changed.",
+      "since": "2f27a13404e982f6b6b86f232f9e2ee4427b71a7",
+      "until": "b422424dc051276770e56bb97fac8ff9737712e0",
+      "reviewed": [
+        "generation-methods",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "agent-eval",
+        "benchmarks",
+        "rand-spec-grammar",
+        "templates-and-examples"
+      ]
     }
   ]
 }
