@@ -172,11 +172,11 @@ def test_a_first_pass_that_fails_leaves_the_folder_as_it_was(tmp_path, monkeypat
 def test_an_earlier_part_removed_during_the_first_pass_does_not_stop_the_stream(tmp_path):
   spec = {"x": {"method": "integer", "min": 0, "max": 9}}
   out = tmp_path / "out"
-  DataGenerator(spec, seed=1).size(2).writeStream.option("timeout", 0).trigger(0).start(str(out))
+  DataGenerator(spec, seed=1).size(2).writeStream.option("timeout", 0).trigger(0.05).start(str(out))
   [earlier] = out.iterdir()
   generator = DataGenerator(spec, seed=1).size(2).transformers([lambda df: earlier.unlink() or df])
 
-  generator.writeStream.option("timeout", 0).trigger(0).start(str(out))
+  generator.writeStream.option("timeout", 0).trigger(0.05).start(str(out))
 
   [part] = out.iterdir()
   assert part != earlier
@@ -198,7 +198,7 @@ def test_no_size_fails_before_overwrite_deletes(rand_spec_with_kwargs, base_path
 ])
 def test_stream_writes_through_pyarrow(rand_spec_with_kwargs, tmp_path, format_type, reader):
   options = {"csv": {"sep": ";", "compression": "gzip"}, "parquet": {"compression": "zstd"}}[format_type]
-  writer = DataGenerator(rand_spec_with_kwargs).size(3).writeStream.format(format_type).options(timeout=0, **options).trigger(0)
+  writer = DataGenerator(rand_spec_with_kwargs).size(3).writeStream.format(format_type).options(timeout=0, **options).trigger(0.05)
   writer.start(str(tmp_path / "out"))
   [file] = glob.glob(str(tmp_path / "out" / "*"))
   frame = reader(file)

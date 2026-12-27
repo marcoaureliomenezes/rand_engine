@@ -273,7 +273,7 @@ def test_a_failed_sqlite_save_to_a_new_path_leaves_no_file(mode, tmp_path):
 
 def test_a_stream_pass_above_the_budget_is_one_file_of_chunks(tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
-  generator.writeStream.format("parquet").trigger(0.01).option("timeout", 0).start(str(tmp_path / "out"))
+  generator.writeStream.format("parquet").trigger(0.05).option("timeout", 0).start(str(tmp_path / "out"))
   [part] = list((tmp_path / "out").iterdir())
   assert sizes == [40_000] * 5
   assert _row_groups(part) == sizes
