@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tracemalloc
 from typing import Any, get_args
 from zipfile import ZipFile
 
@@ -1276,7 +1277,10 @@ class _PathLike:
         return self.path
 
 
-_NO_PATH = {"empty": "", "nul": "a\x00b", "surrogate": "\ud800", "bytes-path-like": _PathLike(b"x")}
+_NO_PATH = {"empty": "", "nul": "a\x00b", "surrogate": "\ud800", "bytes-path-like": _PathLike(b"x"),
+            "int-path-like": _PathLike(5), "none-path-like": _PathLike(None)}
+# a name the system could not decode: CSV, JSON and SQLite take it, PyArrow does not
+_NOT_UTF8 = {"escaped-byte": "a\udcff", "escaped-parent": "a\udcff/b"}
 _NO_FILE = {**_NO_PATH, "dot": ".", "folder": "d/", "empty-path": Path("")}
 
 
@@ -1337,6 +1341,9 @@ _WRONG_CALLS = {
     "save-path": (lambda v: _gen().write.save(v), _wrong("text", **_NO_FILE)),
     "sqlite-path": (lambda v: _gen().write.format("sqlite").option("table", "t").save(v), _wrong("text", **_NO_FILE)),
     "start-path": (lambda v: _gen().writeStream.start(v), _wrong("text", **_NO_PATH)),
+    "parquet-save-path": (lambda v: _gen().write.format("parquet").save(v), _NOT_UTF8),
+    "parquet-parts-path": (lambda v: _gen().write.format("parquet").option("numFiles", 2).save(v), _NOT_UTF8),
+    "parquet-start-path": (lambda v: _gen().writeStream.format("parquet").start(v), _NOT_UTF8),
 }
 
 
@@ -1412,6 +1419,22 @@ def test_a_name_too_long_raises_rand_engine_error_with_a_fix(call, tmp_path):
         _CREATORS[call](str(tmp_path / ("x" * 300)))
 
     assert error.value.fix
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_num_files_holds_no_list_of_its_length(tmp_path):
+    def stop(_frame):
+        raise ZeroDivisionError
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(ZeroDivisionError):
+            _gen().transformers([stop]).write.option("numFiles", 10**6).save(str(tmp_path / "parts"))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 4 * 2**20
     assert list(tmp_path.iterdir()) == []
 
 
