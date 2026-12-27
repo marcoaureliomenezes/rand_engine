@@ -365,3 +365,36 @@ def test_faker_pool_refuses_negative_and_non_integer_sizes(pool_size):
 
   with pytest.raises(RandEngineError, match="pool_size"):
     faker_pool("name", locale="pt_BR", pool_size=pool_size, seed=7)
+
+
+@pytest.mark.parametrize("argument, value", [
+  *(("seed", value) for value in ("abc", -1, 1.5, True, [1], b"x")),
+  *(("pool_size", value) for value in (None, 2**63)),
+  *(("provider", value) for value in (None, 5, b"x", "")),
+  *(("locale", value) for value in (5, b"x", "", [], ["en_US", 5])),
+])
+def test_faker_pool_refuses_each_wrong_argument_by_name_with_a_fix(argument, value):
+  kwargs = {"provider": "city", "locale": "en_US", "pool_size": 2, "seed": 1, argument: value}
+
+  with pytest.raises(RandEngineError, match=argument) as error:
+    _helper("faker_pool")(**kwargs)
+
+  assert error.value.fix
+
+
+@pytest.mark.parametrize("kwargs", [
+  {"provider": "not_a_provider"}, {"locale": "not_A_LOCALE"}, {"provider": "seed_locale"}, {"provider": "profile"},
+])
+def test_faker_pool_names_a_fix_when_faker_cannot_build_the_pool(kwargs):
+  with pytest.raises(RandEngineError) as error:
+    _helper("faker_pool")(**{"provider": "city", "pool_size": 2, "seed": 1, **kwargs})
+
+  assert error.value.fix
+
+
+def test_faker_pool_takes_a_numpy_seed_and_several_locales():
+  faker_pool = _helper("faker_pool")
+
+  assert faker_pool("city", pool_size=3, seed=np.int64(7)) == faker_pool("city", pool_size=3, seed=7)
+  assert len(faker_pool("city", locale=["en_US", "pt_BR"], pool_size=3, seed=7)["values"]) == 3
+  assert len(faker_pool("city", locale=None, pool_size=3, seed=None)["values"]) == 3
