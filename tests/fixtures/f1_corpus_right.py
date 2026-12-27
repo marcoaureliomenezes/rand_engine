@@ -254,3 +254,15 @@ RIGHT += [
            {"method": "date", "start": "2020-01-01", "end": "2021-01-01"}, {"method": "timestamp", "start": "2020-01-01", "end": "2021-01-01"},
            {"method": "decimal", "min": 0, "max": 9}]}}, spark=no_spark("c")),
 ]
+
+# a list or tuple is a value of a map pool: these built and saved to Parquet before this candidate
+MAP_POOLS_OF_SEQUENCES = [
+    ok("choice_map_of_tuples",
+       {"c": {"method": "choice_map", "map": {"BR": [("SP", "Santos"), ("RJ", "Niteroi")], "US": [("NY", "NYC")]}, "cols": ["k", "v"]}},
+       spark=no_spark("c")),
+    ok("weighted_choice_map_of_lists",
+       {"c": {"method": "weighted_choice_map", "map": {"a": [[["x"], 1], [["y", "z"], 3]]}, "cols": ["k", "v"]}}, spark=no_spark("c")),
+    ok("choice_levels_of_tuples", {"c": {"method": "choice_levels", "map": {"a": [[(1, 2), (3, 4)], ["d"]]}, "cols": ["k", "l", "m"]}},
+       spark=no_spark("c")),
+]
+RIGHT += MAP_POOLS_OF_SEQUENCES

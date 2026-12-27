@@ -20,7 +20,7 @@ from rand_engine.validators.catalog import COLUMN_PARAMS, METHOD_CATALOG
 from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
-from tests.fixtures.f1_corpus_right import RIGHT
+from tests.fixtures.f1_corpus_right import MAP_POOLS_OF_SEQUENCES, RIGHT
 from tests.fixtures.f1_corpus_wrong import AUDIT_CASES, FIXTURE_CASES, LEDGER_CASES, NATIVE_CASES, RULE_CASES, WRONG
 
 LEDGER_BUGS = {
@@ -812,3 +812,10 @@ def test_the_schema_accepts_every_drawn_spec_the_library_accepts():
     columns = [d["tables"]["orders"]["columns"]["c"] if "tables" in d else d["c"] for d in documents]
     assert len(documents) == 200 and {c["method"] for c in columns} == set(METHOD_CATALOG)
     assert [d for d in documents if not SCHEMA.is_valid(d)] == []
+
+
+@pytest.mark.parametrize("case", MAP_POOLS_OF_SEQUENCES, ids=[c["id"] for c in MAP_POOLS_OF_SEQUENCES])
+def test_a_map_pool_of_lists_or_tuples_is_written_to_parquet(case, tmp_path):
+    generator = DataGenerator(case["spec"], seed=1).size(4)
+    generator.write.format("parquet").save(str(tmp_path / "out.parquet"))
+    assert len(pd.read_parquet(tmp_path / "out.parquet")) == 4
