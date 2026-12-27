@@ -508,7 +508,34 @@
             "properties": {
               "values": {
                 "type": "array",
-                "minItems": 1
+                "minItems": 1,
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "items": {
+                      "type": "boolean"
+                    }
+                  },
+                  {
+                    "items": {
+                      "type": "null"
+                    }
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               "apply": {
                 "type": "array",
@@ -838,6 +865,21 @@
               "format": {
                 "type": "string"
               }
+            },
+            "if": {
+              "required": [
+                "style"
+              ],
+              "properties": {
+                "style": {
+                  "const": "permuted"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "domain"
+              ]
             }
           }
         },

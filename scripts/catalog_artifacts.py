@@ -32,7 +32,9 @@ from rand_engine.validators.spec_validator import check  # noqa: E402
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
 COLUMN = {"$ref": "#/$defs/column"}
 # by parameter name, what one value alone shows the library to refuse
-ONE_VALUE = {"values": {"minItems": 1}, "weights": {"minProperties": 1}, "map": {"minProperties": 1},
+# the JSON types a pool may hold, one of them for all its items: a list is no value, and "number" covers 1 and 1.0, which JSON does not tell apart
+ONE_TYPE = [{"items": {"type": name}} for name in ("string", "number", "boolean", "null", "object")]
+ONE_VALUE = {"values": {"minItems": 1, "anyOf": ONE_TYPE}, "weights": {"minProperties": 1}, "map": {"minProperties": 1},
              "step": {"not": {"const": 0}}, "value": {"not": {"type": ["array", "object"]}}}
 
 
@@ -73,6 +75,8 @@ def schema() -> str:
       then["properties"]["apply"] = {"type": "array", "maxItems": 0}
     if method.cols_required:
       then["required"] = ["cols", *then.get("required", [])]
+    if "pk_rules" in method.checks:
+      then.update({"if": {"required": ["style"], "properties": {"style": {"const": "permuted"}}}, "then": {"required": ["domain"]}})
     branches.append({"if": {"required": ["method"], "properties": {"method": {"const": name}}}, "then": then})
   # without `method` no branch applies: the column's own `if` annotates every method key, so the missing method is the only error
   keys = {p.name for m in METHOD_CATALOG.values() for p in m.params} | {"apply"}
