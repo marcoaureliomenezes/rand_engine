@@ -58,7 +58,7 @@ def _unknown(node, method, path, add, top):
     name_of = _label(node, path)
     known = _known(method, top)
     for name in node:
-        if name in known or name == "kwargs":
+        if name in known | {"kwargs"}:
             continue
         where = f"{path}.{name}"
         if name in RENAMED_KEYS:
@@ -76,8 +76,8 @@ def _flat(node):
         return node
     name = RENAMED_METHODS.get(str(node.get("method")), node.get("method"))
     inner = node["kwargs"] if isinstance(node.get("kwargs"), Mapping) else {}
-    rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in ("kwargs", "method")}}
-    flat = {"apply" if k == "transformers" else RENAMED_PARAMS.get((str(name), k), k): v for k, v in rest.items()}
+    rest = {**({"method": name} if "method" in node else {}), **inner, **{k: v for k, v in node.items() if k not in {"kwargs", "method"}}}
+    flat = {{"transformers": "apply"}.get(k, RENAMED_PARAMS.get((str(name), k), k)): v for k, v in rest.items()}
     spec = METHOD_CATALOG.get(str(name))
     for p in spec.params if spec else ():
         if p.nested and p.name in flat:
@@ -171,7 +171,7 @@ def _modifiers(node, method, path, add, top):
     if "anomaly_values" in node and "anomaly_rate" not in node:
         _bad(add, path, "anomaly_rate", "anomaly_values needs anomaly_rate", "missing_param", "add anomaly_rate, from 0 to 1, or remove anomaly_values")
     elif _type_ok(rate, NUMBER) and rate > 0:
-        if not values:
+        if isinstance(values, list) and not values:
             _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param", "add anomaly_values")
         elif isinstance(values, list) and not all(map(is_declared_scalar, values)):
             _bad(add, path, "anomaly_values", "every value must be a declared scalar")
@@ -384,7 +384,7 @@ def _one_int_field(template):
     try:
         (_, name, spec, conversion), = [f for f in string.Formatter().parse(template) if f[1] is not None]
         template.format(0)
-    except (ValueError, TypeError, IndexError, KeyError):
+    except (ValueError, TypeError, IndexError, KeyError, AttributeError):
         return False
     return name in ("", "0") and conversion is None and "{" not in spec and (
         spec[-1:] in tuple("bdoxXn") or not spec[-1:].isalpha() and spec[-1:] != "%")
@@ -393,6 +393,7 @@ def _one_int_field(template):
 def _pk_rules(node, method, path, add):
     key = lambda name, why: _bad(add, path, name, why, "key_rule")
     style, start, step = node.get("style", "sequence"), node.get("start", 0), node.get("step", 1)
+    style = style if isinstance(style, str) else None
     for name in ("domain", "key") if style == "sequence" else ("step",) if style == "permuted" else ():
         if name in node:
             key(name, f"a {style} pk takes no {name}")
@@ -423,8 +424,12 @@ def _spark_pool_problem(pool):
     """Return why Spark cannot write the pool into one column, else empty; only an object column goes through pyspark's inference."""
     if any(isinstance(v, (list, tuple, dict, set)) for v in pool):
         return "holds a list, tuple or dict, which Spark writes as another value"
-    column = spark_pool_column(pool)
-    if column.isna().all() and column.dtype.kind != "f":
+    try:
+        column = spark_pool_column(pool)
+        untyped = column.isna().all() and column.dtype.kind != "f"
+    except Exception:  # pandas refuses ranges, arrays and signalling NaN, each with its own exception
+        return "holds a value Spark cannot type or convert"
+    if untyped:
         return "holds no value Spark can infer a type from"
     if column.dtype.kind not in "biufMmO":
         return f"holds {column.dtype} values, which Spark cannot write unchanged"
@@ -458,15 +463,25 @@ CHECKS = {f.__name__[1:]: f for f in (
 )}
 
 
+def _outputs(node, method):
+    """How many columns the method fills: one, or what the shape of its map says; None when the map has no such shape."""
+    if not method.cols_required:
+        return 1
+    pools = node.get("map")
+    if not isinstance(pools, dict):
+        return None
+    if "map_levels" not in method.checks:
+        return 2
+    levels = next(iter(pools.values()), [])
+    return 1 + len(levels) if isinstance(levels, list) else None
+
+
 def _cols(node, method, path, add, top):
     if top and method.cols_required and "cols" not in node:
         add(f"{path}.cols", "cols_required", f"{node['method']} needs the output names", "add cols: a list of output names")
     elif top and isinstance(node.get("cols"), list):
-        try:
-            count = len(method.out(node))
-        except (LookupError, TypeError, ValueError, AttributeError):  # ponytail: a malformed column is another rule's record
-            return
-        if len(node["cols"]) != count:
+        count = _outputs(node, method)
+        if count and len(node["cols"]) != count:
             _bad(add, path, "cols", f"{node['method']} produces {count} output names, got {len(node['cols'])}", "cols_count")
 
 
@@ -569,7 +584,7 @@ def _spark(node, method, column, add):
 
 def _spark_limits(node, method, path, add):
     for name, banned in method.spark.get("refuse", {}).items():
-        if node.get(name) in banned:
+        if isinstance(node.get(name), str) and node[name] in banned:
             _bad(add, path, name, f"{node[name]} is not supported on Spark")
     for name, limit in method.spark.get("limits", {}).items():
         a = _args(node, method, "min", "max") if name == "width" else None
