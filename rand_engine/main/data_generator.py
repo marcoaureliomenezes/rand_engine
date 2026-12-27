@@ -76,7 +76,7 @@ class DataGenerator:
       refused, and ``max_memory=None`` judges it whole. Above 100000 rows in a ``get_df``
       call, file part or stream microbatch, estimating calls the spec's ``apply`` functions
       on 100 extra rows for each, which a stateful ``apply`` sees; ``None`` skips the
-      estimate. A budget near or under about 150 MB generates in 1000-row chunks, which is
+      estimate. A budget near or under about 150 MB generates in 10,000-row chunks, which is
       slow, and may be exceeded.
 
   Raises
@@ -139,7 +139,7 @@ class DataGenerator:
         ``get_df`` call, file part or stream microbatch, estimating calls the columns'
         ``apply`` functions on 100 extra rows for each, which a stateful ``apply`` sees;
         ``None`` skips the estimate. A budget near or under about 150 MB generates in
-        1000-row chunks, which is slow, and may be exceeded.
+        10,000-row chunks, which is slow, and may be exceeded.
 
     Returns
     -------
@@ -352,7 +352,7 @@ class DataGenerator:
     row_bytes, budget = cache(row_bytes), self._max_memory
     if chunk_rows(size, row_bytes, "get_df", budget) < size:
       need = estimate_bytes(size, row_bytes(), "get_df")
-      text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB"
+      text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB" if count >= 1e6 else f"{round(count / 1e3)} KB"
       fix = "generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks"
       raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
     return batch(size, 0)

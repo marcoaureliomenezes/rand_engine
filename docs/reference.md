@@ -18,3 +18,7 @@ Import as `from rand_engine import RandSpecs`.
 Import as `from rand_engine import SpecValidationError`.
 
 ::: rand_engine.validators.exceptions.SpecValidationError
+
+Import as `from rand_engine import RandEngineError`.
+
+::: rand_engine.validators.exceptions.RandEngineError
