@@ -860,6 +860,7 @@ ARRAY, SERIES = np.array([1, 2]), pd.Series([1, 2])
     ("spark", {"method": "choice", "values": [SERIES, "x"]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "choice", "values": [Decimal("sNaN")]}, [("c.values", "out_of_domain")]),
     ("spark", {"method": "integer", "min": 0, "max": 9, "int_type": ARRAY}, [("c.int_type", "wrong_type")]),
+    ("spark", {"method": "uuid4", pd.NA: 1}, [("c.<NA>", "unknown_param")]),
 ])
 def test_check_answers_a_value_it_cannot_judge_with_a_record(engine, column, records):
     if engine == "spark":
@@ -890,3 +891,12 @@ def test_a_spec_with_cols_leaves_the_process_alive(column, printed):
     child = subprocess.run([sys.executable, "-c", CHILD % column], cwd=root, capture_output=True, text=True, timeout=60,
                            env={**os.environ, "PYTHONPATH": str(root), "PYTHONDONTWRITEBYTECODE": "1"})
     assert (child.returncode, child.stdout.strip()) == (0, printed)
+
+
+@pytest.mark.parametrize("engine", ["numpy", "spark"])
+def test_a_column_name_utf8_cannot_encode_is_a_record(engine):
+    if engine == "spark":
+        pyspark_or_skip()
+    (record,) = check({"a\ud800": {"method": "uuid4"}}, engine)
+    assert (record["code"], record["column"], record["path"], record["fix"]) == (
+        "wrong_type", "a\ud800", "'a\\ud800'", "remove the unpaired surrogate from the column name")
