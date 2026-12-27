@@ -88,29 +88,7 @@ def _generate(args, parser):
     print(target)
 
 
-def main(argv=None) -> int:
-  parser = _parser()
-  args = parser.parse_args(argv)
-  if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(errors="backslashreplace")
-  if args.command in ("generate", "benchmark"):
-    user_errors = (RandEngineError, OSError) + ((ValueError, RecursionError) if args.command == "generate" else ())
-    try:
-      if args.command == "generate":
-        _generate(args, parser)
-      else:
-        _benchmark(args)
-    except SpecValidationError as exc:
-      print(exc, file=sys.stderr)
-      return 1
-    except user_errors as exc:
-      print(f"error: {exc}", file=sys.stderr)
-      return 1
-    return 0
-  if args.command == "list":
-    for slug, case in CASES.items():
-      print(f"{slug}  {case.description}")
-    return 0
+def _get_started(args) -> int:
   case = CASES[args.slug]
   target = Path(args.out) / case.filename
   data = (resources.files("rand_engine") / "cases" / case.resource).read_bytes()
@@ -123,3 +101,30 @@ def main(argv=None) -> int:
     return 1
   print(target)
   return 0
+
+
+def main(argv=None) -> int:
+  parser = _parser()
+  args = parser.parse_args(argv)
+  if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="backslashreplace")
+  if args.command in ("get-started", "generate", "benchmark"):
+    user_errors = (RandEngineError, OSError) + ((ValueError, RecursionError) if args.command == "generate" else ())
+    try:
+      if args.command == "generate":
+        _generate(args, parser)
+      elif args.command == "benchmark":
+        _benchmark(args)
+      else:
+        return _get_started(args)
+    except SpecValidationError as exc:
+      print(exc, file=sys.stderr)
+      return 1
+    except user_errors as exc:
+      print(f"error: {exc}", file=sys.stderr)
+      return 1
+    return 0
+  if args.command == "list":
+    for slug, case in CASES.items():
+      print(f"{slug}  {case.description}")
+    return 0
