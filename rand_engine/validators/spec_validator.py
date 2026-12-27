@@ -272,6 +272,15 @@ def _nested_problem(values, where):
         return "out_of_domain", "holds a list or tuple as a value", f"use single values, not lists or tuples, {where}"
 
 
+def _one_type_fix(values):
+    """The change that leaves the pool holding one type; None for an empty pool."""
+    types = {type(v) for v in values}
+    if types == {int, float}:
+        return "write every value as a float"
+    if types:
+        return "write every value as one type" + ", and get missing values from null_rate, not None" * (None in values)
+
+
 def _pool_one_type(node, method, path, add):
     values = node.get("values")
     if not isinstance(values, list):
@@ -279,7 +288,7 @@ def _pool_one_type(node, method, path, add):
     if problem := _nested_problem(values, "in values"):
         _bad(add, path, "values", problem[1], problem[0], problem[2])
     elif why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}":
-        _bad(add, path, "values", why, fix="write every value as a float" if {type(v) for v in values} == {int, float} else None)
+        _bad(add, path, "values", why, fix=_one_type_fix(values))
 
 
 def _weights(node, method, path, add):

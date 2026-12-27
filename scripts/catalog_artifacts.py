@@ -32,14 +32,14 @@ from rand_engine.validators.spec_validator import check  # noqa: E402
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
 COLUMN = {"$ref": "#/$defs/column"}
 # by parameter name, what one value alone shows the library to refuse
-ONE_VALUE = {"values": {"minItems": 1}, "parts": {"minItems": 1}, "weights": {"minProperties": 1}, "map": {"minProperties": 1},
+ONE_VALUE = {"values": {"minItems": 1}, "weights": {"minProperties": 1}, "map": {"minProperties": 1},
              "step": {"not": {"const": 0}}, "value": {"not": {"type": ["array", "object"]}}}
 
 
 def _node(param: Param) -> dict:
   """The JSON Schema of one parameter: its type, declared bounds, enum and `ONE_VALUE` rule, nested columns by reference."""
   if param.nested:
-    return {"type": "array", "items": COLUMN, **ONE_VALUE.get(param.name, {})} if param.type is list else COLUMN
+    return {"type": "array", "items": COLUMN} if param.type is list else COLUMN
   types = param.type if isinstance(param.type, tuple) else (param.type,)
   names = {JSON_TYPES.get(t) for t in types}
   node = {} if None in names else {"type": "number" if "number" in names else names.pop()}

@@ -788,8 +788,7 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/column"
-                },
-                "minItems": 1
+                }
               },
               "apply": {
                 "type": "array",
