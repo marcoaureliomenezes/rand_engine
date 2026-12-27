@@ -218,7 +218,7 @@ class DataGenerator:
 
     Parameters
     ----------
-    transformers : list of callable
+    transformers : list or tuple of callable
         Functions ``DataFrame -> DataFrame``; each must keep the batch's row count.
 
     Returns
@@ -229,7 +229,7 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        When a batch is generated, if a transformer changes its row count.
+        If ``transformers`` is not a list or tuple of functions; when a batch is generated, if one changes its row count.
 
     Examples
     --------
@@ -239,7 +239,7 @@ class DataGenerator:
     >>> list(gen.get_df().columns)
     ['age', 'double']
     """
-    self._transformers = transformers
+    self._transformers = arguments.transformers(transformers)
     return self
   
 

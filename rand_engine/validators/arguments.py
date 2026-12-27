@@ -60,6 +60,13 @@ def path(value) -> str:
   raise RandEngineError(f"path must be a non-empty text or pathlib.Path without NUL, got {value!r}", fix="pass the path as a text or a pathlib.Path")
 
 
+def transformers(value):
+  """Return ``value``, a list or tuple of callables; an iterator would be consumed by the first batch."""
+  if not (isinstance(value, (list, tuple)) and all(map(callable, value))):
+    raise RandEngineError(f"transformers must be a list or tuple of functions, got {value!r}", fix="pass a list of functions, such as transformers([step])")
+  return value
+
+
 def interval(value) -> float:
   """Return ``value``, the pause between two writes, in seconds the platform can sleep."""
   if not is_seconds(value, TIMEOUT_MAX):
