@@ -1087,6 +1087,9 @@ def test_docs_preparation_gives_every_page_a_share_card(tmp_path):
   assert custom is not None, "prepared mkdocs.yml: no theme custom_dir"
   head = _text(input_root / custom.group(1) / "main.html")
   assert set(re.findall(r'(?:property|name)="((?:og|twitter):\w+)"', head)) == {"og:title", "og:description", "twitter:card"}
+  # the home page is the README, without front matter: its `page.meta` is empty and still gets the tags
+  assert "{% if page and page.meta is defined %}" in head
+  assert len(re.findall(r'content="\{\{[^}]* \| e \}\}"', head)) == 2  # a double quote ends no attribute
 
 
 def test_context7_json_scopes_the_indexed_folders():
