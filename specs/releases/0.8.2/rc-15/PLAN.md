@@ -5,7 +5,7 @@
 **Owner:** dd-sw-engineer-sr
 **SPEC:** `rc-15/SPEC.md`
 
-Sources: as-is `.dadaia/reports/rand-engine/2026-12-27-rc15-asis.md` (read at `65b88fc`), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-69, E1-E12). Approved by ruling 68 as long as it is these four parallel jobs (E12). Line numbers are those of `65b88fc`; no source or docs file has changed since.
+Sources: as-is `.dadaia/reports/rand-engine/2026-12-27-rc15-asis.md` (read at `65b88fc`), grill `2026-12-27-main-thread-grill-rc15.md` (rulings 64-69, E1-E12). Approved by ruling 68 as four parallel jobs (E12); Jobs 5 to 11 came later and were approved by ruling 72, which froze the scope. Line numbers are those of `65b88fc`; no source or docs file has changed since.
 
 ## 1. As-is review
 
@@ -46,6 +46,7 @@ Bug history: the raw-error shape was fixed five times, one argument each (`plan`
 | Job 8 | the finding batch of the file edge | FR107 | Job 7 | 6 | sr | `tests/test_5_files_write_batch.py`, `rand_engine/file_handlers/file_handler.py`, `rand_engine/file_handlers/_writer_batch.py` |
 | Job 9 | refusals, schema and types | FR109 | Job 8 | 7 | sr | `rand_engine/validators/**`, `rand_engine/core/**`, `tests/test_1_*.py`, `tests/test_2_*.py`, `rand_engine/file_handlers/file_handler.py`, `tests/test_5_files_write_batch.py`, `rand_engine/main/data_generator.py`, `tests/test_5_empty_schema.py`, `scripts/catalog_artifacts.py`, `rand_engine/randspec.schema.json`, `rand_engine/randspec_types.py`, `docs/methods.md`, `docs/errors.md` |
 | Job 10 | pages, site, texts for agents | FR113, FR114 | Job 8 | 7 | sr | `docs/recipes.md`, `docs/keys.md`, `docs/data-generator.md`, `docs/writing-files.md`, `docs/getting-started.md`, `docs/tutorials/**`, `tests/test_docs.py`, `mkdocs.yml`, `scripts/docs_site.py`, `rand_engine/llms.txt`, `CHANGELOG.md` |
+| Job 11 | public types, share tags, last changelog lines | FR112, FR113, FR114 | Jobs 9, 10 | 8 | sr | `docs/stability.md`, `docs/data-generator.md`, `tests/test_docs.py`, `scripts/docs_site.py`, `CHANGELOG.md`, `docs/compatibility.md` |
 
 Wave 1 has disjoint write sets; Job 5 was added after the reviews and starts when Jobs 1 and 3 are in. Each job is one agent in one `wt-main`. Job 4 merges last: it runs `WT sync` after Jobs 1 to 3, and its stability test is red until Job 1 is in.
 
