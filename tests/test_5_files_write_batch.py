@@ -1479,3 +1479,28 @@ def test_the_instant_at_epoch_second_minus_one_is_written_as_the_last_second_of_
   DataGenerator(spec, seed=7).size(2).write.format("csv").save(str(path))
   with open(_only_file(path), newline="") as f:
     assert list(__import__("csv").reader(f)) == [["t"], ["1969-12-31T23:59:59Z"], ["1969-12-31T23:59:59Z"]]
+
+
+DICT_POOL = {"c": {"method": "choice", "values": [{"a": 1}]}}
+
+
+@pytest.mark.parametrize("format_type, options", [("csv", {}), ("sqlite", {"table": "t"})])
+def test_a_pool_of_dicts_is_refused_by_csv_and_sqlite_with_a_fix(tmp_path, format_type, options):
+  path = tmp_path / f"out.{format_type}"
+  writer = DataGenerator(DICT_POOL, seed=1).size(2).write.format(format_type)
+  for key, value in options.items():
+    writer.option(key, value)
+  with pytest.raises(RandEngineError) as error:
+    writer.save(str(path))
+
+  assert error.value.fix
+  assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("format_type, read", [("parquet", pd.read_parquet), ("json", lambda path: pd.read_json(path, lines=True))])
+def test_a_pool_of_dicts_reads_back_equal_from_parquet_and_json(tmp_path, format_type, read):
+  path = tmp_path / f"out.{format_type}"
+  DataGenerator(DICT_POOL, seed=1).size(2).write.format(format_type).save(str(path))
+
+  assert read(path)["c"].tolist() == [{"a": 1}, {"a": 1}]
+
