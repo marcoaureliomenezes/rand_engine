@@ -14,6 +14,7 @@ import sys
 import tempfile
 import textwrap
 from pathlib import Path
+from typing import is_typeddict
 
 try:
   import tomllib as TEST_TOML
@@ -856,6 +857,14 @@ def test_stability_page_names_exactly_the_public_names_and_the_error_codes():
   assert "RandEngineError" in names
   assert sorted(names) == sorted(rand_engine.__all__)
   assert sorted(re.findall(r"`(\w+)`", _section(page, "Error codes"))) == sorted(CODES)
+
+
+def test_stability_page_names_every_spec_type_of_the_types_module():
+  """stability.md lists each typed dictionary of `rand_engine.randspec_types`, and no other name."""
+  from rand_engine import randspec_types
+
+  names = re.findall(r"^- `(\w+)`$", _section(DOCS / "stability.md", "Spec types"), re.M)
+  assert sorted(names) == sorted(name for name, value in vars(randspec_types).items() if is_typeddict(value))
 
 
 def test_llms_names_the_ready_templates_and_links_the_stability_page():
