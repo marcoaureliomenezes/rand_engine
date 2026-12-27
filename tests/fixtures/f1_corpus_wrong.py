@@ -54,7 +54,7 @@ FIXTURE_CASES = [
          "wrong_type", "age", "age.method"),
     case("fx_missing_max", {"age": {"method": "integer", "min": 0}}, "missing_param", "age", "age.max", fix="add max"),
     case("fx_wrong_param_type", {"age": {"method": "integer", "min": "zero", "max": "hundred"}},
-         "wrong_type", "age", "age.min", fix="give min a int"),
+         "wrong_type", "age", "age.min", fix="give min an int"),
     case("fx_method_only", {"age": {"method": "integer"}}, "missing_param", "age", "age.min", fix="add min"),
     case("fx_cols_required", {"device_os": {"method": "choice_map", "map": MAP}},
          "cols_required", "device_os", "device_os.cols", spark=no_spark("device_os")),
@@ -599,6 +599,12 @@ FIX_CASES = [
     case("compose_part_of_tuples",
          {"c": {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "choice", "values": [(1, 2)]}]}},
          "out_of_domain", "c", "c.parts[0].values", spark=no_spark("c"), fix=f"{SINGLE} in values"),
+    case("choice_ints_and_floats", {"c": {"method": "choice", "values": [1, 2.5]}}, "out_of_domain", "c", "c.values",
+         spark=None, fix="write every value as a float"),
+    case("date_text_start_in_another_format", {"d": {"method": "date_text", "start": "01/02/2024", "end": "2024-12-31"}},
+         "out_of_domain", "d", "d.start", fix="write start in that format or set date_format"),
+    case("constant_of_a_list", {"c": {"method": "constant", "value": [1]}}, "wrong_type", "c", "c.value",
+         spark=no_spark("c"), fix="give value a scalar"),
 ]
 
 WRONG = (FIXTURE_CASES + AUDIT_CASES + LEDGER_CASES + RULE_CASES + RULING_CASES + SPARK_POOL_CASES

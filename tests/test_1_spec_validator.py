@@ -660,3 +660,17 @@ def test_a_pool_holding_a_tuple_gets_one_record_that_names_the_repair(pool, engi
 def test_anomaly_values_without_a_rate_names_both_ways_out():
     (record,) = check({"a": {"method": "integer", "min": 0, "max": 9, "anomaly_values": [99]}}, "numpy")
     assert (record["message"], record["fix"]) == ("anomaly_values needs anomaly_rate", "add anomaly_rate, from 0 to 1, or remove anomaly_values")
+
+
+@pytest.mark.parametrize("spec, message, fix", [
+    ({"d": {"method": "date_text", "start": "01/02/2024", "end": "2024-12-31"}},
+     "'01/02/2024' does not parse under date_format '%Y-%m-%d'", "write start in that format or set date_format"),
+    ({"d": {"method": "date", "start": "2024-01-01", "end": "soon", "date_format": "%d/%m/%Y"}},
+     "'soon' does not parse under date_format '%d/%m/%Y'", "write end in that format or set date_format"),
+    ({"a": {"method": "integer", "min": "0", "max": 9}}, "expected int", "give min an int"),
+    ({"a": {"method": "float", "min": "0", "max": 9}}, "expected int/float", "give min an int/float"),
+    ({}, "no columns", "add at least one column"),
+])
+def test_a_refusal_states_its_message_and_fix(spec, message, fix):
+    (record,) = check(spec, "numpy")
+    assert (record["message"], record["fix"]) == (message, fix)
