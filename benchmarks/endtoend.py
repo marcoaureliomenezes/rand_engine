@@ -44,6 +44,8 @@ def grid() -> list[tuple[str, str, int, str | None]]:
   """Return every (tool, output, rows, reason); a ``None`` reason means the cell is run."""
   def reason(tool, output, rows):
     if tool in ("faker", "mimesis") and rows > 10**6:
+      if output == "records":
+        return "measured at 1,000,000 rows only"
       return "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
     if rows == 10**8 and output == "records":
       return "not run: it would take most of the run's time"
