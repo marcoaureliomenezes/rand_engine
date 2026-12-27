@@ -7,7 +7,7 @@ from rand_engine.validators.exceptions import RandEngineError
 # Measured on one machine (i5-1135G7, Python 3.12.3, NumPy 2.1.1, pandas 3.1.2, pyarrow 23.0.1), 2026-12: peak memory above the baseline per byte of frame.
 BASELINE_BYTES = 150_000_000
 FACTORS = {"get_df": 2, "parquet": 3, "csv": 5, "json": 15, "sqlite": 14, "stream_dict": 12}
-MIN_CHUNK, MAX_CHUNK = 1_000, 1_000_000
+MIN_CHUNK, MAX_CHUNK = 10_000, 1_000_000
 SAMPLE_ROWS = 100
 SMALL_ROWS = 100_000  # at or below: no sample, one frame, no refusal
 _UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9}
