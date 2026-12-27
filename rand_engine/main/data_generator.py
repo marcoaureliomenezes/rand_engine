@@ -429,7 +429,8 @@ class DataGenerator:
           for index, dtype in enumerate(df_data_parsed.dtypes):
             if isinstance(dtype, pd.StringDtype) or dtype in ARROW_TEXT:
               df_data_parsed.isetitem(index, df_data_parsed.iloc[:, index].astype(object))
-        list_of_records = df_data_parsed.to_dict('records')
+        # pandas 2.2 gives no record for a frame with rows and no columns.
+        list_of_records = df_data_parsed.to_dict('records') if df_data_parsed.shape[1] else [{} for _ in range(len(df_data_parsed))]
         for record in list_of_records:
           record["timestamp_created"] = round(time.time(), 3)
           yield record
