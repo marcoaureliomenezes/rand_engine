@@ -267,7 +267,8 @@ assert set(zip(df["device"], df["os"])) <= {("phone", "android"), ("phone", "ios
 
 ## Transformers
 
-A column may carry `"apply"`: functions applied value by value. `.transformers([...])` takes
+A column may carry `"apply"`: functions applied value by value. With `cols`, they run on the output
+named like the column's key, or else on the first name in `cols`. `.transformers([...])` takes
 whole-frame functions, run after the column ones. It takes a list or tuple of functions.
 
 ```python

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `trigger` refuses a pause longer than the platform can sleep. Pass a shorter pause.
 - **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. Pass a smaller number.
 - **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`. Catch `rand_engine.RandEngineError`.
+- **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name or several of them; values such as `seed="x"` or `locale=True` were accepted. Pass a whole number, and a locale such as `"en_US"`.
 - **Breaking:** `stream_dict` refuses a size of 0, which never returned. Use a size of at least 1.
 - **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. Pass the file name.
 - **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. End the path with a file name.
@@ -76,7 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `stream_dict` gives Python values and `None` for a column of lists or dicts with a null. On pandas 2.2, it no longer hangs when a transformer drops every column.
 - A list or tuple as a value of `choice` or `weighted_choice` is refused with a record and a `fix`, instead of a NumPy error.
 - A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
-- `cols` that differ in number from what a map method makes are refused with `cols_count`, also where some specs lost columns in silence.
+- `mode("append")` onto a damaged compressed or Parquet file raises `RandEngineError` and leaves the file as it was.
+- `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.
+- A column where a `transformers()` function puts NumPy `datetime64` values beside other NumPy values no longer ends the process: `csv` and `parquet` raise `RandEngineError`. For NumPy day values they say to convert with `astype('datetime64[s]')`.
 - A file or folder the system refuses to create raises `RandEngineError`.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
@@ -106,7 +109,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `boolean` columns are generated in less time.
-- Writes under a small memory budget are quicker: their smallest chunk is 10,000 rows, or fewer, down to 1,000, for wide rows.
 - A refused spec names the change that repairs it.
 - Public types: a parameter whose default is `None`, such as `seed` or a `stream_dict` rate, is typed to accept `None`, and every public method of the generators and writers declares what it returns.
 - The docs, the starters, the agent skill, the eval task and the benchmark use the dataset form for `fk`: a dataset document with `references`, built through `from_dataset`.

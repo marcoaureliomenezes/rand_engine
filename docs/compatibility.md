@@ -172,6 +172,7 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 | `save(".")` or `save("out/")` wrote a hidden file, such as `out/.csv` | a path without a file name is refused | End the path with a file name. |
 | `numFiles` and `maxRowsPerBatch` had no upper bound | they must be below 2**63 | Pass a smaller number. |
 | A wrong argument raised `TypeError`, `ValueError` or `FileNotFoundError` | it raises `RandEngineError` | Catch `rand_engine.RandEngineError`. |
+| `RandSpecs.faker_pool` accepted a seed such as `"x"`, `True` or `-1`, and `locale=True` | they are refused | Pass `None` or a whole number as `seed`, and a locale such as `"en_US"`. |
 | `stream_dict` with size 0 never returned | it is refused | Use a size of at least 1. |
 | `save("")` wrote the file `./.csv` | an empty path is refused | Pass the file name. |
 
