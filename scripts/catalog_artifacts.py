@@ -31,10 +31,13 @@ from rand_engine.validators.spec_validator import check  # noqa: E402
 
 JSON_TYPES = {int: "integer", float: "number", str: "string", list: "array", dict: "object", Mapping: "object"}
 COLUMN = {"$ref": "#/$defs/column"}
+# by parameter name, what one value alone shows the library to refuse
+ONE_VALUE = {"values": {"minItems": 1}, "weights": {"minProperties": 1}, "map": {"minProperties": 1},
+             "step": {"not": {"const": 0}}, "value": {"not": {"type": ["array", "object"]}}}
 
 
 def _node(param: Param) -> dict:
-  """The JSON Schema of one parameter: its type, declared bounds and enum, nested columns by reference."""
+  """The JSON Schema of one parameter: its type, declared bounds, enum and `ONE_VALUE` rule, nested columns by reference."""
   if param.nested:
     return {"type": "array", "items": COLUMN} if param.type is list else COLUMN
   types = param.type if isinstance(param.type, tuple) else (param.type,)
@@ -47,7 +50,7 @@ def _node(param: Param) -> dict:
     node["enum"] = list(param.enum)
   if param.fields:
     node.update(_fields(param.fields), additionalProperties=False)
-  return node
+  return {**node, **ONE_VALUE.get(param.name, {})}
 
 
 def _fields(params) -> dict:
@@ -76,7 +79,7 @@ def schema() -> str:
   column = {
       "type": "object", "required": ["method"],
       "properties": {"method": {"enum": list(METHOD_CATALOG)}, **{p.name: _node(p) for p in COLUMN_PARAMS}},
-      "allOf": branches, "unevaluatedProperties": False,
+      "allOf": branches, "unevaluatedProperties": False, "dependentRequired": {"anomaly_values": ["anomaly_rate"]},
       "if": {"not": {"required": ["method"]}}, "then": {"properties": {k: {} for k in sorted(keys)}},
   }
   # a dataset is a document whose `tables` is an object with no text `method` (`is_dataset`); the name is `legal_name`'s alphabet stated as "no character outside it" (a search, so a final newline is refused) and the device rule comes from DEVICES; folding and collisions are not schema-stated
