@@ -151,7 +151,10 @@ def test_the_small_mode_runs_rand_engine_and_numpy_at_1000000_rows_and_no_curve(
   assert sorted(ran) == sorted((tool, output, 10**6, None, 3) for tool in ("rand-engine", "numpy") for output in ALL)
   data = json.loads((tmp_path / "benchmark.json").read_text(encoding="utf-8"))
   assert len(data["cells"]) == 8 and data["curve"] == []
-  assert "python benchmarks/endtoend.py --small --out out/" in (tmp_path / "benchmark.md").read_text(encoding="utf-8")
+  page = (tmp_path / "benchmark.md").read_text(encoding="utf-8")
+  assert "python benchmarks/endtoend.py --small --out out/" in page
+  for absent in ("The two charts", "![", "## Chunk size", "maxRowsPerBatch"):
+    assert absent not in page
 
 
 def test_the_committed_json_renders_the_committed_page_and_charts_byte_for_byte():
