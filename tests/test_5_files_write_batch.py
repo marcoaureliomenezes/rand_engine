@@ -2,6 +2,8 @@
 import pytest
 import gc
 import os
+import subprocess
+import sys
 import pandas as pd
 import sqlite3
 import datetime as dt
@@ -1575,3 +1577,70 @@ def test_append_onto_a_zip_of_two_members_raises_rand_engine_error_with_a_fix(tm
     DataGenerator(PK_SPEC).size(2).write.format("csv").option("compression", "zip").mode("append").save(str(path))
 
   assert error.value.fix and path.read_bytes() == before
+
+
+# an object column or pool Arrow would end the process on; each case runs in its own process
+_HEAD = """
+import sys, tempfile, os
+import numpy as np, pandas as pd
+from rand_engine import DataGenerator, RandEngineError
+D, B = np.datetime64("2024-01-01"), np.True_
+"""
+
+
+def _run(body):
+  done = subprocess.run([sys.executable, "-W", "ignore", "-c", _HEAD + body], capture_output=True, text=True, timeout=60)
+  assert done.returncode == 0, (done.returncode, done.stderr[-500:])
+  return done.stdout.strip()
+
+
+@pytest.mark.parametrize("values", [
+  "[D, B]", "[D, np.int64(3)]", "[D, None, np.uint8(3)]", "[np.datetime64('NaT'), B]", "[D, np.float32('nan')]",
+  "[[D], [B]]", "[(D, B)]", "[np.array([D]), [B]]", "[{'a': D}, {'a': B}]", "[{'a': [D, B]}]",
+])
+@pytest.mark.parametrize("fmt", ["parquet", "csv"])
+def test_a_column_arrow_cannot_survive_is_refused_as_a_mix_of_types(fmt, values):
+  out = _run(f"""
+values = {values}
+column = np.empty(len(values), object); column[:] = values
+add = lambda df: df.assign(c=pd.Series(column, index=df.index, dtype=object))
+spec = {{"i": {{"method": "integer", "min": 0, "max": 9}}}}
+folder = tempfile.mkdtemp()
+try:
+  DataGenerator(spec, seed=1).size(len(values)).transformers([add]).write.format("{fmt}").save(os.path.join(folder, "out"))
+except RandEngineError as error:
+  print(error, "|", os.listdir(folder))
+""")
+  assert out == "column 'c' mixes types; Arrow cannot write it | []"
+
+
+@pytest.mark.parametrize("method, params", [
+  ("weighted_choice", "{'weights': {D: 1, B: 1}}"),
+  ("choice_map", "{'cols': ['a', 'b'], 'map': {'x': [D], 'y': [B]}}"),
+  ("weighted_choice_map", "{'cols': ['a', 'b'], 'map': {'x': [(D, 1)], 'y': [(B, 1)]}}"),
+  ("choice_levels", "{'cols': ['a', 'b'], 'map': {'x': [[D, B]]}}"),
+  ("choice_map", "{'cols': ['a', 'b'], 'map': {D: ['u'], B: ['v']}}"),
+])
+def test_a_pool_arrow_cannot_survive_generates_and_is_refused_when_written_to_parquet(method, params):
+  out = _run(f"""
+spec = {{"c": {{"method": "{method}", **{params}}}}}
+generator = DataGenerator(spec, seed=1).size(20)
+print(len(generator.get_df()))
+for size in (20, 0):
+  try:
+    generator.size(size).write.format("parquet").save(os.path.join(tempfile.mkdtemp(), "out"))
+  except RandEngineError:
+    print("refused")
+""")
+  assert out.split() == ["20", "refused", "refused"]
+
+
+def test_a_struct_whose_fields_hold_one_type_each_is_still_written():
+  out = _run("""
+column = np.empty(2, object); column[:] = [{"a": np.datetime64("2024-01-01", "s"), "b": np.int64(1)}] * 2
+add = lambda df: df.assign(c=pd.Series(column, index=df.index, dtype=object))
+path = os.path.join(tempfile.mkdtemp(), "out.parquet")
+DataGenerator({"i": {"method": "integer", "min": 0, "max": 9}}, seed=1).size(2).transformers([add]).write.format("parquet").save(path)
+print(len(pd.read_parquet(path)))
+""")
+  assert out == "2"
