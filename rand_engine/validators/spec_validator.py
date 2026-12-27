@@ -163,9 +163,13 @@ def _domain(node, method, path, add, top):
 
 
 def _modifiers(node, method, path, add, top):
-    """Require anomaly_values, each a declared scalar, for a positive anomaly_rate; the dtype fit is the generator's."""
+    """Require anomaly_rate beside anomaly_values, and values, each a declared scalar, for a positive rate; the dtype fit is the generator's."""
     rate, values = node.get("anomaly_rate"), node.get("anomaly_values", [])
-    if top and "anomaly_rate" not in method.refuses and _type_ok(rate, NUMBER) and rate > 0:
+    if not top or "anomaly_rate" in method.refuses:
+        return
+    if "anomaly_values" in node and "anomaly_rate" not in node:
+        _bad(add, path, "anomaly_rate", "anomaly_values needs anomaly_rate", "missing_param", "add anomaly_rate, from 0 to 1, or remove anomaly_values")
+    elif _type_ok(rate, NUMBER) and rate > 0:
         if not values:
             _bad(add, path, "anomaly_values", f"anomaly_rate {rate} needs values", "missing_param", "add anomaly_values")
         elif isinstance(values, list) and not all(map(is_declared_scalar, values)):
@@ -260,16 +264,28 @@ def _weight_problem(weights):
         return "out_of_domain", "weights must sum to a finite float"
 
 
+def _nested_problem(values, where):
+    """Return (code, why, fix) when a value of the pool is itself a list or tuple, else None."""
+    if any(isinstance(v, (list, tuple)) for v in values):
+        return "out_of_domain", "holds a list or tuple as a value", f"use single values, not lists or tuples, {where}"
+
+
 def _pool_one_type(node, method, path, add):
     values = node.get("values")
-    if isinstance(values, list) and (why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}"):
+    if not isinstance(values, list):
+        return
+    if problem := _nested_problem(values, "in values"):
+        _bad(add, path, "values", problem[1], problem[0], problem[2])
+    elif why := "must not be empty" if not values else _mixed(values) and f"must hold one type, found {_mixed(values)}":
         _bad(add, path, "values", why)
 
 
 def _weights(node, method, path, add):
     w = node.get("weights")
-    if isinstance(w, dict) and (problem := ("out_of_domain", "must not be empty") if not w else _weight_problem(list(w.values()))):
-        _bad(add, path, "weights", problem[1], problem[0])
+    if isinstance(w, dict) and (problem := ("out_of_domain", "must not be empty") if not w else
+                                _nested_problem(w, "as the keys of weights") or _weight_problem(list(w.values()))):
+        code, why, *fix = problem
+        _bad(add, path, "weights", why, code, *fix)
 
 
 def _map_rule(node, path, add, pool_problem, keys_one_type=False):
@@ -279,9 +295,12 @@ def _map_rule(node, path, add, pool_problem, keys_one_type=False):
     problems = [("out_of_domain", "must not be empty")] * (not pools) + [p for pool in pools.values() if (p := pool_problem(pool))]
     if keys_one_type and _mixed(pools):
         problems.append(("out_of_domain", f"categories must hold one type, found {_mixed(pools)}"))
-    for code, why in dict.fromkeys(problems):
-        _bad(add, path, "map", why, code)
+    for code, why, *fix in dict.fromkeys(problems):
+        _bad(add, path, "map", why, code, *fix)
     return pools
+
+
+IN_MAP = "inside the pools of map"
 
 
 def _list_pool(pool):
@@ -289,7 +308,7 @@ def _list_pool(pool):
 
 
 def _map_pools(node, method, path, add):
-    _map_rule(node, path, add, _list_pool, keys_one_type=True)
+    _map_rule(node, path, add, lambda pool: _list_pool(pool) or _nested_problem(pool, IN_MAP), keys_one_type=True)
 
 
 def _is_pair(item):
@@ -299,7 +318,7 @@ def _is_pair(item):
 def _weighted_pool(pool):
     if _list_pool(pool) or not all(map(_is_pair, pool)):
         return _list_pool(pool) or ("wrong_type", "every pool item must be a [value, weight] pair")
-    return _weight_problem([i[1] for i in pool])
+    return _nested_problem([i[0] for i in pool], IN_MAP) or _weight_problem([i[1] for i in pool])
 
 
 def _map_weights(node, method, path, add):
@@ -316,6 +335,7 @@ def _levels(pool):
         return "wrong_type", "every level must be a list"
     if not all(pool):
         return "out_of_domain", "every level must not be empty"
+    return _nested_problem([v for level in pool for v in level], IN_MAP)
 
 
 def _map_levels(node, method, path, add):
@@ -384,7 +404,8 @@ def _pool(node, method, path, add):
     if isinstance(pool, dict) and all(map(_is_weight, pool.values())):
         pool = [k for k, w in pool.items() if w > 0]
     if isinstance(pool, list) and (why := "must not be empty" if not pool and name == "values" else pool and _spark_pool_problem(pool)):
-        _bad(add, path, name, why)
+        nested = _nested_problem(pool, "in values" if name == "values" else "as the keys of weights")
+        _bad(add, path, name, why, fix=nested and nested[2])
 
 
 def _spark_pool_problem(pool):
