@@ -5,7 +5,7 @@ import math
 import os
 import zipfile
 import zlib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Callable
 
 import pyarrow as pa
@@ -273,11 +273,19 @@ class _Session:
     return self
 
   def __exit__(self, exc_type, _exc, _tb):
-    try:
-      if exc_type is None:
+    if exc_type is None:
+      try:
         self.close()
-    finally:
-      self._release()  # a close that raises leaves no file open
+      except BaseException:
+        self._discard()  # a close that raises leaves no file open
+        raise
+    else:
+      self._discard()
+
+  def _discard(self):
+    """Release after a failure, which stays the error the caller sees."""
+    with suppress(Exception):
+      self._release()
 
 
 class _TextSession(_Session):
@@ -407,7 +415,7 @@ class _ParquetFile(_Session):
     if self._compression is not None and not pa.Codec.is_available(self._compression):
       raise RandEngineError(f"parquet compression '{self._compression}' is not available", fix="pass a compression this PyArrow build has, such as 'snappy'")
     self._physical_schema = expected_schema
-    self._source = self._sink = self._writer = None
+    self._source = self._writer = None
 
   def _open(self, table: pa.Table | None = None):
     if self._writer is not None:
@@ -430,8 +438,9 @@ class _ParquetFile(_Session):
     self._schema = candidate
     self._physical_schema = physical
     with converting():
-      self._sink = creating(pa.OSFile, self._path, "wb")  # the writer leaves a file open when it refuses the schema of a path
-      self._writer = pq.ParquetWriter(self._sink, physical, compression=self._compression)
+      # the writer leaves a file open when it refuses the schema of a path, so memory is asked first
+      pq.ParquetWriter(pa.BufferOutputStream(), physical, compression=self._compression).close()
+      self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
     if source is not None:
       for row_group in range(source.metadata.num_row_groups):
         with _reading(self._append_from):
@@ -439,10 +448,19 @@ class _ParquetFile(_Session):
         self._writer.write_table(group)
 
   def _release(self):
-    for handle in (self._writer, self._sink, self._source):
-      if handle is not None:
-        handle.close()
+    writer, source = self._writer, self._source
+    self._writer = self._source = None
     self._closed = True
+    errors = []
+    # a writer whose footer fails keeps the file it opened from the path
+    for handle in (writer, getattr(writer, "file_handle", None), source):
+      try:
+        if handle is not None:
+          handle.close()
+      except Exception as error:
+        errors.append(error)
+    if errors:
+      raise errors[0]
 
   def write(
     self,
