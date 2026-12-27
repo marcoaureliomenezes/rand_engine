@@ -501,3 +501,18 @@ def test_stream_dict_refuses_a_size_of_0_on_the_first_next_and_get_df_keeps_it(s
 
   assert error.value.fix
   assert generator.get_df().shape == (0, 1)
+
+
+def test_stream_dict_of_a_transformer_that_drops_every_column_yields_the_timestamp_alone(monkeypatch):
+  generator = DataGenerator({"a": {"method": "integer", "min": 0, "max": 9}}).size(2).transformers([lambda df: df[[]]])
+  calls = []
+
+  def seam():
+    calls.append(1)
+    assert len(calls) <= 2, "no record left the stream"
+    return DataGenerator._file_seam(generator)
+
+  monkeypatch.setattr(generator, "_file_seam", seam)
+  records = list(islice(generator.stream_dict(), 3))
+
+  assert [list(record) for record in records] == [["timestamp_created"]] * 3
