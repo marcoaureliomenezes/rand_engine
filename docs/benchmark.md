@@ -23,7 +23,7 @@ Every measurement runs in a new Python process. The clock starts after the libra
 
 In the records test, each row is a Python dict that is read and dropped. rand-engine's records carry one key more than the others, `timestamp_created`, so it does a little more work there.
 
-To repeat the run, clone the repository, install it with DuckDB, Mimesis and Faker, and run `python benchmarks/endtoend.py --out out/`. To time rand-engine on your own machine, run `rand-engine benchmark`.
+To repeat the run, clone the repository, install it with DuckDB, Mimesis and Faker, and run `python benchmarks/endtoend.py --out out/`. For a run of minutes, `python benchmarks/endtoend.py --small --out out/` times only rand-engine and the NumPy code at 1,000,000 rows, without the chunk size curve, and needs no DuckDB, Faker or Mimesis. To time rand-engine on your own machine, run `rand-engine benchmark`.
 
 ## Machine and versions
 
@@ -81,7 +81,7 @@ The two charts compare the tools at 10,000,000 rows. Their figures are in the ta
 
 - DuckDB SQL was 1.2× quicker than rand-engine at 1,000,000 rows.
 - hand-written NumPy + pyarrow was quicker than rand-engine by less than 5% at 1,000,000 rows.
-- DuckDB SQL was 1.1× quicker than rand-engine at 100,000,000 rows.
+- DuckDB SQL and rand-engine were close at 100,000,000 rows (one run each).
 
 Not measured:
 
@@ -187,5 +187,5 @@ Not measured:
 ## Raw data
 
 - [benchmark.json](benchmark.json): every run of every cell on this page.
-- [Internal speed record](https://github.com/marcoaureliomenezes/rand_engine/blob/master/benchmarks/record/BENCHMARKS.md): rand-engine against its own previous release, method by method.
+- [Internal speed record](https://github.com/marcoaureliomenezes/rand_engine/blob/master/benchmarks/record/BENCHMARKS.md): rand-engine against its own previous release, on the methods that release can run.
 - [speed.py](https://github.com/marcoaureliomenezes/rand_engine/blob/master/benchmarks/speed.py): the program that writes that record.

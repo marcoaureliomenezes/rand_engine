@@ -1,7 +1,8 @@
 """The public benchmark: every tool writes the same six columns, each cell in its own process.
 
 python benchmarks/endtoend.py --out out/
-Writes ``benchmark.json`` after every cell, then the page and its charts. CI-only (benchmarks.yml).
+Writes ``benchmark.json`` after every cell, then the page and its charts. benchmarks.yml runs the whole grid;
+``--small`` runs rand-engine and NumPy at the smallest size.
 """
 import argparse
 import binascii
@@ -47,9 +48,7 @@ def grid() -> list[tuple[str, str, int, str | None]]:
       if output == "records":
         return "measured at 1,000,000 rows only"
       return "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
-    if rows == 10**8 and output == "records":
-      return "not run: it would take most of the run's time"
-    if rows == 10**8 and tool == "numpy":
+    if rows == 10**8 and tool == "numpy" and output != "records":
       return "builds the whole table in memory; not run at this size"
     if rows == 10**8 and output == "json":
       return "the file does not fit the runner's disk"
@@ -365,9 +364,11 @@ def _row(first: str, cell: dict) -> str:
   return f"| {first} | {cell['rows']:,} | {runs} | {seconds:.2f} | {rate:.3f} | {'—' if peak is None else f'{peak:.0f}'} |"
 
 
-def _loss(cell: dict, ours: float) -> str:
-  """Return the line of a tool quicker than rand-engine's ``ours`` seconds; under 5% apart, no ratio."""
-  ratio = ours / _figures(cell)[1]
+def _loss(cell: dict, ours: dict) -> str:
+  """Return the line of a tool quicker than rand-engine's cell ``ours``; under 5% apart, or under 10% from a single run, no ratio."""
+  ratio = _figures(ours)[1] / _figures(cell)[1]
+  if 1.05 <= ratio < 1.10 and min(len(cell["samples"]), len(ours["samples"])) == 1:
+    return f"- {LABELS[cell['tool']]} and rand-engine were close at {cell['rows']:,} rows (one run each)."
   by = "quicker than rand-engine by less than 5%" if ratio < 1.05 else f"{ratio:.1f}× quicker than rand-engine"
   return f"- {LABELS[cell['tool']]} was {by} at {cell['rows']:,} rows."
 
@@ -438,7 +439,9 @@ def render(data: dict) -> dict[str, str]:
     "In the records test, each row is a Python dict that is read and dropped. rand-engine's records carry one key "
     "more than the others, `timestamp_created`, so it does a little more work there.", "",
     "To repeat the run, clone the repository, install it with DuckDB, Mimesis and Faker, and run "
-    "`python benchmarks/endtoend.py --out out/`. To time rand-engine on your own machine, run `rand-engine benchmark`.", "",
+    "`python benchmarks/endtoend.py --out out/`. For a run of minutes, `python benchmarks/endtoend.py --small --out out/` "
+    "times only rand-engine and the NumPy code at 1,000,000 rows, without the chunk size curve, and needs no DuckDB, "
+    "Faker or Mimesis. To time rand-engine on your own machine, run `rand-engine benchmark`.", "",
     "## Machine and versions", "",
     "| item | value |", "|---|---|",
     f"| commit | `{data['commit']}` |",
@@ -462,8 +465,9 @@ def render(data: dict) -> dict[str, str]:
   for output in OUTPUTS:
     mine = [c for c in cells if c["output"] == output]
     measured = sorted((c for c in mine if c["samples"]), key=lambda c: (c["rows"], list(LABELS).index(c["tool"])))
-    ours = {c["rows"]: _figures(c)[1] for c in measured if c["tool"] == "rand-engine"}
-    losses = [_loss(c, ours[c["rows"]]) for c in measured if c["rows"] in ours and _figures(c)[1] < ours[c["rows"]]]
+    ours = {c["rows"]: c for c in measured if c["tool"] == "rand-engine"}
+    losses = [_loss(c, ours[c["rows"]]) for c in measured
+              if c["rows"] in ours and _figures(c)[1] < _figures(ours[c["rows"]])[1]]
     page += [f"## {TITLES[output]}", "", *_table("tool", [_row(LABELS[c["tool"]], c) for c in measured])]
     if ours:
       page += [*(losses or ["No other tool was quicker than rand-engine."]), ""]
@@ -481,7 +485,7 @@ def render(data: dict) -> dict[str, str]:
     "## Raw data", "",
     "- [benchmark.json](benchmark.json): every run of every cell on this page.",
     f"- [Internal speed record]({REPOSITORY}/benchmarks/record/BENCHMARKS.md): rand-engine against its own "
-    "previous release, method by method.",
+    "previous release, on the methods that release can run.",
     f"- [speed.py]({REPOSITORY}/benchmarks/speed.py): the program that writes that record.", "",
   ]
   return {
@@ -498,6 +502,7 @@ def main(argv=None) -> None:
   """Run the grid into ``--out``, render a stored JSON (``--render``), or run one sample (``--cell``)."""
   p = argparse.ArgumentParser(description=main.__doc__)
   p.add_argument("--out", default="out/")
+  p.add_argument("--small", action="store_true", help="only rand-engine and NumPy at 1,000,000 rows, no chunk curve")
   p.add_argument("--budget-minutes", type=float, default=90, help="no cell is started after this")
   p.add_argument("--render", metavar="FILE", help="render this benchmark.json into --out")
   p.add_argument("--cell", nargs=3, metavar=("TOOL", "OUTPUT", "ROWS"), help=argparse.SUPPRESS)
@@ -512,7 +517,8 @@ def main(argv=None) -> None:
   elif a.render:
     _write_page(json.loads(Path(a.render).read_text(encoding="utf-8")), Path(a.out))
   else:
-    run(grid(), list(CHUNKS), a.out, a.budget_minutes)
+    cells = [c for c in grid() if not a.small or (c[0] in ("rand-engine", "numpy") and c[2] == SIZES[0])]
+    run(cells, [] if a.small else list(CHUNKS), a.out, a.budget_minutes)
 
 
 if __name__ == "__main__":
