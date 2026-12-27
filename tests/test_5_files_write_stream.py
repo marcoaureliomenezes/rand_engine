@@ -138,6 +138,37 @@ def test_stream_timeout_ignores_a_wall_clock_jump(rand_spec_with_kwargs, tmp_pat
   assert len(os.listdir(tmp_path / "out")) == 3
 
 
+def _raise_on_write(monkeypatch, generator):
+  def disk_full(*args, **kwargs): raise OSError("disk full")
+  monkeypatch.setattr(file_handler.pq.ParquetWriter, "write_table", disk_full)
+  return generator
+
+
+def _text_after_the_first_chunk(monkeypatch, generator):
+  seen = []
+  return generator.transformers([lambda df: df.assign(x="text") if seen else seen.append(1) or df])
+
+
+@pytest.mark.parametrize("break_first_pass, error", [
+  (lambda monkeypatch, generator: generator.transformers([lambda df: 1 / 0]), ZeroDivisionError),
+  (lambda monkeypatch, generator: generator.transformers([lambda df: df.assign(x=pd.Series([1, "a"] * (len(df) // 2), dtype=object))]), RandEngineError),
+  (_text_after_the_first_chunk, RandEngineError),
+  (_raise_on_write, OSError),
+], ids=["transformer_raises", "mixed_types", "budget_chunk_type", "write_error"])
+def test_a_first_pass_that_fails_leaves_the_folder_as_it_was(tmp_path, monkeypatch, break_first_pass, error):
+  spec = {"x": {"method": "integer", "min": 0, "max": 9, "int_type": "int64"}}
+  out = tmp_path / "out"
+  DataGenerator(spec, seed=1).size(2).writeStream.format("parquet").option("timeout", 0).trigger(0).start(str(out))
+  (out / "keep.txt").write_text("mine")
+  before = {f.name: f.read_bytes() for f in out.iterdir()}
+  generator = break_first_pass(monkeypatch, DataGenerator(spec, seed=1, max_memory="151MB").size(200_000))
+
+  with pytest.raises(error):
+    generator.writeStream.format("parquet").option("timeout", 0).trigger(0).start(str(out))
+
+  assert {f.name: f.read_bytes() for f in out.iterdir()} == before
+
+
 def test_no_size_fails_before_overwrite_deletes(rand_spec_with_kwargs, base_path_files_test):
   path = f"{base_path_files_test}/csv/streaming/no_size/clients"
   os.makedirs(path, exist_ok=True)
