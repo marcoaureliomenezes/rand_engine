@@ -53,8 +53,8 @@ def test_max_memory_is_refused_by_name_on_both_constructors(value):
 @pytest.mark.parametrize("rows, sink, max_memory, expected", [
   (200_000, "parquet", 10**9, 200_000),
   (200_000, "parquet", 151_000_000, 40_000),
-  (200_000, "parquet", 150_000_001, 1_000),
-  (200_000, "parquet", 1, 1_000),
+  (200_000, "parquet", 150_000_001, 10_000),
+  (200_000, "parquet", 1, 10_000),
   (10**8, "parquet", 10**9, 1_000_000),
   (200_000, "parquet", None, 200_000),
 ])
@@ -126,7 +126,7 @@ def test_plan_reports_rows_bytes_chunk_and_peak():
 
 
 @pytest.mark.parametrize("fmt, chunk, chunks", [
-  ("get_df", 200_000, 1), ("parquet", 40_000, 5), ("csv", 25_000, 8), ("json", 8_000, 25), ("sqlite", 8_696, 23), ("stream_dict", 10_000, 20),
+  ("get_df", 200_000, 1), ("parquet", 40_000, 5), ("csv", 25_000, 8), ("json", 10_000, 20), ("sqlite", 10_000, 20), ("stream_dict", 10_000, 20),
 ])
 def test_plan_takes_every_format_and_its_own_budget(fmt, chunk, chunks):
   plan = _generator().plan(fmt, max_memory="151MB")
@@ -214,7 +214,7 @@ def _records(generator, count):
 @pytest.mark.parametrize("fmt, chunks", [
   ("parquet", [40_000] * 5),
   ("csv", [25_000] * 8),
-  ("json", [8_000] * 25),
+  ("json", [10_000] * 20),
 ])
 def test_save_above_the_budget_generates_in_chunks(fmt, chunks, tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
@@ -241,7 +241,7 @@ def test_max_rows_per_batch_wins_and_none_writes_one_frame(tmp_path):
 def test_sqlite_above_the_budget_writes_its_chunks(tmp_path):
   generator, sizes = _recording(_generator(max_memory="151MB"))
   generator.write.format("sqlite").option("table", "t").save(str(tmp_path / "chunked.db"))
-  assert sizes == [8_696] * 22 + [8_688]
+  assert sizes == [10_000] * 20
   _generator(max_memory=None).write.format("sqlite").option("table", "t").save(str(tmp_path / "none.db"))
   assert _sql(tmp_path / "chunked.db") == _sql(tmp_path / "none.db")
 
@@ -317,6 +317,18 @@ def test_every_method_in_chunks_equals_one_frame(tmp_path):
     assert (tmp_path / f"chunked.{fmt}").read_bytes() == (tmp_path / f"none.{fmt}").read_bytes()
   assert _row_groups(tmp_path / "chunked.parquet") == sizes
   assert pq.read_table(tmp_path / "chunked.parquet").equals(pq.read_table(tmp_path / "none.parquet"))
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json", "parquet"])
+def test_a_budget_below_the_baseline_writes_10000_row_chunks_with_the_values_of_no_budget(fmt, tmp_path):
+  generator, sizes = _recording(_every_method(max_memory="100MB"))
+  generator.write.format(fmt).save(str(tmp_path / f"chunked.{fmt}"))
+  assert sizes == [10_000] * 20
+  _every_method(max_memory=None).write.format(fmt).save(str(tmp_path / f"none.{fmt}"))
+  if fmt == "parquet":  # row groups follow the chunks, so the bytes differ
+    assert pq.read_table(tmp_path / "chunked.parquet").equals(pq.read_table(tmp_path / "none.parquet"))
+  else:
+    assert (tmp_path / f"chunked.{fmt}").read_bytes() == (tmp_path / f"none.{fmt}").read_bytes()
 
 
 def test_every_method_at_the_default_budget_equals_no_budget():
