@@ -211,7 +211,7 @@ def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
   assert [t.removesuffix("\n") if t is not None else t for t in shown] == [o.removesuffix("\n") for o in printed]
 
 
-@pytest.mark.parametrize("name", ["errors.md", "compatibility.md", "gallery.md"])
+@pytest.mark.parametrize("name", ["errors.md", "compatibility.md", "gallery.md", "keys.md", "recipes.md"])
 def test_page_output_is_what_the_code_prints(name, tmp_path, monkeypatch):
   """Each block of the page that prints is followed by a `text` fence holding exactly that output."""
   shown, printed = printed_and_shown(DOCS / name, tmp_path, monkeypatch)
@@ -865,6 +865,16 @@ def test_llms_names_the_ready_templates_and_links_the_stability_page():
   assert f"{SITE}stability/" in LINK.findall(text)
 
 
+def test_llms_ready_made_block_runs(tmp_path, monkeypatch):
+  """The indented code of llms.txt's ready-made section runs as written and draws a Faker pool."""
+  monkeypatch.chdir(tmp_path)
+  section = _section(ROOT / "rand_engine" / "llms.txt", "Ready-made specs")
+  code = "\n".join(line[4:] for line in section.splitlines() if line.startswith("    "))
+  namespace: dict = {}
+  exec(compile(code, "llms.txt", "exec"), namespace)
+  assert len(namespace["people"]) == 100
+
+
 def test_methods_page_has_one_section_per_catalog_method():
   """methods.md holds one `## `name`` section per catalog method, in catalog order."""
   from rand_engine.validators.catalog import METHOD_CATALOG
@@ -1058,6 +1068,16 @@ def test_docs_preparation_stable_keeps_ordinary_install_and_principal_routes(tmp
   mirror = public_root / "skills" / "rand-engine" / "SKILL.md"
   assert mirror.read_bytes() == SKILL.read_bytes()
   assert (public_root / "llms.txt").read_bytes() == (ROOT / "rand_engine" / "llms.txt").read_bytes()
+
+
+def test_docs_preparation_gives_every_page_a_share_card(tmp_path):
+  """The prepared site overrides the theme head with a title, a description and a card type, and no image."""
+  input_root, _ = _prepare_docs(tmp_path)
+  config = _text(input_root / "mkdocs.yml")
+  custom = re.search(r"^theme:\n  custom_dir: (\S+)$", config, re.M)
+  assert custom is not None, "prepared mkdocs.yml: no theme custom_dir"
+  head = _text(input_root / custom.group(1) / "main.html")
+  assert set(re.findall(r'(?:property|name)="((?:og|twitter):\w+)"', head)) == {"og:title", "og:description", "twitter:card"}
 
 
 def test_context7_json_scopes_the_indexed_folders():
