@@ -573,7 +573,7 @@ def _spark(node, method, column, add):
             add(f"{where}.{name}", "unknown_param", f"{node['method']} takes no {name} on Spark", f"remove {name}" if name in method.refuses else f"use {use} for {name}")
     s = method.spark
     checks, limits = s.get("checks", {}), s.get("limits", {})
-    node = {k: v for k, v in node.items() if k not in SPARK_REFUSED}
+    node = {k: v for k, v in node.items() if k not in {*SPARK_REFUSED}}
     params = tuple(replace(p, max=None) if p.name in limits else p for p in method.params)
     return node, replace(method, params=params, checks=tuple(c for c in method.checks if c not in checks.values()) + tuple(checks))
 
@@ -606,6 +606,9 @@ def check(spec, engine, parents=None):
     for column, node in (spec.items() if isinstance(spec, dict) else ()):
         if not isinstance(column, (str, int)) or isinstance(column, bool):
             recorder(out, str(column))(str(column), "wrong_type", "a column name is text or an integer", "name the column with text or an integer")
+            continue
+        if isinstance(column, str) and any("\ud800" <= c <= "\udfff" for c in column):  # the only text UTF-8 cannot encode, so it has no stream key
+            recorder(out, column)(ascii(column), "wrong_type", "a column name holds a character UTF-8 cannot encode", "remove the unpaired surrogate from the column name")
             continue
         add = recorder(out, column)
         _frame(column, node, add, streams, names, engine)
