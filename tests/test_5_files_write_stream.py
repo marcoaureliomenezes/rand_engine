@@ -169,6 +169,19 @@ def test_a_first_pass_that_fails_leaves_the_folder_as_it_was(tmp_path, monkeypat
   assert {f.name: f.read_bytes() for f in out.iterdir()} == before
 
 
+def test_an_earlier_part_removed_during_the_first_pass_does_not_stop_the_stream(tmp_path):
+  spec = {"x": {"method": "integer", "min": 0, "max": 9}}
+  out = tmp_path / "out"
+  DataGenerator(spec, seed=1).size(2).writeStream.option("timeout", 0).trigger(0).start(str(out))
+  [earlier] = out.iterdir()
+  generator = DataGenerator(spec, seed=1).size(2).transformers([lambda df: earlier.unlink() or df])
+
+  generator.writeStream.option("timeout", 0).trigger(0).start(str(out))
+
+  [part] = out.iterdir()
+  assert part != earlier
+
+
 def test_no_size_fails_before_overwrite_deletes(rand_spec_with_kwargs, base_path_files_test):
   path = f"{base_path_files_test}/csv/streaming/no_size/clients"
   os.makedirs(path, exist_ok=True)
