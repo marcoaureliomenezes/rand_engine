@@ -956,3 +956,22 @@ def test_two_get_df_calls_apply_a_list_of_transformers_twice(kind):
   generator = DataGenerator(SIZE_SPEC).size(2).transformers(kind([lambda df: df.assign(v=df["v"] + 100)]))
 
   assert [generator.get_df()["v"].tolist() for _ in range(2)] == [[101, 101], [101, 101]]
+
+
+_INTEGER = {"method": "integer", "min": 0, "max": 9}
+_PAIRS = {"method": "choice_map", "map": {"phone": ["android", "ios"], "pc": ["linux"]}}
+
+
+@pytest.mark.parametrize("spec, size, expected", [
+  # one output name, not the spec key
+  ({"c": {**_INTEGER, "cols": ["n"], "apply": [lambda v: v * 10]}}, 3, {"n": [40, 70, 40]}),
+  # several names, the spec key among them: that output alone
+  ({"c": {**_PAIRS, "cols": ["c", "os"], "apply": [str.upper]}}, 4, {"c": ["PHONE", "PC", "PHONE", "PHONE"], "os": ["ios", "linux", "ios", "ios"]}),
+  # several names, none the spec key: the first output alone
+  ({"m": {**_PAIRS, "cols": ["device", "os"], "apply": [str.upper]}}, 4, {"device": ["PHONE", "PC", "PHONE", "PHONE"], "os": ["android", "linux", "ios", "ios"]}),
+], ids=["renamed", "key-among-names", "key-not-among-names"])
+def test_apply_runs_on_the_output_of_its_column_whatever_cols_names_it(spec, size, expected):
+  generator = DataGenerator(spec, seed=1).size(size)
+
+  assert generator.get_df().to_dict("list") == expected
+  assert generator.plan()["rows"] == size

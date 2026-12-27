@@ -1583,7 +1583,7 @@ def test_append_onto_a_zip_of_two_members_raises_rand_engine_error_with_a_fix(tm
 _HEAD = """
 import sys, tempfile, os
 import numpy as np, pandas as pd
-from rand_engine import DataGenerator, RandEngineError
+from rand_engine import DataGenerator, RandEngineError, SpecValidationError
 D, B = np.datetime64("2024-01-01"), np.True_
 """
 
@@ -1638,7 +1638,7 @@ def test_map_keys_arrow_cannot_survive_are_refused_by_the_one_type_rule():
   out = _run("""
 try:
   DataGenerator({"c": {"method": "choice_map", "cols": ["a", "b"], "map": {D: ["u"], B: ["v"]}}}, seed=1)
-except ValueError as error:
+except SpecValidationError as error:
   print(error)
 """)
   assert "categories must hold one type" in out
