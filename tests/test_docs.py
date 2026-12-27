@@ -1092,6 +1092,15 @@ def test_public_texts_carry_no_unmeasured_speed_claim():
   assert hits == []
 
 
+def test_every_navigation_entry_is_a_page_or_a_web_address():
+  """Each nav entry of mkdocs.yml is a page of docs/ (or the generated Home) or an https address; a page path carries no anchor."""
+  nav = re.search(r"^nav:\n((?:[ \t]+.*\n)+)", (ROOT / "mkdocs.yml").read_text(encoding="utf-8"), re.M)
+  assert nav is not None, "mkdocs.yml: no nav block"
+  targets = re.findall(r"^\s+- [^:\n]+: (\S+)$", nav.group(1), re.M)
+  assert targets
+  assert [t for t in targets if not (t.startswith("https://") or t == "index.md" or (DOCS / t).is_file())] == []
+
+
 def nav_pages() -> list[str]:
   text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
   return sorted(set(re.findall(r"^\s+- [^:\n]+: ([\w/-]+\.md)(?:#\S*)?$", text, re.M)) - {"index.md"})
