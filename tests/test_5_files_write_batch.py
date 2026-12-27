@@ -1619,7 +1619,6 @@ except RandEngineError as error:
   ("choice_map", "{'cols': ['a', 'b'], 'map': {'x': [D], 'y': [B]}}"),
   ("weighted_choice_map", "{'cols': ['a', 'b'], 'map': {'x': [(D, 1)], 'y': [(B, 1)]}}"),
   ("choice_levels", "{'cols': ['a', 'b'], 'map': {'x': [[D, B]]}}"),
-  ("choice_map", "{'cols': ['a', 'b'], 'map': {D: ['u'], B: ['v']}}"),
 ])
 def test_a_pool_arrow_cannot_survive_generates_and_is_refused_when_written_to_parquet(method, params):
   out = _run(f"""
@@ -1633,6 +1632,16 @@ for size in (20, 0):
     print("refused")
 """)
   assert out.split() == ["20", "refused", "refused"]
+
+
+def test_map_keys_arrow_cannot_survive_are_refused_by_the_one_type_rule():
+  out = _run("""
+try:
+  DataGenerator({"c": {"method": "choice_map", "cols": ["a", "b"], "map": {D: ["u"], B: ["v"]}}}, seed=1)
+except ValueError as error:
+  print(error)
+""")
+  assert "categories must hold one type" in out
 
 
 def test_a_struct_whose_fields_hold_one_type_each_is_still_written():
