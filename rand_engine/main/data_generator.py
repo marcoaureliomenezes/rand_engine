@@ -289,7 +289,7 @@ class DataGenerator:
   def _catalog_schema(self, evaluated_spec: dict, exact: bool = False) -> pa.Schema:
     """Return the spec's declared columns as a schema; `exact` (an empty file) refuses when transformers can change it."""
     if exact and (self._transformers or any(config.get("apply") for config in evaluated_spec.values())):
-      raise RandEngineError("empty output schema is indeterminate when transformers are configured")
+      raise RandEngineError("empty output schema is indeterminate when transformers are configured", fix="set size to 1 or more, or remove apply and transformers()")
     if exact:  # no frame reaches the writer
       self._refuse_repeated(str(name) for key, config in evaluated_spec.items() for name in config.get("cols", [key]))
     fields = []
@@ -305,7 +305,8 @@ class DataGenerator:
     except RandEngineError:
       raise
     except Exception as error:
-      raise RandEngineError(f"empty output schema cannot be derived: {type(error).__name__}") from error
+      fix = f"give column {spec_name!r} values that are numbers or UTF-8 text"
+      raise RandEngineError(f"empty output schema cannot be derived: {type(error).__name__}", fix=fix) from error
     return pa.schema(fields)
 
 
