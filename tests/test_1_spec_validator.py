@@ -961,3 +961,28 @@ def test_an_unknown_name_is_answered_with_the_names_the_method_takes(engine, col
         pyspark_or_skip()
     records = check({"c": {**column, "zz": 1}}, engine, FK_PARENTS)
     assert [r["fix"] for r in records if r["path"] == "c.zz"] == [f"use one of {offered}"]
+
+
+@pytest.mark.parametrize("column", [
+    {"method": "choice", "values": ["a", 1]},
+    {"method": "choice", "values": ["a", None]},
+    {"method": "choice", "values": [True, 1]},
+    {"method": "choice", "values": [1.5, "a"]},
+    {"method": "choice", "values": [{"a": 1}, "a"]},
+    {"method": "compose", "pattern": "x", "slot": "x", "parts": [{"method": "choice", "values": ["a", 1]}]},
+    {"method": "pk", "style": "permuted"},
+])
+def test_the_schema_refuses_a_mixed_pool_and_a_permuted_pk_without_domain(column):
+    assert check({"c": column}, "numpy") != []
+    assert not SCHEMA.is_valid({"c": column})
+
+
+@pytest.mark.parametrize("column", [
+    *[{"method": "choice", "values": values} for values in (["a", "b"], [1, 2], [1.5, 2.5], [True, False], [None, None], [{"a": 1}, {"b": 2}])],
+    {"method": "pk", "style": "permuted", "domain": 9},
+    {"method": "pk", "style": "sequence"},
+    {"method": "pk"},
+])
+def test_the_schema_accepts_a_pool_of_one_type_and_every_other_pk(column):
+    assert check({"c": column}, "numpy") == []
+    assert SCHEMA.is_valid({"c": column})
