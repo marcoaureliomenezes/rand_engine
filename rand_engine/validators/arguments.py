@@ -69,12 +69,17 @@ def size(value) -> int:
   return rows
 
 
-def path(value) -> str:
-  """Return the ``str`` of ``value``, a non-empty text without NUL or an ``os.PathLike`` of one."""
+def path(value, format=None) -> str:
+  """
+  Return the ``str`` of ``value``, a non-empty text without NUL or an ``os.PathLike`` of one.
+
+  A ``"parquet"`` path must also encode as UTF-8; the other formats take a file name the system could not decode.
+  """
   if isinstance(value, (str, os.PathLike)):
-    text = os.fspath(value)
-    # surrogateescape: a file name the system could not decode stays legal.
+    text = value if isinstance(value, str) else value.__fspath__()  # os.fspath raises TypeError for a result that is no text
     if is_text(text, "surrogateescape"):
+      if isinstance(format, str) and format == "parquet" and not is_text(text):
+        raise RandEngineError(f"a parquet path must encode as UTF-8, got {value!r}", fix="rename the path, or write csv or json")
       return text
   raise RandEngineError(f"path must be a non-empty text or os.PathLike of text without NUL, got {value!r}", fix="pass the path as a text or a pathlib.Path")
 

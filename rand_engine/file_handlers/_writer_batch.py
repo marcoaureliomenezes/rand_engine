@@ -40,9 +40,9 @@ class FileBatchWriter(FileWriter):
   """
 
   @staticmethod
-  def _file_sizes(total: int, count: int) -> list[int]:
+  def _file_sizes(total: int, count: int) -> Iterator[int]:
     rows, extra = divmod(total, count)
-    return [rows + (index < extra) for index in range(count)]
+    return (rows + (index < extra) for index in range(count))
 
 
   @staticmethod
@@ -289,16 +289,16 @@ class FileBatchWriter(FileWriter):
   def _stage_files(
     self,
     staging: Path,
-    file_sizes: list[int],
+    total: int,
+    num_files: int,
     extension: str,
     options: dict,
-    offset: int,
     batch_limit: int | None,
-    single_append_from: Path | None,
+    append_from: Path | None,
   ) -> None:
-    single = len(file_sizes) == 1
-    stable_schema = None
-    for file_size in file_sizes:
+    single = num_files == 1
+    offset, stable_schema = 0, None
+    for file_size in self._file_sizes(total, num_files):
       file_path = staging / f"output.{extension}" if single else staging / f"part_{str(uuid.uuid4())[:18]}.{extension}"
       # One spec evaluation per final file; a row-less file reuses the previous file's schema.
       catalog_def, batch, row_bytes = self._file_def() if file_size or stable_schema is None else (None, None, None)
@@ -312,7 +312,7 @@ class FileBatchWriter(FileWriter):
       with self._open_session(
         file_path,
         options,
-        append_from=single_append_from if single else None,
+        append_from=append_from,
         expected_schema=expected_schema,
         by_budget=not batch_limit,
       ) as session:
@@ -378,7 +378,7 @@ class FileBatchWriter(FileWriter):
     >>> sum(len(pd.read_csv(os.path.join(path, name))) for name in os.listdir(path))
     10
     """
-    path = arguments.path(path)
+    path = arguments.path(path, self._write_format)
     if isinstance(self._write_format, str) and self._write_format == "sqlite":
       try:
         self._save_sqlite(arguments.file_path(path))
@@ -399,7 +399,6 @@ class FileBatchWriter(FileWriter):
     stem, extension = FileHandler.handle_path(path, self._write_format, write_options)
     destination = Path(stem if num_files > 1 else f"{stem}.{extension}")
     parent = destination.parent
-    file_sizes = self._file_sizes(total, num_files)
     self._refuse_wrong_shape(destination, num_files > 1)
     creating(os.makedirs, parent, exist_ok=True)
     staging = Path(creating(tempfile.mkdtemp, prefix=f".{destination.name}.", suffix=".staging", dir=parent))
@@ -408,10 +407,10 @@ class FileBatchWriter(FileWriter):
       append_from = destination if num_files == 1 and append and destination.exists() else None
       self._stage_files(
         staging,
-        file_sizes,
+        total,
+        num_files,
         extension,
         write_options,
-        0,
         batch_limit,
         append_from,
       )

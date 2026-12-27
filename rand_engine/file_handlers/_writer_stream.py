@@ -116,7 +116,7 @@ class FileStreamWriter(FileWriter):
     >>> bool(files) and all(len(pd.read_csv(os.path.join(target, name))) == 10 for name in files)
     True
     """
-    path = arguments.path(path)
+    path = arguments.path(path, self._write_format)
     if isinstance(self._write_format, str) and self._write_format == "sqlite":
       raise RandEngineError("sqlite is available only through write.save", fix="call write.save, or pick format 'csv', 'json' or 'parquet'")
     write_options = dict(self._write_options)
