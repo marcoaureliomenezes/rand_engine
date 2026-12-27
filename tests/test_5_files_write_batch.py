@@ -1758,28 +1758,46 @@ def _refused_appending_another_schema(folder):
   _column_of(["a", "b"]).write.format("parquet").mode("append").save(path)
 
 
-def _append_on_a_disk_that_fills(folder):
+@contextmanager
+def _a_disk_that_fills():
+  """Yield ``fill(size)``: from the call to the end of the block, no file grows past ``size`` bytes."""
   import resource
   import signal
 
-  path = str(folder / "out")
-  DataGenerator(PK_SPEC).size(2).write.format("parquet").save(path)
   limits = resource.getrlimit(resource.RLIMIT_FSIZE)
   handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-  batches = []
-
-  def fill(df):  # after the first batch no file grows: the block raises, then the footer of the close fails
-    batches.append(len(df))
-    if len(batches) == 2:
-      resource.setrlimit(resource.RLIMIT_FSIZE, (1, limits[1]))
-      raise ValueError("the transformer's own error")
-    return df
-
   try:
-    DataGenerator(PK_SPEC).size(4).transformers([fill]).write.format("parquet").mode("append").option("maxRowsPerBatch", 2).save(path)
+    yield lambda size: resource.setrlimit(resource.RLIMIT_FSIZE, (size, limits[1]))
   finally:
     resource.setrlimit(resource.RLIMIT_FSIZE, limits)
     signal.signal(signal.SIGXFSZ, handler)
+
+
+def _append_on_a_disk_that_fills(folder):
+  path = str(folder / "out")
+  DataGenerator(PK_SPEC).size(2).write.format("parquet").save(path)
+  batches = []
+
+  def fill_after_the_first_batch(df):  # the block raises, then the footer of the close fails
+    batches.append(len(df))
+    if len(batches) == 2:
+      fill(1)
+      raise ValueError("the transformer's own error")
+    return df
+
+  with _a_disk_that_fills() as fill:
+    DataGenerator(PK_SPEC).size(4).transformers([fill_after_the_first_batch]).write.format("parquet").mode("append").option("maxRowsPerBatch", 2).save(path)
+
+
+def _save_on_a_full_disk(folder):
+  with _a_disk_that_fills() as fill:
+    fill(1)
+    DataGenerator(PK_SPEC).size(2).write.format("parquet").save(str(folder / "out"))
+
+
+def _append_onto_a_file_that_is_not_parquet(folder):
+  (folder / "out.parquet").write_text("not parquet, though named so")
+  DataGenerator(PK_SPEC).size(2).write.format("parquet").mode("append").save(str(folder / "out"))
 
 
 _ERRORS = {"append-on-a-disk-that-fills": ValueError}  # the first error is the one raised
@@ -1790,6 +1808,8 @@ _REFUSED = {
   "stream": lambda folder: _write(_column_of([{}, {}]), "start", folder),
   "parquet-append-of-another-schema": _refused_appending_another_schema,
   "append-on-a-disk-that-fills": _append_on_a_disk_that_fills,
+  "parquet-on-a-full-disk": _save_on_a_full_disk,
+  "parquet-append-onto-a-file-that-is-not-parquet": _append_onto_a_file_that_is_not_parquet,
 }
 
 
@@ -1830,6 +1850,19 @@ def test_an_append_reads_the_parquet_file_it_replaces(tmp_path, monkeypatch):
   DataGenerator(PK_SPEC).size(2).write.format("parquet").mode("append").save("~/x.parquet")
 
   assert (len(pd.read_parquet(literal.resolve() / "x.parquet")), len(pd.read_parquet(home / "x.parquet"))) == (5, 5)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows drops '..' from a path before it follows a link")
+@pytest.mark.parametrize("fmt, read", [("csv", pd.read_csv), ("json", lambda path: pd.read_json(path, lines=True)), ("parquet", pd.read_parquet)])
+def test_a_path_through_a_link_and_dots_is_the_file_the_system_names(tmp_path, monkeypatch, fmt, read):
+  (tmp_path / "far" / "dir").mkdir(parents=True)
+  (tmp_path / "link").symlink_to(tmp_path / "far" / "dir", target_is_directory=True)
+  monkeypatch.chdir(tmp_path)
+  writer = DataGenerator(PK_SPEC).size(2).write.format(fmt)
+  writer.save("link/../x")
+  writer.mode("append").save("link/../x")
+  assert len(read(tmp_path / "far" / f"x.{fmt}")) == 4
+  assert sorted(path.name for path in (tmp_path / "far").iterdir()) == ["dir", f"x.{fmt}"]
 
 
 def test_a_refusal_that_knows_no_column_names_none_in_its_fix(tmp_path):
