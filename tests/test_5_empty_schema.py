@@ -1,4 +1,4 @@
-import uuid
+import fractions
 import json
 from datetime import datetime, timezone
 
@@ -507,7 +507,7 @@ def test_an_empty_save_after_apply_is_refused_with_a_fix_that_works(tmp_path, fo
     DataGenerator({"c": column}, seed=1).size(0).write.format(format_type).save(str(tmp_path / "none"))
 
 
-@pytest.mark.parametrize("value", [2**70, uuid.UUID(int=1), 1j], ids=["beyond-int64", "uuid", "complex"])
+@pytest.mark.parametrize("value", [2**70, fractions.Fraction(1, 2), 1j], ids=["beyond-int64", "fraction", "complex"])
 @pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
 def test_an_empty_save_of_untypable_values_is_refused_with_a_fix_that_works(tmp_path, format_type, value):
     with pytest.raises(RandEngineError) as error:
