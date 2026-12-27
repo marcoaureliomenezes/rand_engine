@@ -80,7 +80,7 @@ class FileStreamWriter(FileWriter):
 
     Each pass writes ``size`` rows to ``path/part-<uuid>.<ext>`` and sleeps ``trigger``
     seconds. The ``timeout`` option (default 20 seconds) ends the loop after the pass that
-    crosses it. Blocks for that duration; in ``overwrite`` mode it first removes the regular files of ``path`` named ``part[_-]<uuid>.<ext>`` (the batch writer's parts included).
+    crosses it. Blocks for that duration. In ``overwrite`` mode, the regular files named ``part[_-]<uuid>.<ext>`` that ``path`` held before the call (the batch writer's parts included) are removed once the first pass has written its part, so a first pass that fails leaves them untouched.
 
     Parameters
     ----------
@@ -116,16 +116,16 @@ class FileStreamWriter(FileWriter):
     write_options = dict(self._write_options)
     timeout = write_options.pop("timeout", 20)
     file_gen = self.__handle_filenames(path, ext)
-    # Refuses a format or option before the overwrite deletes anything.
+    # Refuses a format or option before anything is created.
     FileHandler.to_file(self._write_format, lambda: None, path, self._write_options, ("timeout",))
     self._refuse_wrong_shape(path, True)
     os.makedirs(path, exist_ok=True)
-    if self._write_mode == "overwrite":
-      for owned in self._owned_parts(path, ext):
-        owned.unlink()
+    replaced = self._owned_parts(path, ext) if self._write_mode == "overwrite" else []
     start_time = time.monotonic()
     while True:
       self.__write_pass(next(file_gen), size, offset, write_options)
+      while replaced:
+        replaced.pop().unlink()
       time.sleep(self._freq)
       if time.monotonic() - start_time > timeout: break
       offset += size
