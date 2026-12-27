@@ -403,8 +403,8 @@ class FileBatchWriter(FileWriter):
     parent = destination.parent
     self._refuse_wrong_shape(destination, num_files > 1)
     creating(os.makedirs, parent, exist_ok=True)
-    # absolute, as Python 3.12 returns it: PyArrow reads a leading "~" as the home folder
-    staging = Path(os.path.abspath(creating(tempfile.mkdtemp, prefix=f".{destination.name}.", suffix=".staging", dir=parent)))
+    # resolved as the system reads it, and never led by "~", which PyArrow reads as the home folder
+    staging = Path(creating(tempfile.mkdtemp, prefix=f".{destination.name}.", suffix=".staging", dir=os.path.realpath(parent)))
     try:
       append = self._write_mode == "append"
       append_from = destination if num_files == 1 and append and destination.exists() else None
