@@ -148,9 +148,25 @@ def _numpy(output, rows, chunk, path, extra):
   return work
 
 
-def _by_column(output, rows, path, columns):
-  """Faker and Mimesis, from ``columns(n)``: records in batches of 10,000, or one DataFrame written by pandas."""
+def _by_column(output, rows, path, uuid4, ages, choose, gauss):
+  """
+  Faker and Mimesis, one recipe over each one's own ``uuid4()``, ``ages(n)``, ``choose(items, n)`` and ``gauss``.
+
+  Records come in batches of 10,000; a file is one DataFrame written by pandas.
+  """
   import pandas as pd
+  days = [(date(2020, 1, 1) + timedelta(days=day)).isoformat() for day in range(2130)]
+  premium = [True] * 3 + [False] * 17  # 15% true
+
+  def columns(n):
+    return {
+      "customer_id": [uuid4() for _ in range(n)],
+      "age": ages(n),
+      "city": choose(CITIES, n),
+      "total_spent": [round(gauss(1500, 500), 2) for _ in range(n)],
+      "is_premium": choose(premium, n),
+      "registration_date": choose(days, n),
+    }
 
   def records():
     for start in range(0, rows, 10_000):
@@ -176,21 +192,10 @@ def _faker(output, rows, chunk, path, extra):
   def work():
     fake = Faker(use_weighting=False)  # Faker's documented speed option
     Faker.seed(42)
-    first, last = date(2020, 1, 1), date(2025, 10, 30)
     # Bound once: ``fake`` is a proxy that looks a method up on every access.
-    uuid4, integer, gauss = fake.uuid4, fake.random_int, fake.random.gauss
-    boolean, between, choices = fake.pybool, fake.date_between, fake.random_choices
-
-    def columns(n):
-      return {
-        "customer_id": [uuid4() for _ in range(n)],
-        "age": [integer(18, 80) for _ in range(n)],
-        "city": choices(CITIES, length=n),
-        "total_spent": [round(gauss(1500, 500), 2) for _ in range(n)],
-        "is_premium": [boolean(truth_probability=15) for _ in range(n)],
-        "registration_date": [between(first, last).isoformat() for _ in range(n)],
-      }
-    return _by_column(output, rows, path, columns)
+    uuid4, integer, choices = fake.uuid4, fake.random_int, fake.random_choices
+    return _by_column(output, rows, path, uuid4, lambda n: [integer(18, 80) for _ in range(n)],
+                      lambda items, n: choices(items, length=n), fake.random.gauss)
   return work
 
 
@@ -201,19 +206,9 @@ def _mimesis(output, rows, chunk, path, extra):
 
   def work():
     provider = Generic(Locale.EN, seed=42)
-    uuid4, random = provider.cryptographic.uuid, provider.random
-    first = date(2020, 1, 1)
-
-    def columns(n):
-      return {
-        "customer_id": [uuid4() for _ in range(n)],
-        "age": provider.numeric.integers(start=18, end=81, n=n),  # ``integers`` leaves ``end`` out
-        "city": provider.choice(items=CITIES, length=n),
-        "total_spent": [round(random.gauss(1500, 500), 2) for _ in range(n)],
-        "is_premium": [random.random() < 0.15 for _ in range(n)],
-        "registration_date": [(first + timedelta(days=random.randrange(2130))).isoformat() for _ in range(n)],
-      }
-    return _by_column(output, rows, path, columns)
+    return _by_column(output, rows, path, provider.cryptographic.uuid,
+                      lambda n: provider.numeric.integers(start=18, end=81, n=n),  # ``integers`` leaves ``end`` out
+                      lambda items, n: provider.choice(items=items, length=n), provider.random.gauss)
   return work
 
 
@@ -271,12 +266,15 @@ def run_cell(tool: str, output: str, rows: int, chunk: int | None = None, runs: 
         return {**cell, "reason": f"stopped: no result after {CELL_TIMEOUT_S:,} seconds"}
       if child.returncode:
         lines = child.stderr.strip().splitlines()
-        # A negative code is a signal: the child printed nothing about it.
-        if child.returncode < 0:
-          reason = f"the system stopped it (signal {-child.returncode})"
-          reason += ", most often for lack of memory" if child.returncode == -9 else ""
+        # A negative code is a signal. Signal 9 gives the child no chance to say why; an abort does.
+        if child.returncode == -9:
+          reason = "the system stopped it (signal 9), most often for lack of memory"
+        elif lines:
+          reason = lines[-1]
+        elif child.returncode < 0:
+          reason = f"it ended on signal {-child.returncode} with no message"
         else:
-          reason = lines[-1] if lines else f"it ended with exit code {child.returncode} and no message"
+          reason = f"it ended with exit code {child.returncode} and no message"
         return {**cell, "reason": reason.replace(folder, "(temporary folder)").replace(str(ROOT), "(repository)")}
     samples.append(json.loads(child.stdout.splitlines()[-1]))
   return {**cell, "samples": samples}
@@ -424,8 +422,10 @@ def render(data: dict) -> dict[str, str]:
     "- `registration_date`: a date between 2020-01-01 and 2025-10-30, as `YYYY-MM-DD` text", "",
     "The tools are rand-engine (this library), DuckDB SQL (one `SELECT`), hand-written NumPy + pyarrow "
     "(code written for this test, with no data generator library), and Faker and Mimesis (Python libraries of "
-    "realistic fake data, which make every value in Python). Faker and Mimesis are asked for a column at a time, "
-    "through their own methods.", "",
+    "realistic fake data, which make every value in Python). Faker and Mimesis are asked for a column at a time: "
+    "their own methods give the ids, ages and cities, and their own choice method picks days and true/false values "
+    "from a prepared list (the NumPy code takes its days from such a list too). `total_spent` comes from each "
+    "library's random generator.", "",
     "Each tool draws its own random values, so the files differ in content but not in columns or ranges. "
     "Parquet files are Snappy-compressed. In CSV, rand-engine and the NumPy code put quotes around text; the others do "
     "not, so their files are a little smaller.", "",
