@@ -27,6 +27,7 @@ nav:
       - Methods: methods.md
       - Returned writers: writing-files.md
       - Errors: errors.md
+      - Stability: stability.md
   - Explanation: explanation.md
   - Benchmarks: benchmark.md
   - Changelog: changelog.md

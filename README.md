@@ -1,6 +1,6 @@
 # rand-engine
 
-Synthetic test data from a declarative RandSpec, which is one Python dict: millions of rows in seconds, in batch or as a stream.
+Synthetic test data from one Python dict that describes each column: millions of rows in seconds, in batch or as a stream.
 
 You get a pandas DataFrame, related tables whose foreign keys match, files or a stream of records. The same seed gives the same rows.
 
@@ -20,7 +20,7 @@ pip install "rand-engine[faker]"  # optional: Faker pools
 
 The examples on this page build on each other: run them in order.
 
-A spec maps each column to a `method` and its parameters; the seed makes it reproducible.
+That dict is called a RandSpec. It maps each column to a `method` and its parameters; the seed makes it reproducible.
 
 ```python
 from rand_engine import DataGenerator
