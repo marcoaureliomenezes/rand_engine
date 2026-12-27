@@ -241,8 +241,19 @@ LEGACY = {
 
 
 def legacy_hits(text):
-    """Names of the LEGACY items the text uses, in LEGACY order."""
-    return [name for name, pattern in LEGACY.items() if re.search(pattern, text)]
+    """Names of the LEGACY items the text uses, in LEGACY order, then the old method names and `kwargs`.
+
+    The last two count only where the installed rand_engine renamed them: it then lists them in its catalog.
+    """
+    patterns = dict(LEGACY)
+    try:
+        from rand_engine.validators.catalog import RENAMED_METHODS
+    except ImportError:
+        pass
+    else:
+        patterns.update({old: rf"""["']method["']\s*:\s*["']{old}["']""" for old in RENAMED_METHODS})
+        patterns["kwargs"] = r"""["']kwargs["']\s*:"""
+    return [name for name, pattern in patterns.items() if re.search(pattern, text)]
 
 
 # The column keys of rand_engine's catalog (`COLUMN_KEYS`): not parameters of a method. A literal, since this module runs without rand_engine.
