@@ -215,20 +215,14 @@ def _require_same_schema(current: pa.Schema | None, table: pa.Table) -> pa.Schem
   return candidate
 
 
-class _CsvFile:
-  ACCEPTED = ("index", "sep", "compression")
+class _Session:
+  """One output file: ``write`` frames, then ``close``; a ``with`` block that raises releases the file without finishing it."""
 
-  def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
-    _documented("csv", options, self.ACCEPTED)
-    self._compression = options.get("compression")
-    self._write_options = pa_csv.WriteOptions(delimiter=options.get("sep", ","))
+  def __init__(self, path: str, append_from, expected_schema):
     self._path = path
     self._append_from = append_from
     self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
-    self._file = None
-    self._file_context = None
     self._closed = False
-    self._has_content = False
 
   @property
   def schema(self) -> pa.Schema | None:
@@ -241,7 +235,18 @@ class _CsvFile:
     if exc_type is None:
       self.close()
     else:
-      self._close_stream()
+      self._release()
+
+
+class _TextSession(_Session):
+  """A session that writes bytes through the codec of its compression."""
+
+  def __init__(self, path: str, compression: str | None, append_from, expected_schema):
+    super().__init__(path, append_from, expected_schema)
+    self._compression = compression
+    self._file = None
+    self._file_context = None
+    self._has_content = False
 
   def _open(self):
     if self._file is not None:
@@ -255,12 +260,21 @@ class _CsvFile:
       if self._has_content and last != b"\n":
         self._file.write(b"\n")
 
-  def _close_stream(self):
+  def _release(self):
     if self._file is not None:
       self._file_context.__exit__(None, None, None)
       self._file = None
       self._file_context = None
     self._closed = True
+
+
+class _CsvFile(_TextSession):
+  ACCEPTED = ("index", "sep", "compression")
+
+  def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
+    _documented("csv", options, self.ACCEPTED)
+    super().__init__(path, options.get("compression"), append_from, expected_schema)
+    self._write_options = pa_csv.WriteOptions(delimiter=options.get("sep", ","))
 
   def write(
     self,
@@ -295,55 +309,16 @@ class _CsvFile:
       if not self._has_content:
         pa_csv.write_csv(_empty_table(self._schema), self._file, self._write_options)
         self._has_content = True
-    self._close_stream()
+    self._release()
 
 
-class _JsonFile:
+class _JsonFile(_TextSession):
   ACCEPTED = ("orient", "force_ascii", "compression")
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
     _documented("json", options, self.ACCEPTED)
-    self._compression = options.get("compression")
+    super().__init__(path, options.get("compression"), append_from, expected_schema)
     self._options = {k: v for k, v in options.items() if k not in ("orient", "compression")}
-    self._path = path
-    self._append_from = append_from
-    self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
-    self._file = None
-    self._file_context = None
-    self._closed = False
-    self._has_content = False
-
-  @property
-  def schema(self) -> pa.Schema | None:
-    return self._schema
-
-  def __enter__(self):
-    return self
-
-  def __exit__(self, exc_type, _exc, _tb):
-    if exc_type is None:
-      self.close()
-    else:
-      self._close_stream()
-
-  def _open(self):
-    if self._file is not None:
-      return
-    self._file_context = _OUTPUT_OPENERS[self._compression](self._path)
-    self._file = self._file_context.__enter__()
-    if self._append_from is not None:
-      with _INPUT_OPENERS[self._compression](self._append_from) as source:
-        total, last = _copy_bytes(source, self._file)
-      self._has_content = total > 0
-      if self._has_content and last != b"\n":
-        self._file.write(b"\n")
-
-  def _close_stream(self):
-    if self._file is not None:
-      self._file_context.__exit__(None, None, None)
-      self._file = None
-      self._file_context = None
-    self._closed = True
 
   def write(
     self,
@@ -375,37 +350,21 @@ class _JsonFile:
         self._closed = True
         raise RandEngineError("json schema is indeterminate for an empty file")
       self._open()
-    self._close_stream()
+    self._release()
 
 
-class _ParquetFile:
+class _ParquetFile(_Session):
   ACCEPTED = ("compression",)
 
   def __init__(self, path: str, options: dict, *, append_from=None, expected_schema=None):
     _documented("parquet", options, self.ACCEPTED)
-    self._path = path
-    self._append_from = append_from
+    super().__init__(path, append_from, expected_schema)
     compression = options.get("compression", "snappy")
     self._compression = None if compression is None else compression.lower()  # pyarrow refuses a str subclass
     if self._compression is not None and not pa.Codec.is_available(self._compression):
       raise RandEngineError(f"parquet compression '{self._compression}' is not available", fix="pass a compression this PyArrow build has, such as 'snappy'")
-    self._schema = _logical_schema(expected_schema) if expected_schema is not None else None
     self._physical_schema = expected_schema
     self._writer = None
-    self._closed = False
-
-  @property
-  def schema(self) -> pa.Schema | None:
-    return self._schema
-
-  def __enter__(self):
-    return self
-
-  def __exit__(self, exc_type, _exc, _tb):
-    if exc_type is None:
-      self.close()
-    else:
-      self._close_writer()
 
   def _open(self, table: pa.Table | None = None):
     if self._writer is not None:
@@ -429,7 +388,7 @@ class _ParquetFile:
       for row_group in range(source.metadata.num_row_groups):
         self._writer.write_table(source.read_row_group(row_group))
 
-  def _close_writer(self):
+  def _release(self):
     if self._writer is not None:
       self._writer.close()
       self._writer = None
@@ -454,7 +413,7 @@ class _ParquetFile:
     if self._closed:
       return
     self._open()
-    self._close_writer()
+    self._release()
 
 
 _SESSIONS = {"csv": _CsvFile, "json": _JsonFile, "parquet": _ParquetFile}
