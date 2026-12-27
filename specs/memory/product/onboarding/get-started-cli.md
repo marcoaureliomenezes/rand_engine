@@ -16,7 +16,7 @@ sources:
 - A path the console's encoding cannot write is printed escaped (stdout's error handler is `backslashreplace`), so printing a written path never fails, for `get-started` and `generate` alike.
 - `rand-engine list` prints one line per case, `<slug>  <description>`, in a fixed order, and exits 0.
 - `rand-engine get-started <slug> [--out DIR]` writes the starter's declared filename under `DIR` (default `DIR` is the current directory, created when missing), prints the written path and exits 0. The five runnable starters use `<slug>-example.py`; the Agent starter uses `AGENTS.md`.
-- An existing target file is left unchanged: the command prints the path on stderr and exits 1. `get-started` with an unknown or missing slug exits 2 with usage that lists all six slugs; a bare `rand-engine` exits 2 with usage that lists the subcommands.
+- An existing target file is left unchanged: the command prints the path on stderr and exits 1. A folder or file the system refuses gives one stderr line starting `error:` and exit 1. `get-started` with an unknown or missing slug exits 2 with usage that lists all six slugs; a bare `rand-engine` exits 2 with usage that lists the subcommands.
 - One `Case` descriptor owns every starter's description, package resource, target filename and kind. A slug always yields the same bytes from its declared resource under `rand_engine/cases/`.
 
 ## generate

@@ -18,7 +18,7 @@ sources:
 ## Spec builders
 
 - `RandSpecs.faker_pool(provider, locale="en_US", pool_size=100, seed=None)` returns one `choice` column, `{"method": "choice", "values": [...]}`, holding `pool_size` values drawn from a local Faker instance; the same arguments with a `seed` give an equal pool, and no global random state changes. Generation samples that fixed pool through the generator's own random stream, so no Faker call happens at generation time.
-- `faker_pool` raises `RandEngineError` for a missing Faker install (the optional extra `rand-engine[faker]`), an unknown provider or locale, a bad `pool_size` or non-scalar provider output.
+- `faker_pool` raises `RandEngineError` for a missing Faker install (the optional extra `rand-engine[faker]`), an unknown provider or locale, a `pool_size` that is not a positive integer, a `seed` that is not `None` or a whole number from 0, a `locale` that is not `None`, a locale name or a list, tuple or dict of names, or non-scalar provider output.
 - `RandSpecs.from_schema(schema, overrides=None)` accepts only a `pyarrow.Schema` and builds a validated flat RandSpec from field types; it reads no data and infers nothing from names. It raises one `SpecValidationError` with every record: a schema that is not a `pyarrow.Schema`, overrides or an override that is not a dict (`not_a_dict`), duplicate fields (`duplicate_output`), an override naming no field (`unknown_key`, with `did_you_mean`), a type with no default recipe and no override carrying `method` (`missing_method`), then the engine's own records for the result. The schema and overrides are never mutated.
 
 | Arrow type | generated column |

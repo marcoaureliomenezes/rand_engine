@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-27T03:03:42Z",
+  "generated_at": "2026-12-27T21:32:08Z",
   "features": [
     {
       "rank": 1,
       "slug": "public-api",
       "title": "Public API",
       "area": "api",
-      "tldr": "rand_engine exports five names and __version__, is typed and ships the rand-engine CLI and the RandSpec JSON Schema; every other module is internal.",
-      "summary": "The supported import surface is the five names in rand_engine.__all__ — three entry points, the structured SpecValidationError and the RandSpec type — the RandEngineError exception family a caller catches, the __version__ string read from installed metadata and the rand-engine console script; the wheel ships only the rand_engine package, typed, with its get-started scaffolds, llms.txt and randspec.schema.json.",
+      "tldr": "rand_engine exports six names and __version__, is typed and ships the rand-engine CLI and the RandSpec JSON Schema; every other module is internal.",
+      "summary": "The supported import surface is the six names in rand_engine.__all__ — three entry points, the RandSpec type, RandEngineError and the structured SpecValidationError — the typed dictionaries of rand_engine.randspec_types, the __version__ string read from installed metadata and the rand-engine console script; the wheel ships only the rand_engine package, typed, with its get-started scaffolds, llms.txt and randspec.schema.json.",
       "path": "specs/memory/product/api/public-api.md",
       "tags": [
         "api",
         "package",
         "exceptions"
       ],
-      "token_estimate": 1123,
+      "token_estimate": 1270,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -47,7 +47,7 @@
         "faker",
         "arrow"
       ],
-      "token_estimate": 670,
+      "token_estimate": 716,
       "depends_on": [
         "data-generator",
         "spark-generator",
@@ -73,7 +73,7 @@
         "generator",
         "dataframe"
       ],
-      "token_estimate": 1979,
+      "token_estimate": 2144,
       "depends_on": [
         "writers-and-streaming",
         "templates-and-examples",
@@ -130,7 +130,7 @@
         "pyspark",
         "generator"
       ],
-      "token_estimate": 1204,
+      "token_estimate": 1234,
       "depends_on": [
         "data-generator",
         "pk-fk-constraints",
@@ -157,7 +157,7 @@
         "agent-skill",
         "readme"
       ],
-      "token_estimate": 2697,
+      "token_estimate": 2985,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -198,7 +198,7 @@
         "examples",
         "generate"
       ],
-      "token_estimate": 1338,
+      "token_estimate": 1359,
       "depends_on": [
         "public-api",
         "writers-and-streaming",
@@ -233,7 +233,7 @@
         "parquet",
         "sqlite"
       ],
-      "token_estimate": 2568,
+      "token_estimate": 2808,
       "depends_on": [
         "data-generator"
       ],
@@ -255,7 +255,7 @@
         "ci",
         "quality"
       ],
-      "token_estimate": 2194,
+      "token_estimate": 2217,
       "depends_on": [
         "data-generator",
         "public-api",
@@ -287,7 +287,7 @@
         "ci",
         "regression"
       ],
-      "token_estimate": 1492,
+      "token_estimate": 1530,
       "depends_on": [
         "pk-fk-constraints",
         "documentation"
@@ -344,7 +344,7 @@
         "catalog",
         "errors"
       ],
-      "token_estimate": 2365,
+      "token_estimate": 2534,
       "depends_on": [
         "pk-fk-constraints",
         "generation-methods",
