@@ -11,13 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
-- **Breaking:** `seed` takes `None` or a whole number from 0; a list, tuple or bool is refused.
-- **Breaking:** `anomaly_values` without `anomaly_rate` is refused; it was ignored.
-- **Breaking:** `transformers()` takes a list or tuple of functions.
-- **Breaking:** a writer option of the wrong type, such as `force_ascii="no"`, is refused.
-- **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`.
-- **Breaking:** `stream_dict` refuses a size of 0, which never returned.
-- **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`.
+- **Breaking:** `seed` takes `None` or a whole number from 0; a list, tuple or bool is refused. Pass one whole number, and write `1` for `True`.
+- **Breaking:** `anomaly_values` without `anomaly_rate` is refused; it was ignored. Add `anomaly_rate`, or remove `anomaly_values`.
+- **Breaking:** `transformers()` takes a list or tuple of functions. Wrap a generator or set in `list(...)`.
+- **Breaking:** a writer option of the wrong type, such as `force_ascii="no"`, is refused. Pass `True` or `False`; `timeout` and `trigger` take a number of seconds, 0 or more.
+- **Breaking:** a `Decimal` or negative `timeout` is refused. Pass an `int` or a `float`, 0 or more.
+- **Breaking:** `sep=None` is refused. Leave `sep` out to write commas.
+- **Breaking:** `trigger` refuses a pause longer than the platform can sleep. Pass a shorter pause.
+- **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. Pass a smaller number.
+- **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`. Catch `rand_engine.RandEngineError`.
+- **Breaking:** `stream_dict` refuses a size of 0, which never returned. Use a size of at least 1.
+- **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`. Pass the file name.
+- **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. End the path with a file name.
 - **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
 - **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.
 - **Breaking:** above 100,000 rows, a stateful `apply` is also called on 100 extra rows, which shifts its values.
@@ -68,7 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `stream_dict` gives Python lists and `None` for a list column with a null, and no longer hangs when a transformer drops every column.
+- `stream_dict` gives Python values and `None` for a column of lists or dicts with a null. On pandas 2.2, it no longer hangs when a transformer drops every column.
+- A list or tuple as a value of `choice` or `weighted_choice` is refused with a record and a `fix`, instead of a NumPy error.
+- A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
+- `cols` that differ in number from what a map method makes are refused with `cols_count`, also where some specs lost columns in silence.
+- A file or folder the system refuses to create raises `RandEngineError`.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
 - The `get_df` refusal above the memory budget no longer advises `size()`, which a `from_dataset` generator refuses.
@@ -96,7 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `boolean` columns and writes under a small memory budget are quicker: the smallest chunk is 10,000 rows. Seeded values do not change.
+- `boolean` columns are generated in less time.
+- Writes under a small memory budget are quicker: their smallest chunk is 10,000 rows, or fewer, down to 1,000, for wide rows.
+- A refused spec names the change that repairs it.
 - Public types: a parameter whose default is `None`, such as `seed` or a `stream_dict` rate, is typed to accept `None`, and every public method of the generators and writers declares what it returns.
 - The docs, the starters, the agent skill, the eval task and the benchmark use the dataset form for `fk`: a dataset document with `references`, built through `from_dataset`.
 - `size` must be a non-negative integer or a callable returning one; anything else is refused when the size is resolved, with `size must be a non-negative integer, got <value>`; generating with no size set raises `No size set: call .size(n) with an int or a callable returning one.` `SparkGenerator` now takes a callable size too, where 0.8.1 raised a raw `TypeError`.

@@ -88,7 +88,7 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 - `null_rate` on an `fk` works only in `DataGenerator.from_dataset`; `SparkGenerator` refuses it, and the anomaly keys are refused on an `fk` everywhere.
 - `integer` without `int_type` is int32 on both engines; `"int_type": "int64"` gives a 64-bit column.
 - writers: `mode` is `overwrite` (the default) or `append`; any other value is refused.
-- `seed` is `None` or a whole number from 0; `transformers()` takes a list or tuple of functions; a wrong call argument raises `RandEngineError` (importable from `rand_engine`).
+- `seed` is `None` or a whole number from 0; `transformers()` takes a list or tuple of functions; a refused call argument raises `RandEngineError` (importable from `rand_engine`).
 - CSV, JSON and SQLite write `date`, `timestamp` and `decimal` as text (`2024-01-02`, `2024-01-02T03:04:05Z`, `12.30`); Parquet keeps the native types.
 
 ## Memory budget and rates

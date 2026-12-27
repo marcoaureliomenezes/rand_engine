@@ -135,13 +135,19 @@ The packaged JSON Schema, `randspec.schema.json` in the `rand_engine` package, i
 editors and for validators outside Python. It states the column grammar: each method's
 name, its parameters with their types, the required ones, a declared minimum, maximum or
 list of allowed values, and that no other key is accepted. A JSON document cannot carry
-`apply` (a callable), so the schema refuses that key. The library alone decides these:
+`apply` (a callable), so the schema refuses that key. It also refuses an empty `values`, `weights`
+or `map`, a `pk` `step` of 0, a list or dict as a `constant` value, and `anomaly_values` without
+`anomaly_rate`. It never refuses a spec the library accepts, so some specs pass it and the library
+still refuses them. The library alone decides these:
 
-- a rule between two keys: `anomaly_rate` needs `anomaly_values`;
-- a rule about a nested column: a `compose` part cannot be `pk`;
-- a check on the contents of a value: the weight rule of the [DataGenerator guide](data-generator.md) (finite, not negative, not a `bool`, at least one above 0); a weight of 0 is not in the pool on any engine, so the column type comes from the values that can be drawn; the schema types `weights` as an object only, so it accepts `1.5`, which the library accepts too;
+- a whole number written with a point, such as `"decimals": 2.0` or `"rows": 3.0`: JSON Schema reads it as a whole number;
+- a rule between two values: `max` below `min`, a `start` after its `end`, an `integer` range past its `int_type`, and `anomaly_rate` above 0 with no `anomaly_values`;
+- a key a column cannot carry because of its method, such as `null_rate` on a `pk` column, and which keys a `pk` `style` takes;
+- a rule about a `compose` part or its pattern: a part cannot be `pk`, and the parts must match the slots;
+- a check on the contents of a value: a pool of two types, a list in a `choice` pool, a date that does not parse, the `format` of a `pk`, and the weight rule of the [DataGenerator guide](data-generator.md) (finite, not negative, not a `bool`, at least one above 0);
+- `cols`: the number of names the method produces, and names used twice;
 - a number too large for a float where no bound is declared: `"mean": 1e400` on `normal`;
-- the key rules, duplicate output names and `cannot_generate` named above.
+- `cannot_generate` and `stream_collision`.
 
 ## Exception reference
 

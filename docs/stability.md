@@ -28,13 +28,12 @@ document, `{"tables": ...}`. The `randspec.schema.json` file inside the package 
 ## Command line
 
 `rand-engine` keeps the commands `list`, `get-started`, `generate` and `benchmark`, their options and
-the starter names. It exits with 0 when it worked, 1 when it refuses a file or a write, and 2 when the
-command line is wrong. The text it prints may change.
+the starter names. It exits with 0 when it worked, 1 when it refuses your input or a write, and 2 when
+the command line is wrong. The text it prints may change.
 
 ## Errors
 
-The errors the library raises on purpose are `RandEngineError`. A wrong value given to a public call
-raises it too. A refused spec raises `SpecValidationError`, which is a `RandEngineError`. Its `.errors`
+The errors the library raises on purpose are `RandEngineError`. A refused spec raises `SpecValidationError`, which is a `RandEngineError`. Its `.errors`
 holds one record for each problem, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`.
 
 An error from your own callable spec, callable size or `transformers()` function reaches you as it is.

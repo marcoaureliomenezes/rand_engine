@@ -32,7 +32,8 @@ assert len(os.listdir("out/clients_json")) == 4
 - Only the options below are accepted. Any other raises `RandEngineError` naming it and listing the
   accepted ones, before any file is deleted or written.
 - An option with a value of the wrong type, such as `force_ascii="no"`, raises `RandEngineError` too.
-- A path is a non-empty text or a `pathlib.Path` with no NUL character. An empty path is refused.
+- A path is a non-empty text, or an `os.PathLike` such as `pathlib.Path`, with no NUL character. A
+  `save` of one file needs a file name: `"."` and `"out/"` are refused.
 
 | Format | Options |
 |---|---|

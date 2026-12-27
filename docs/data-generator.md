@@ -335,7 +335,7 @@ What to expect from the estimate:
 - `int8`, `uint8`, `int16` and `uint16` columns take more memory to generate than it assumes (the 8-bit
   ones over twice as much), so a very large `get_df` made of them can go over the budget.
 - Python and the libraries already take about 150 MB. With a budget of 150 MB or less, the process
-  goes over it, `get_df` above 100,000 rows is refused, and writes run in 10,000-row chunks, more slowly.
+  goes over it, `get_df` above 100,000 rows is refused, and writes run in chunks of 1,000 to 10,000 rows, fewer for wider rows, more slowly.
 
 ## Streaming dicts
 

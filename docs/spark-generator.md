@@ -43,6 +43,7 @@ assert df.columns == ["user_id", "age", "is_active", "signup"]
 
 `seed` applies to `pk` and `fk` only; ordinary Spark methods, `date`, `timestamp` and `decimal` included, remain unseeded. There is no
 `.transformers` or `.write`: use Spark's own `withColumn` and `df.write`.
+An error inside your own callable size reaches you as it is.
 
 ## Methods
 

@@ -158,7 +158,7 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 
 ### Call arguments
 
-1.0 judges what you pass to a call, and refuses a wrong value before anything is written:
+1.0 refuses more of what you pass to a call:
 
 | 0.8.1 | 1.0 | What to do |
 | --- | --- | --- |
@@ -166,6 +166,11 @@ and files written with `maxRowsPerBatch` read back equal to `get_df` in values. 
 | `anomaly_values` without `anomaly_rate` was ignored | it is refused | Add `anomaly_rate`, or remove `anomaly_values`. |
 | `transformers()` took any iterable | it takes a list or tuple of functions | Wrap a generator or set in `list(...)`. |
 | A writer option of the wrong type, such as `force_ascii="no"`, was accepted | it is refused | Pass `True` or `False`. `timeout` and `trigger` take a number of seconds, 0 or more. |
+| `sep=None` wrote commas | it is refused | Leave `sep` out. |
+| A `Decimal` or negative `timeout` was accepted | it is refused | Pass an `int` or a `float`, 0 or more. |
+| A pause longer than the platform can sleep raised `OverflowError` after the first write | `trigger` refuses it | Pass a shorter pause. |
+| `save(".")` or `save("out/")` wrote a hidden file, such as `out/.csv` | a path without a file name is refused | End the path with a file name. |
+| `numFiles` and `maxRowsPerBatch` had no upper bound | they must be below 2**63 | Pass a smaller number. |
 | A wrong argument raised `TypeError`, `ValueError` or `FileNotFoundError` | it raises `RandEngineError` | Catch `rand_engine.RandEngineError`. |
 | `stream_dict` with size 0 never returned | it is refused | Use a size of at least 1. |
 | `save("")` wrote the file `./.csv` | an empty path is refused | Pass the file name. |
