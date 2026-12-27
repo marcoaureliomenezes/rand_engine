@@ -1,6 +1,6 @@
 # Job 2 — refusals that say what to change, and the schema
 
-Wave 1. FR109 (not the KB text, Job 1's). One agent, `wt-main`. RED first. Bugs `refusal-texts-mislead`, `schema-accepts-refused-values`: `test(<id>)`, then `refactor(bugs): <id> — REBUILD <unit>` (E17: each `caused_by` is a task). D109.1, D109.3, D109.7, D109.8 are `test(J2.Tn)` and `feat(J2.Tn)`.
+Wave 1. FR109 (not the KB text, Job 1's). One agent, `wt-main`. RED first. Bugs `refusal-texts-mislead`, `schema-accepts-refused-values`: `test(<id>)`, then `refactor(bugs): <id> — REBUILD <unit>` (E17: each `caused_by` is a task). E19 adds `spec-check-ends-the-process-inside-arrow` and `cols-count-skipped-drops-output-silently`, one REBUILD of `_cols`. D109.1, D109.3, D109.7, D109.8 are `test(J2.Tn)` and `feat(J2.Tn)`.
 
 | task | who | AC | `W:` | outcome | waits on |
 |---|---|---|---|---|---|
