@@ -134,7 +134,8 @@ else:
 Writers change in 1.0 too. `mode()` accepts only `"overwrite"` and `"append"`: 0.8 stored any value
 without checking it, and SQLite alone refused a wrong one. An overwrite of a `numFiles` folder now
 removes only the part files the folder owned, where 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 emptied a stream folder file by file, failing with `IsADirectoryError` on a subfolder; other entries
-stay. A part that fails to move in leaves the folder as it was.
+stay. A part that fails to move in leaves the folder as it was. A stream overwrite keeps the old files
+until the first new one is written.
 
 The seed contract changes once in 1.0:
 
@@ -154,6 +155,20 @@ Chunked generation is invariant for these methods: `integer`, `digit_string`, `f
 of 100 rows on one generator equal one call of 1000 rows on a fresh generator with the same seed,
 and files written with `maxRowsPerBatch` read back equal to `get_df` in values. The guarantee does not cover
 `poisson`, `zipf`, `choice_map`, `weighted_choice_map`, `choice_levels` or `compose`.
+
+### Call arguments
+
+1.0 judges what you pass to a call, and refuses a wrong value before anything is written:
+
+| 0.8.1 | 1.0 | What to do |
+| --- | --- | --- |
+| `seed` took a list, a tuple or a bool | `seed` is `None` or a whole number from 0 | Pass one whole number. Write `1` for `True`. |
+| `anomaly_values` without `anomaly_rate` was ignored | it is refused | Add `anomaly_rate`, or remove `anomaly_values`. |
+| `transformers()` took any iterable | it takes a list or tuple of functions | Wrap a generator or set in `list(...)`. |
+| A writer option of the wrong type, such as `force_ascii="no"`, was accepted | it is refused | Pass `True` or `False`. `timeout` and `trigger` take a number of seconds, 0 or more. |
+| A wrong argument raised `TypeError`, `ValueError` or `FileNotFoundError` | it raises `RandEngineError` | Catch `rand_engine.RandEngineError`. |
+| `stream_dict` with size 0 never returned | it is refused | Use a size of at least 1. |
+| `save("")` wrote the file `./.csv` | an empty path is refused | Pass the file name. |
 
 ### Breaking and seeded-value changes
 
@@ -198,6 +213,7 @@ These raise an error:
 - **`FileWriterError`** is gone. Catch `RandEngineError`.
 - **`SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`,
   `microbatch_def`, `file_def`, `write_format`, `write_mode` and `write_options`** are private now. Remove any use.
+  Setting one, such as `writer.write_format = "csv"`, has no effect and raises no error. Call `format()`, `mode()` or `option()`.
 - **The writers' `schema_def` and `writer_method`** are gone. Remove any use.
 
 A `from_schema` `decimal` or time-zoned timestamp field, refused before, now generates. A decimal takes

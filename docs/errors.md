@@ -3,8 +3,8 @@ description: Exception reference with the error classes, the 18 spec error codes
 ---
 # Errors
 
-Catch `RandEngineError` when one recovery path covers the library's errors. More
-specific classes identify where the operation failed.
+Catch `RandEngineError` when one recovery path covers the library's errors. It is importable from
+`rand_engine`. More specific classes identify where the operation failed.
 
 - `SpecValidationError` reports a spec that fails validation, at construction
   (`DataGenerator`, `SparkGenerator`, `from_dataset` or `RandSpecs.from_schema`), before any row is generated.
@@ -12,6 +12,7 @@ specific classes identify where the operation failed.
   no eligible parent, a pk outside its domain or past int64, a global transformer
   that changes the row count or drops a modifier column, anomaly values that cannot
   keep the dtype the column's transformers (embedded or global) left, and the writers.
+  A wrong value given to a public call, such as `seed=-1`, raises it too.
 - `ColumnGenerationError` wraps the method call, conversion and multi-column unpack.
 - `TransformerError` wraps an exception from a per-column transformer and names
   its column and position.
@@ -30,6 +31,8 @@ except RandEngineError as error:
 else:
     raise AssertionError("expected RandEngineError")
 ```
+
+The text of a message may change in any release. Match on the class, and on a record's `code` and `path`.
 
 ## Spec validation errors
 

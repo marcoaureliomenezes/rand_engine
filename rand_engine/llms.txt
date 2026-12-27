@@ -6,6 +6,7 @@
 
 - [README](https://github.com/marcoaureliomenezes/rand_engine/blob/master/README.md): landing page with the need sentence, install, three printed examples, a which-tool table, five runnable starters, the Agent context starter and docs links
 - [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/): install and the first spec
+- [What 1.0 keeps](https://marcoaureliomenezes.github.io/rand_engine/stability/): public names, error codes, the seed rule and what is not promised
 - [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, the 0.8-to-1.0 migration and recovery paths
 - [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/data-generator/): every method and its parameters, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
 - [SparkGenerator](https://marcoaureliomenezes.github.io/rand_engine/spark-generator/): the same spec on Spark
@@ -44,6 +45,14 @@
 - [databricks case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/databricks.py.txt): the Spark/Databricks notebook example
 - [faker case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/faker.py.txt): Faker pools through RandSpecs.faker_pool
 
+## Ready-made specs
+
+`RandSpecs.customers()` and `RandSpecs.orders()` return specs you can run at once:
+
+    from rand_engine import DataGenerator, RandSpecs
+    customers = DataGenerator(RandSpecs.customers(), seed=1).size(100).get_df()
+    orders = DataGenerator(RandSpecs.orders(), seed=1).size(100).get_df()
+
 ## Grammar
 
 <!-- catalog:grammar:begin -->
@@ -79,6 +88,7 @@ column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
 - `null_rate` on an `fk` works only in `DataGenerator.from_dataset`; `SparkGenerator` refuses it, and the anomaly keys are refused on an `fk` everywhere.
 - `integer` without `int_type` is int32 on both engines; `"int_type": "int64"` gives a 64-bit column.
 - writers: `mode` is `overwrite` (the default) or `append`; any other value is refused.
+- `seed` is `None` or a whole number from 0; `transformers()` takes a list or tuple of functions; a wrong call argument raises `RandEngineError` (importable from `rand_engine`).
 - CSV, JSON and SQLite write `date`, `timestamp` and `decimal` as text (`2024-01-02`, `2024-01-02T03:04:05Z`, `12.30`); Parquet keeps the native types.
 
 ## Memory budget and rates

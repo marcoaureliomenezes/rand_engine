@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
+- **Breaking:** `seed` takes `None` or a whole number from 0; a list, tuple or bool is refused.
+- **Breaking:** `anomaly_values` without `anomaly_rate` is refused; it was ignored.
+- **Breaking:** `transformers()` takes a list or tuple of functions.
+- **Breaking:** a writer option of the wrong type, such as `force_ascii="no"`, is refused.
+- **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError` or `FileNotFoundError`.
+- **Breaking:** `stream_dict` refuses a size of 0, which never returned.
+- **Breaking:** an empty path is refused; `save("")` wrote the file `./.csv`.
 - **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
 - **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.
 - **Breaking:** above 100,000 rows, a stateful `apply` is also called on 100 extra rows, which shifts its values.
@@ -33,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RandEngineError` is importable from `rand_engine`.
 - A public benchmark page: rand-engine timed end to end on a GitHub runner against DuckDB, hand-written NumPy code, Faker and Mimesis, with the results it loses, the cells not measured and the raw data. The internal speed record it replaces on the site is now in `benchmarks/record/`.
 - Site pages: "Why rand-engine" (it replaces the comparison page), a method reference, a gallery, this changelog, a roadmap, and recipes for S3 and a database.
 - Site addresses: the numbered guides are now `data-generator`, `spark-generator`, `writing-files`, `keys` and `recipes`, `comparison` is now `why`, and `BENCHMARKS` is now `benchmark`. Each old address redirects to the new one.
@@ -60,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `stream_dict` gives Python lists and `None` for a list column with a null, and no longer hangs when a transformer drops every column.
 - `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
 - `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
 - The `get_df` refusal above the memory budget no longer advises `size()`, which a `from_dataset` generator refuses.
@@ -87,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `boolean` columns and writes under a small memory budget are quicker: the smallest chunk is 10,000 rows. Seeded values do not change.
 - Public types: a parameter whose default is `None`, such as `seed` or a `stream_dict` rate, is typed to accept `None`, and every public method of the generators and writers declares what it returns.
 - The docs, the starters, the agent skill, the eval task and the benchmark use the dataset form for `fk`: a dataset document with `references`, built through `from_dataset`.
 - `size` must be a non-negative integer or a callable returning one; anything else is refused when the size is resolved, with `size must be a non-negative integer, got <value>`; generating with no size set raises `No size set: call .size(n) with an int or a callable returning one.` `SparkGenerator` now takes a callable size too, where 0.8.1 raised a raw `TypeError`.
