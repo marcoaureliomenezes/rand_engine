@@ -137,6 +137,9 @@ removes only the part files the folder owned, where 0.8 swapped in a new folder 
 stay. A part that fails to move in leaves the folder as it was. A stream overwrite keeps the old files
 until the first new one is written.
 
+Every file writer now refuses two columns whose names read the same as text, such as `1` and `"1"`:
+0.8.1 wrote the name twice into CSV, JSON and Parquet files. Rename one of them. `get_df` still keeps both.
+
 The seed contract changes once in 1.0:
 
 - **What changes.** A seed gives different values than in 0.8: columns, nulls, anomalies, written files,
