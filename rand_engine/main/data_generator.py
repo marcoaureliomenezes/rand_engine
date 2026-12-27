@@ -401,7 +401,7 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged),
+        On the first ``next()``, if ``size`` is unset, 0 or not a non-negative integer (a callable's return value is judged),
         or if a given rate is not a positive real number (a bool, a ``Decimal`` or NaN is not one), ``min_throughput``
         exceeds ``max_throughput``, or a pause of ``size`` / ``min_throughput`` seconds is longer than the platform can sleep.
         On a later ``next()``, if a chunk above ``max_memory`` changes a column's type within its microbatch, after the records of the earlier chunks were yielded; ``max_memory=None`` avoids it.

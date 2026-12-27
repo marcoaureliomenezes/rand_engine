@@ -78,9 +78,11 @@ def stream(rows: int, min_throughput, max_throughput) -> tuple[float | None, flo
   """
   Return the ``(low, high)`` rates of a stream of ``rows`` rows per microbatch, both ``None`` without a rate.
 
-  One bound alone sets both. Raises ``RandEngineError`` unless the rates are positive real numbers with
+  One bound alone sets both. Raises ``RandEngineError`` for a size of 0, whose stream would never yield, and unless the rates are positive real numbers with
   ``low <= high`` and the platform can sleep a pause of ``rows / low`` seconds.
   """
+  if not rows:
+    raise RandEngineError("stream_dict needs a size of at least 1, got 0", fix="call .size(n) with n of 1 or more")
   low = max_throughput if min_throughput is None else min_throughput
   high = min_throughput if max_throughput is None else max_throughput
   if low is None:
