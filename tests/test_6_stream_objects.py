@@ -516,3 +516,19 @@ def test_stream_dict_of_a_transformer_that_drops_every_column_yields_the_timesta
   records = list(islice(generator.stream_dict(), 3))
 
   assert [list(record) for record in records] == [["timestamp_created"]] * 3
+
+
+@pytest.mark.parametrize("size", [5, 500])
+@pytest.mark.parametrize("kind", ["list", "large_list", "fixed_size_list"])
+def test_stream_dict_gives_a_list_column_with_a_null_as_lists_and_none(kind, size):
+  import json
+  import pyarrow as pa
+  dtype = {"list": pa.list_(pa.int64()), "large_list": pa.large_list(pa.int64()), "fixed_size_list": pa.list_(pa.int64(), 1)}[kind]
+  column = lambda df: pd.arrays.ArrowExtensionArray(pa.array(([[1], None, [2]] * size)[:size], dtype))
+  stream = _stream_for_frame(lambda df: df.assign(tags=column(df)), size=size)
+
+  values = [record["tags"] for record in islice(stream, 3)]
+
+  assert values == [[1], None, [2]]
+  assert [type(value) for value in values] == [list, type(None), list]
+  assert json.dumps(values) == "[[1], null, [2]]"
