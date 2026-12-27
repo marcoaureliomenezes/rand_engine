@@ -2,7 +2,10 @@
 
 import ast
 import json
+import os
 import random
+import subprocess
+import sys
 import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
@@ -862,3 +865,28 @@ def test_check_answers_a_value_it_cannot_judge_with_a_record(engine, column, rec
     if engine == "spark":
         pyspark_or_skip()
     assert [(r["path"], r["code"]) for r in check({"c": column}, engine)] == records
+
+
+CHILD = """
+import numpy as np
+from rand_engine import DataGenerator, SpecValidationError
+D, T = np.datetime64("2024-01-01"), np.True_
+try:
+    print("rows", len(DataGenerator({"c": %s}, seed=1).size(3).get_df()))
+except SpecValidationError as error:
+    print([(r["code"], r["path"]) for r in error.errors])
+"""
+
+
+@pytest.mark.parametrize("column, printed", [
+    ('{"method": "choice_map", "map": {"a": [D, T]}, "cols": ["k", "v"]}', "rows 3"),
+    ('{"method": "weighted_choice_map", "map": {"a": [[D, 1], [T, 1]]}, "cols": ["k", "v"]}', "rows 3"),
+    ('{"method": "choice_levels", "map": {"a": [[D, np.int64(1)]]}, "cols": ["k", "v"]}', "rows 3"),
+    ('{"method": "choice", "values": [D, T], "cols": ["v"]}', "[('out_of_domain', 'c.values')]"),
+    ('{"method": "weighted_choice", "weights": {D: 1, T: 1}, "cols": ["v"]}', "rows 3"),
+], ids=["choice_map", "weighted_choice_map", "choice_levels", "choice", "weighted_choice"])
+def test_a_spec_with_cols_leaves_the_process_alive(column, printed):
+    root = Path(__file__).resolve().parents[1]
+    child = subprocess.run([sys.executable, "-c", CHILD % column], cwd=root, capture_output=True, text=True, timeout=60,
+                           env={**os.environ, "PYTHONPATH": str(root), "PYTHONDONTWRITEBYTECODE": "1"})
+    assert (child.returncode, child.stdout.strip()) == (0, printed)
