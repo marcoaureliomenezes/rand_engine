@@ -184,21 +184,28 @@ class DataGenerator:
       raise SpecValidationError(records)
 
 
+  @staticmethod
+  def _refuse_repeated(names) -> None:
+    """Raise ``RandEngineError`` for the first name that ``names`` holds twice."""
+    names = pd.Index(list(names), dtype=object)
+    if names.has_duplicates:
+      raise RandEngineError(f"two columns are named '{names[names.duplicated()][0]}'; a file or a record holds each name once", fix="rename or drop one of them")
+
+
   def _file_seam(self) -> tuple[Callable[..., pa.Schema], Callable[[int, int], pd.DataFrame], Callable[[], float]]:
     """Evaluate the spec once; return its catalog schema, a batch factory and a bytes-per-row sample over that mapping."""
     evaluated_spec = self.__evaluate_spec()
     rand_generator = RandGenerator(evaluated_spec)
 
-    def batch(size: int, offset: int = 0, sink: bool = True) -> pd.DataFrame:
+    def batch(size: int, offset: int = 0, shown: Callable | None = str) -> pd.DataFrame:
       frame = rand_generator.generate_first_level(size=size, streams=self._streams, key_seed=self._key_seed, offset=offset)
       frame = rand_generator.apply_embedded_transformers(frame)
       frame = rand_generator.apply_global_transformers(frame, self._transformers)
       if not isinstance(frame, pd.DataFrame) or len(frame.index) != size:
         actual = len(frame.index) if isinstance(frame, pd.DataFrame) else "non-DataFrame"
         raise RandEngineError(f"global transformers must preserve row count {size}; got {actual}", fix="return a DataFrame of the rows the transformer receives")
-      if sink and frame.columns.has_duplicates:
-        name = frame.columns[frame.columns.duplicated()][0]
-        raise RandEngineError(f"two columns are named '{name}'; a file or a record holds each name once", fix="rename or drop one of them in the transformer")
+      if shown:
+        self._refuse_repeated(map(shown, frame.columns))
       return rand_generator.apply_modifiers(frame, self._streams)
 
     def row_bytes() -> float:
@@ -283,6 +290,8 @@ class DataGenerator:
     """Return the spec's declared columns as a schema; `exact` (an empty file) refuses when transformers can change it."""
     if exact and (self._transformers or any(config.get("apply") for config in evaluated_spec.values())):
       raise RandEngineError("empty output schema is indeterminate when transformers are configured")
+    if exact:  # no frame reaches the writer
+      self._refuse_repeated(str(name) for key, config in evaluated_spec.items() for name in config.get("cols", [key]))
     fields = []
     try:
       for spec_name, config in evaluated_spec.items():
@@ -330,7 +339,7 @@ class DataGenerator:
       text = lambda count: f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{round(count / 1e6)} MB" if count >= 1e6 else f"{round(count / 1e3)} KB"
       fix = "generate fewer rows, pass a larger max_memory or None, or use write.save(), which generates in chunks"
       raise RandEngineError(f"get_df of {size:,} rows needs about {text(need)}, above max_memory {text(budget)}; {fix}", fix=fix)
-    return batch(size, 0, sink=False)  # a DataFrame may repeat a name
+    return batch(size, 0, shown=None)  # a DataFrame may repeat a name
 
 
   def plan(self, format: str = "parquet", max_memory: int | str | None = ...) -> dict:
@@ -425,7 +434,7 @@ class DataGenerator:
       _, batch, row_bytes = self._file_seam()
       step, check = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1), chunk_check()
       for start in range(0, size, step):
-        df_data_microbatch = check(batch(min(step, size - start), offset + start))
+        df_data_microbatch = check(batch(min(step, size - start), offset + start, shown=lambda name: name))  # a record's keys, not text
         frame = _native_as_text(df_data_microbatch)
         # The handler's null mask turns an Arrow list or struct into NumPy arrays: it gets Python values, on a copy of the transformer's frame.
         nested = [index for index, dtype in enumerate(frame.dtypes) if isinstance(dtype, pd.ArrowDtype) and pa.types.is_nested(dtype.pyarrow_dtype)]
