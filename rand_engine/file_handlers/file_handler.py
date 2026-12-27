@@ -273,10 +273,11 @@ class _Session:
     return self
 
   def __exit__(self, exc_type, _exc, _tb):
-    if exc_type is None:
-      self.close()
-    else:
-      self._release()
+    try:
+      if exc_type is None:
+        self.close()
+    finally:
+      self._release()  # a close that raises leaves no file open
 
 
 class _TextSession(_Session):
@@ -406,15 +407,15 @@ class _ParquetFile(_Session):
     if self._compression is not None and not pa.Codec.is_available(self._compression):
       raise RandEngineError(f"parquet compression '{self._compression}' is not available", fix="pass a compression this PyArrow build has, such as 'snappy'")
     self._physical_schema = expected_schema
-    self._writer = None
+    self._source = self._sink = self._writer = None
 
   def _open(self, table: pa.Table | None = None):
     if self._writer is not None:
       return
-    source = None
     if self._append_from is not None:
       with _reading(self._append_from):
-        source = pq.ParquetFile(self._append_from)
+        self._source = pq.ParquetFile(self._append_from)
+    source = self._source
     source_schema = _logical_schema(source.schema_arrow) if source is not None else None
     candidate = self._schema or source_schema
     if candidate is None:
@@ -429,7 +430,8 @@ class _ParquetFile(_Session):
     self._schema = candidate
     self._physical_schema = physical
     with converting():
-      self._writer = creating(pq.ParquetWriter, self._path, physical, compression=self._compression)
+      self._sink = creating(pa.OSFile, self._path, "wb")  # the writer leaves a file open when it refuses the schema of a path
+      self._writer = pq.ParquetWriter(self._sink, physical, compression=self._compression)
     if source is not None:
       for row_group in range(source.metadata.num_row_groups):
         with _reading(self._append_from):
@@ -437,9 +439,9 @@ class _ParquetFile(_Session):
         self._writer.write_table(group)
 
   def _release(self):
-    if self._writer is not None:
-      self._writer.close()
-      self._writer = None
+    for handle in (self._writer, self._sink, self._source):
+      if handle is not None:
+        handle.close()
     self._closed = True
 
   def write(
