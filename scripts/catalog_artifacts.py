@@ -8,6 +8,7 @@ import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from pprint import pformat
 from types import ModuleType
 from typing import Any
 
@@ -183,31 +184,39 @@ def grammar() -> str:
   return "\n".join([*lines, "column keys: method, " + ", ".join(p.name for p in COLUMN_PARAMS) + ", apply"]) + "\n"
 
 
-def _sample(method) -> str:
-  """Three values of the method's example column at seed 42, one JSON value per row (a list when it fills several columns)."""
+def _example(name: str, method) -> tuple[str, str]:
+  """The Python that builds three rows of the method's example at seed 42, in a column named after the method,
+  and the values it gives, one JSON value per row (a list when the method fills several columns)."""
   from rand_engine import DataGenerator
 
-  spec = {"c": dict(method.example)}
+  spec = {name: dict(method.example)}
   if "references" in method.example:
-    parent, rows = EXAMPLE_PARENTS[method.example["references"]]
     table, column = method.example["references"].split(".")
-    tables = {table: {"rows": rows, "columns": {column: dict(parent)}}, "child": {"rows": 3, "columns": spec}}
-    generator = DataGenerator.from_dataset({"tables": tables}, "child", seed=42)
+    parent, rows = EXAMPLE_PARENTS[method.example["references"]]
+    dataset = {"tables": {table: {"rows": rows, "columns": {column: dict(parent)}}, "child": {"rows": 3, "columns": spec}}}
+    name_, value = "dataset", dataset
+    call = 'DataGenerator.from_dataset(dataset, "child", seed=42).get_df()'
   else:
-    generator = DataGenerator(spec, seed=42).size(3)
-  rows = [row if len(row) > 1 else row[0] for row in generator.get_df().values.tolist()]
-  return ", ".join(f"`{json.dumps(v, default=str, ensure_ascii=False)}`" for v in rows)
+    name_, value = "spec", spec
+    call = "DataGenerator(spec, seed=42).size(3).get_df()"
+  text = pformat(value, width=80, sort_dicts=False).replace("\n", "\n" + " " * len(f"{name_} = "))
+  setup = f"{name_} = {text}"
+  scope = {"DataGenerator": DataGenerator}
+  exec(setup, scope)
+  values = [row if len(row) > 1 else row[0] for row in eval(call, scope).values.tolist()]
+  return (f"from rand_engine import DataGenerator\n\n{setup}\n{call}",
+          ", ".join(f"`{json.dumps(v, default=str, ensure_ascii=False)}`" for v in values))
 
 
 def reference() -> str:
-  """One section per method: summary, parameters, column fields, Spark support, its example and three sample values."""
+  """One section per method: summary, parameters, column fields, Spark support, a runnable example and its three values."""
   sections = []
   for name, method in METHOD_CATALOG.items():
     required, optional = _cells(method)
     fields = "- Column field: `cols`\n" if method.cols_required else ""
+    code, values = _example(name, method)
     sections.append(f"## `{name}`\n\n{method.summary}\n\n- Required: {required}\n- Optional: {optional}\n{fields}"
-                    f"- Spark: {_spark(method)}\n\n```json\n{json.dumps(method.example, ensure_ascii=False)}\n```\n\n"
-                    f"Three values with seed 42: {_sample(method)}\n")
+                    f"- Spark: {_spark(method)}\n\n```python\n{code}\n```\n\nIts three values: {values}\n")
   return "\n".join(sections)
 
 
