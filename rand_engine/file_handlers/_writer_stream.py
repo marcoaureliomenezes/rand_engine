@@ -125,7 +125,7 @@ class FileStreamWriter(FileWriter):
     while True:
       self.__write_pass(next(file_gen), size, offset, write_options)
       while replaced:
-        replaced.pop().unlink()
+        replaced.pop().unlink(missing_ok=True)
       time.sleep(self._freq)
       if time.monotonic() - start_time > timeout: break
       offset += size
