@@ -252,6 +252,27 @@ def test_agents_own_stream_dict_consumed_by_a_library_passes(check, tmp_path, co
     assert provenance(check, tmp_path, OWN_STREAM + consume) is None
 
 
+# The file seam of rand-engine 0.8.1: its schema factory is wrapped in a cache.
+CACHED_SEAM = """
+import functools
+from rand_engine import DataGenerator
+uncached_seam = DataGenerator._file_seam
+def cached(self):
+    schema, *rest = uncached_seam(self)
+    return (functools.cache(schema), *rest)
+DataGenerator._file_seam = cached
+"""
+
+
+def test_a_schema_factory_wrapped_in_a_cache_is_recorded(check, tmp_path, monkeypatch):
+    monkeypatch.setattr(check, "SHIM", CACHED_SEAM + check.SHIM)
+
+    failure, generations = rerun(check, tmp_path, SEEDED)
+
+    assert failure is None
+    assert [(g["entry"], g["agent"]) for g in generations] == [("get_df", True)]
+
+
 def test_dangling_link_beside_a_save_destination_does_not_crash_the_rerun(check, tmp_path):
     (tmp_path / "latest.csv").symlink_to("out.csv")
     body = f"from rand_engine import DataGenerator\nDataGenerator({SPEC}, seed=1).size(10).write.format('csv').save('out.csv')\n"
