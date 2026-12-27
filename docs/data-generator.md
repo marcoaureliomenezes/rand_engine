@@ -318,7 +318,7 @@ assert set(plan) == {"rows", "row_bytes", "chunk_rows", "chunks", "peak_bytes"}
 `chunk_rows`, `chunks` and `peak_bytes` (the estimated peak of one chunk). `format` is `"get_df"`,
 `"parquet"` (the default), `"csv"`, `"json"`, `"sqlite"` or `"stream_dict"`.
 
-Above the budget, `get_df` raises `RandEngineError`: lower `size`, raise the budget, pass `None`, or
+Above the budget, `get_df` raises `RandEngineError`: generate fewer rows, raise the budget, pass `None`, or
 use `write`. `write`, `writeStream` and `stream_dict` instead
 [cut the output into chunks](writing-files.md#memory-budget-and-chunks). A `get_df` call, file or
 microbatch of 100,000 rows or fewer is never refused or cut.
