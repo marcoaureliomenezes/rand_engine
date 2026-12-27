@@ -401,7 +401,7 @@ class DataGenerator:
     Raises
     ------
     RandEngineError
-        On the first ``next()``, if ``size`` is unset, or is not a non-negative integer (a callable's return value is judged),
+        On the first ``next()``, if ``size`` is unset, 0 or not a non-negative integer (a callable's return value is judged),
         or if a given rate is not a positive real number (a bool, a ``Decimal`` or NaN is not one), ``min_throughput``
         exceeds ``max_throughput``, or a pause of ``size`` / ``min_throughput`` seconds is longer than the platform can sleep.
         On a later ``next()``, if a chunk above ``max_memory`` changes a column's type within its microbatch, after the records of the earlier chunks were yielded; ``max_memory=None`` avoids it.
@@ -423,13 +423,22 @@ class DataGenerator:
       step, check = max(chunk_rows(size, row_bytes, "stream_dict", self._max_memory), 1), chunk_check()
       for start in range(0, size, step):
         df_data_microbatch = check(batch(min(step, size - start), offset + start))
-        df_data_parsed = StreamHandler.convert_dt_to_str(_native_as_text(df_data_microbatch))
+        frame = _native_as_text(df_data_microbatch)
+        # The handler's null mask turns an Arrow list or struct into NumPy arrays: it gets Python values, on a copy of the transformer's frame.
+        nested = [index for index, dtype in enumerate(frame.dtypes) if isinstance(dtype, pd.ArrowDtype) and pa.types.is_nested(dtype.pyarrow_dtype)]
+        if nested:
+          frame = frame.copy(deep=False)
+          for index in nested:
+            values = frame.iloc[:, index].array.__arrow_array__().to_pylist()
+            frame.isetitem(index, pd.Series(values, index=frame.index, dtype=object))
+        df_data_parsed = StreamHandler.convert_dt_to_str(frame)
         # ``to_dict`` reads Arrow text one value at a time, an object column at once. Only text: a list would become an array.
         if len(df_data_parsed) >= TEXT_CAST_ROWS:
           for index, dtype in enumerate(df_data_parsed.dtypes):
             if isinstance(dtype, pd.StringDtype) or dtype in ARROW_TEXT:
               df_data_parsed.isetitem(index, df_data_parsed.iloc[:, index].astype(object))
-        list_of_records = df_data_parsed.to_dict('records')
+        # pandas 2.2 gives no record for a frame with rows and no columns.
+        list_of_records = df_data_parsed.to_dict('records') if df_data_parsed.shape[1] else [{} for _ in range(len(df_data_parsed))]
         for record in list_of_records:
           record["timestamp_created"] = round(time.time(), 3)
           yield record
