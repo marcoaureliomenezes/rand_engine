@@ -21,7 +21,7 @@ def parse_max_memory(value: int | str | None) -> int | None:
   size = value
   if isinstance(value, str) and (text := re.fullmatch(r"(\d{1,18})(KB|MB|GB)", value)):
     size = int(text[1]) * _UNITS[text[2]]
-  if isinstance(size, int) and not isinstance(size, bool) and size > 0:
+  if isinstance(size, int) and not isinstance(size, bool) and 0 < size < 2**63:
     return size
   raise RandEngineError(
     f"max_memory must be None, a positive number of bytes or a text like '512MB' or '2GB', got {value!r}",

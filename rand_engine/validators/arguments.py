@@ -1,24 +1,42 @@
 """Judges of the arguments of public calls: each returns the value the caller uses, or raises ``RandEngineError`` with a ``fix``."""
 import numbers
 import os
-from pathlib import PurePath
 from threading import TIMEOUT_MAX
+
+import numpy as np
 
 from rand_engine.validators.exceptions import RandEngineError
 
 
 def _real(value) -> bool:
-  return isinstance(value, numbers.Real) and not isinstance(value, bool)
+  # NumPy registers timedelta64 as an integer.
+  return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.timedelta64))
+
+
+def _whole(value) -> bool:
+  return _real(value) and isinstance(value, numbers.Integral)
+
+
+def is_text(value, errors: str = "strict") -> bool:
+  """Return whether ``value`` is a non-empty ``str`` without NUL that UTF-8 encodes under ``errors``."""
+  if not isinstance(value, str) or not value or "\x00" in value:
+    return False
+  try:
+    value.encode("utf-8", errors)
+  except UnicodeEncodeError:
+    return False
+  return True
 
 
 def is_seconds(value, longest: float) -> bool:
   """Return whether ``value`` is a number of seconds from 0 to ``longest``; a bool or NaN is not."""
-  return _real(value) and 0 <= value <= longest
+  # A NumPy float16 would overflow against a large `longest`.
+  return _real(value) and 0 <= (value.item() if isinstance(value, np.number) else value) <= longest
 
 
 def seed(value):
   """Return ``value``, ``None`` or a non-negative integer (NumPy integers included, a bool excluded)."""
-  if value is not None and (isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 0):
+  if value is not None and not (_whole(value) and value >= 0):
     raise RandEngineError(f"seed must be None or a non-negative integer, got {value!r}", fix="pass None or a whole number from 0")
   return value
 
@@ -30,7 +48,7 @@ def size(value) -> int:
   Parameters
   ----------
   value : int, callable or None
-      A non-negative integer, or a callable returning one; ``None`` means unset.
+      A non-negative integer below ``2**63``, or a callable returning one; ``None`` means unset.
 
   Returns
   -------
@@ -40,24 +58,32 @@ def size(value) -> int:
   Raises
   ------
   RandEngineError
-      If the size is unset, or is not a non-negative integer (a callable's return value is judged).
+      If the size is unset, or is not a non-negative integer below ``2**63`` (a callable's return value is judged).
   """
   fix = "call .size(n) with a non-negative integer or a callable returning one"
   if value is None:
     raise RandEngineError("No size set: call .size(n) with an int or a callable returning one.", fix=fix)
   rows = value() if callable(value) else value
-  if isinstance(rows, bool) or not isinstance(rows, numbers.Integral) or rows < 0:
+  if not (_whole(rows) and 0 <= rows < 2**63):
     raise RandEngineError(f"size must be a non-negative integer, got {rows!r}", fix=fix)
   return rows
 
 
 def path(value) -> str:
-  """Return ``value``, a non-empty ``str`` or ``pathlib`` path without a NUL character, as ``str``."""
-  if isinstance(value, (str, PurePath)):
+  """Return the ``str`` of ``value``, a non-empty text without NUL or an ``os.PathLike`` of one."""
+  if isinstance(value, (str, os.PathLike)):
     text = os.fspath(value)
-    if text and "\x00" not in text:
+    # surrogateescape: a file name the system could not decode stays legal.
+    if is_text(text, "surrogateescape"):
       return text
-  raise RandEngineError(f"path must be a non-empty text or pathlib.Path without NUL, got {value!r}", fix="pass the path as a text or a pathlib.Path")
+  raise RandEngineError(f"path must be a non-empty text or os.PathLike of text without NUL, got {value!r}", fix="pass the path as a text or a pathlib.Path")
+
+
+def file_path(value: str) -> str:
+  """Return the path ``value`` when it names a file: ``"."``, ``".."`` and a trailing separator do not."""
+  if os.path.basename(value) in ("", ".", ".."):
+    raise RandEngineError(f"path must name a file, got {value!r}", fix="end the path with a file name")
+  return value
 
 
 def transformers(value):

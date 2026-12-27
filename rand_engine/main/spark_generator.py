@@ -165,7 +165,7 @@ class SparkGenerator:
     >>> gen = SparkGenerator(spark, F, spec).size(100)  # doctest: +SKIP
     """
     if self._from_dataset:
-      raise RandEngineError("size() is refused on a from_dataset generator: the dataset's rows decide the row count")
+      raise RandEngineError("size() is refused on a from_dataset generator: the dataset's rows decide the row count", fix="remove the size() call, or change the table's rows in the dataset")
     self._size = size
     return self
 
