@@ -2,6 +2,7 @@
 
 import ast
 import json
+import random
 import zlib
 from unittest.mock import ANY
 from datetime import date, datetime
@@ -15,7 +16,7 @@ import pandas as pd
 import pytest
 
 from rand_engine import DataGenerator, SparkGenerator
-from rand_engine.validators.catalog import METHOD_CATALOG
+from rand_engine.validators.catalog import COLUMN_PARAMS, METHOD_CATALOG
 from rand_engine.validators.dataset import check_dataset
 from rand_engine.validators.exceptions import SpecValidationError
 from rand_engine.validators.spec_validator import CHECKS, CODES, check
@@ -689,7 +690,6 @@ SCHEMA = jsonschema.Draft202012Validator(json.loads(
     {"method": "choice_map", "map": {}, "cols": ["k", "v"]},
     {"method": "weighted_choice_map", "map": {}, "cols": ["k", "v"]},
     {"method": "choice_levels", "map": {}, "cols": ["k", "v"]},
-    {"method": "compose", "pattern": "x", "slot": "x", "parts": []},
     {"method": "pk", "step": 0},
     {"method": "constant", "value": [1]},
     {"method": "constant", "value": {"a": 1}},
@@ -729,3 +729,86 @@ def test_the_method_pages_show_python_values():
 def test_the_end_of_a_date_range_is_not_drawn():
     spec = {"d": {"method": "date", "start": "2024-01-01", "end": "2024-01-02"}}
     assert DataGenerator(spec, seed=1).size(1000).get_df()["d"].astype(str).unique().tolist() == ["2024-01-01"]
+
+
+@pytest.mark.parametrize("values, fix", [
+    (["a", 1], "write every value as one type"),
+    (["a", "b", None], "write every value as one type, and get missing values from null_rate, not None"),
+    ([1, 2.5, None], "write every value as one type, and get missing values from null_rate, not None"),
+])
+def test_a_mixed_pool_names_the_change_that_repairs_it(values, fix):
+    (record,) = check({"c": {"method": "choice", "values": values}}, "numpy")
+    assert (record["code"], record["path"], record["fix"]) == ("out_of_domain", "c.values", fix)
+
+
+def test_a_compose_without_slots_or_parts_is_accepted_by_the_library_and_the_schema():
+    spec = {"c": {"method": "compose", "pattern": "abc", "slot": "x", "parts": []}}
+    assert check(spec, "numpy") == [] and SCHEMA.is_valid(spec)
+
+
+def as_document(case):
+    """The case as the JSON document the schema reads, a dataset when it needs parent tables; None when JSON cannot hold it."""
+    try:
+        return json.loads(json.dumps(dataset_of(case) if case["parents"] else case["spec"]))
+    except TypeError:
+        return None
+
+
+def accepted(document):
+    return (check_dataset(document, "numpy") if "tables" in document else check(document, "numpy")) == []
+
+
+def test_the_schema_accepts_every_right_corpus_row_the_library_accepts():
+    documents = [d for d in map(as_document, RIGHT) if d is not None and accepted(d)]
+    assert len(documents) >= 100
+    assert [d for d in documents if not SCHEMA.is_valid(d)] == []
+
+
+DATES = ["1969-12-31", "1970-01-01", "2024-01-01", "2024-01-02", "01/02/2024", ""]
+POOLS = [[], ["a"], ["a", "b"], [1, 2], [1.5], [True, False], [None], [None, None], [""], [0]]
+WEIGHTS = [{}, {"a": 1}, {"a": 0, "b": 2.5}, {"": 1}]
+MAPS = [{}, {"a": ["b"]}, {"a": ["b"], "c": ["d", "e"]}, {"a": [["b", 1], ["c", 0]]}, {"a": [["b"], ["c", "d"]]}]
+PARTS = [[], [{"method": "digit_string", "length": 1}], [{"method": "choice", "values": ["a"]}, {"method": "integer", "min": 0, "max": 0}]]
+BY_NAME = {
+    "values": POOLS, "weights": WEIGHTS, "map": MAPS, "parts": PARTS, "value": [None, True, 0, -1.5, "", "x", [], {}],
+    "start": DATES, "end": DATES, "date_format": ["%Y-%m-%d", "%d/%m/%Y", "%Y", "abc", ""], "pattern": ["", "abc", "x", "x-x"],
+    "slot": ["x", "#"], "format": ["C-{}", "{:08d}"], "references": ["customers.id"],
+    "born_before": [{"parent_start": 0, "parent_rate": 1, "child_start": 0, "child_rate": 2}],
+    "cols": [["k"], ["k", "v"], ["k", "v", "w"]], "anomaly_values": [[], [99], ["x"], [None]],
+}
+
+
+def draw(rng, param):
+    """One value for a catalog parameter: its enum, its bounds and their neighbours, or the named samples."""
+    if param.enum:
+        return rng.choice(param.enum)
+    if param.name in BY_NAME and not (param.name == "start" and param.type is int):
+        return rng.choice(BY_NAME[param.name])
+    edges = [b + d for b in (param.min, param.max, param.gt) if b is not None for d in (-1, 0, 1)]
+    return rng.choice([*edges, -1, 0, 1, 2, 7, 100, *([] if param.type is int else [0.5, 2.5])])
+
+
+def drawn_documents(count, seed=0):
+    """`count` JSON documents the library accepts for each drawn column, the methods taken in turn."""
+    rng, found, methods = random.Random(seed), [], list(METHOD_CATALOG.items())
+    for attempt in range(count * 200):
+        name, method = methods[attempt % len(methods)]
+        column = {"method": name}
+        for param in (*method.params, *COLUMN_PARAMS):
+            required = param.required or param.name == "cols" and method.cols_required
+            if required or rng.random() < (0.3 if param in COLUMN_PARAMS else 0.6):
+                column[param.name] = draw(rng, param)
+        document = {"tables": {"customers": {"rows": 10, "columns": {"id": {"method": "pk"}}},
+                               "orders": {"rows": 5, "columns": {"c": column}}}} if name == "fk" else {"c": column}
+        if accepted(document) and document not in found:
+            found.append(document)
+            if len(found) == count:
+                break
+    return found
+
+
+def test_the_schema_accepts_every_drawn_spec_the_library_accepts():
+    documents = drawn_documents(200)
+    columns = [d["tables"]["orders"]["columns"]["c"] if "tables" in d else d["c"] for d in documents]
+    assert len(documents) == 200 and {c["method"] for c in columns} == set(METHOD_CATALOG)
+    assert [d for d in documents if not SCHEMA.is_valid(d)] == []
