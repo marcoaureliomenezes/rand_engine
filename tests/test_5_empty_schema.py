@@ -1,3 +1,4 @@
+import uuid
 import json
 from datetime import datetime, timezone
 
@@ -493,3 +494,23 @@ def test_transformer_added_column_null_then_values_preserves_destination(tmp_pat
     )
 
     assert (type(error), path.read_bytes() == before) == (RandEngineError, True)
+
+
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
+def test_an_empty_save_after_apply_is_refused_with_a_fix_that_works(tmp_path, format_type):
+    column = {"method": "integer", "min": 0, "max": 9}
+    spec = {"c": {**column, "apply": [str]}}
+    with pytest.raises(RandEngineError) as error:
+        DataGenerator(spec, seed=1).size(0).write.format(format_type).save(str(tmp_path / "out"))
+    assert error.value.fix == "set size to 1 or more, or remove apply and transformers()"
+    DataGenerator(spec, seed=1).size(1).write.format(format_type).save(str(tmp_path / "one"))
+    DataGenerator({"c": column}, seed=1).size(0).write.format(format_type).save(str(tmp_path / "none"))
+
+
+@pytest.mark.parametrize("value", [2**70, uuid.UUID(int=1), 1j], ids=["beyond-int64", "uuid", "complex"])
+@pytest.mark.parametrize("format_type", ["csv", "json", "parquet"])
+def test_an_empty_save_of_untypable_values_is_refused_with_a_fix_that_works(tmp_path, format_type, value):
+    with pytest.raises(RandEngineError) as error:
+        DataGenerator({"c": {"method": "choice", "values": [value]}}).size(0).write.format(format_type).save(str(tmp_path / "out"))
+    assert error.value.fix == "give column 'c' values that are numbers or UTF-8 text"
+    DataGenerator({"c": {"method": "choice", "values": [str(value)]}}).size(0).write.format(format_type).save(str(tmp_path / "out"))
