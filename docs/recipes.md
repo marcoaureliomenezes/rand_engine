@@ -1,5 +1,5 @@
 ---
-description: Runnable recipes for Faker pools, specs from an Arrow schema, ready-made spec factories, a Kafka-style record stream, a Parquet lake and related tables.
+description: Runnable recipes for Faker pools, specs from an Arrow schema, spec factories, a record stream, a Parquet lake, related tables, S3 and a database.
 ---
 # Recipes
 
@@ -169,4 +169,60 @@ items = DataGenerator.from_dataset(dataset, "items", seed=1).get_df()
 
 assert orders.merge(customers, on="customer_id").shape[0] == 2_000
 assert items.merge(orders, on="order_id").shape[0] == 3_000
+```
+
+## S3 or other object storage
+
+Write the Parquet file in memory, then hand the bytes to your own S3 client. `upload` takes any object with a
+`put_object` method, such as a `boto3` S3 client. rand-engine does not install one. Here a small class stands in
+for it:
+
+```python
+from io import BytesIO
+
+
+def upload(client, bucket, key, spec, rows):
+    buffer = BytesIO()
+    DataGenerator(spec, seed=1).size(rows).get_df().to_parquet(buffer)
+    client.put_object(Bucket=bucket, Key=key, Body=buffer.getvalue())
+
+
+class RecordingClient:
+    def put_object(self, **request):
+        self.request = request
+
+
+client = RecordingClient()
+upload(client, "my-bucket", "sales/part-1.parquet",
+       {"sale_id": {"method": "pk", "start": 1}, "amount": {"method": "float", "min": 1, "max": 500}}, 1_000)
+assert len(pd.read_parquet(BytesIO(client.request["Body"]))) == 1_000
+```
+
+## A database
+
+Python's own `sqlite3` is enough. Load a whole frame with `to_sql`, or insert records one by one from
+`stream_dict`:
+
+```python
+import sqlite3
+from itertools import islice
+
+db = sqlite3.connect("shop.db")
+
+orders = DataGenerator({
+    "order_id": {"method": "pk", "start": 1},
+    "amount": {"method": "float", "min": 5, "max": 200},
+}, seed=1).size(1_000).get_df()
+orders.to_sql("orders", db, index=False)
+assert db.execute("select count(*) from orders").fetchone()[0] == 1_000
+
+events = DataGenerator({
+    "event_id": {"method": "pk", "start": 1},
+    "kind": {"method": "choice", "values": ["click", "view"]},
+}, seed=1).size(10)
+db.execute("create table events (event_id integer, kind text)")
+db.executemany("insert into events values (:event_id, :kind)", islice(events.stream_dict(), 25))
+db.commit()
+assert db.execute("select count(*) from events").fetchone()[0] == 25
+db.close()
 ```

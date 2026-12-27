@@ -22,12 +22,16 @@ nav:
       - Writing files: writing-files.md
       - Constraints: keys.md
       - Recipes: recipes.md
+      - Gallery: gallery.md
   - Reference:
       - Main API: reference.md
+      - Methods: methods.md
       - Returned writers: writing-files.md
       - Errors: errors.md
   - Explanation: explanation.md
   - Benchmarks: BENCHMARKS.md
+  - Changelog: changelog.md
+  - Roadmap: roadmap.md
   - Contributing: https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md
   - Security: https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md
 

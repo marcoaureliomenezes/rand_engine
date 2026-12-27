@@ -13,6 +13,9 @@
 - [Errors](https://marcoaureliomenezes.github.io/rand_engine/errors/): validation, generation and writer error classes with catch examples
 - [Keys](https://marcoaureliomenezes.github.io/rand_engine/keys/): `pk` and `fk` columns of a `from_dataset` dataset
 - [Reference](https://marcoaureliomenezes.github.io/rand_engine/reference/): the public API, one canonical entry per object
+- [Methods](https://marcoaureliomenezes.github.io/rand_engine/methods/): each method with its parameters, Spark support, an example and sample values
+- [Gallery](https://marcoaureliomenezes.github.io/rand_engine/gallery/): four full specs with the rows they print
+- [Roadmap](https://marcoaureliomenezes.github.io/rand_engine/roadmap/): ideas for after 1.0, with no dates
 - [Explanation](https://marcoaureliomenezes.github.io/rand_engine/explanation/): the RandSpec model and the NumPy core
 - [Why rand-engine](https://marcoaureliomenezes.github.io/rand_engine/why/): when rand-engine fits, and when another tool is the better choice
 - [Contributing](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md): setup, checks and useful issue reports
@@ -28,13 +31,13 @@
 
 ## Recipes
 
-- [Recipes](https://marcoaureliomenezes.github.io/rand_engine/recipes/): Faker pools, Kafka or any queue, parquet lake, related tables
+- [Recipes](https://marcoaureliomenezes.github.io/rand_engine/recipes/): Faker pools, Kafka or any queue, parquet lake, related tables, S3 and a database
 
 ## Agent skill and case files
 
 - [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md): when to use RandSpec and how to write one
 - [Agent context starter](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/agent.md.txt): `rand-engine get-started agent --out PROJECT` writes an opt-in `PROJECT/AGENTS.md` in 0.8.0; review and merge it with existing project instructions
-- CLI `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed N] [--rows N]`: writes the files of a JSON dataset or column map, see [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/)
+- CLI `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed N] [--rows N]`: writes the files of a JSON dataset or column map, see Getting started above
 - [test-data case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/test-data.py.txt): the test-data example, runnable as-is
 - [lake case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/lake.py.txt): pk/fk tables written to a Parquet lake
 - [kafka case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/kafka.py.txt): the Kafka event-stream example

@@ -183,10 +183,39 @@ def grammar() -> str:
   return "\n".join([*lines, "column keys: method, " + ", ".join(p.name for p in COLUMN_PARAMS) + ", apply"]) + "\n"
 
 
+def _sample(method) -> str:
+  """Three values of the method's example column at seed 42, one JSON value per row (a list when it fills several columns)."""
+  from rand_engine import DataGenerator
+
+  spec = {"c": dict(method.example)}
+  if "references" in method.example:
+    parent, rows = EXAMPLE_PARENTS[method.example["references"]]
+    table, column = method.example["references"].split(".")
+    tables = {table: {"rows": rows, "columns": {column: dict(parent)}}, "child": {"rows": 3, "columns": spec}}
+    generator = DataGenerator.from_dataset({"tables": tables}, "child", seed=42)
+  else:
+    generator = DataGenerator(spec, seed=42).size(3)
+  rows = [row if len(row) > 1 else row[0] for row in generator.get_df().values.tolist()]
+  return ", ".join(f"`{json.dumps(v, default=str, ensure_ascii=False)}`" for v in rows)
+
+
+def reference() -> str:
+  """One section per method: summary, parameters, column fields, Spark support, its example and three sample values."""
+  sections = []
+  for name, method in METHOD_CATALOG.items():
+    required, optional = _cells(method)
+    fields = "- Column field: `cols`\n" if method.cols_required else ""
+    sections.append(f"## `{name}`\n\n{method.summary}\n\n- Required: {required}\n- Optional: {optional}\n{fields}"
+                    f"- Spark: {_spark(method)}\n\n```json\n{json.dumps(method.example, ensure_ascii=False)}\n```\n\n"
+                    f"Three values with seed 42: {_sample(method)}\n")
+  return "\n".join(sections)
+
+
 # path -> (function returning the text, marker-block name or None for a file the generator owns whole)
 ARTIFACTS = {"rand_engine/randspec.schema.json": (schema, None), "rand_engine/randspec_types.py": (types, None),
              "docs/data-generator.md": (methods, "methods"), "docs/spark-generator.md": (spark_methods, "spark-methods"),
-             "skills/rand-engine/SKILL.md": (skill_methods, "skill-methods"), "rand_engine/llms.txt": (grammar, "grammar")}
+             "skills/rand-engine/SKILL.md": (skill_methods, "skill-methods"), "rand_engine/llms.txt": (grammar, "grammar"),
+             "docs/methods.md": (reference, "reference")}
 
 
 def expected(path: str, make, block: str | None) -> str | None:
