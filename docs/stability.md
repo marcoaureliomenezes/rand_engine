@@ -16,9 +16,10 @@ You can import each of these from `rand_engine`:
 - `RandEngineError`
 - `SpecValidationError`
 
-Their public methods and arguments stay, and so do those of the writers that `write` and
-`writeStream` return. The [Reference](reference.md) and [Writing files](writing-files.md#returned-writer-reference)
-pages show them.
+Their public methods, arguments and defaults stay, and so do those of the writers that `write` and
+`writeStream` return, writer options included. The [Reference](reference.md) and
+[Writing files](writing-files.md#returned-writer-reference) pages show them, and the
+[writer contract](writing-files.md#writer-contract) lists the writer options.
 
 ## Spec grammar
 
@@ -60,9 +61,9 @@ time by them.
 
 ## Command line
 
-`rand-engine` keeps the commands `list`, `get-started`, `generate` and `benchmark`, their options and
-the starter names. It exits with 0 when it worked, 1 when it refuses your input or a write, and 2 when
-the command line is wrong. The text it prints may change.
+`rand-engine` keeps the commands `list`, `get-started`, `generate` and `benchmark`, their options with
+their defaults, and the starter names. It exits with 0 when it worked, 1 when it refuses your input or
+a write, and 2 when the command line is wrong. The text it prints may change.
 
 ## Errors
 
