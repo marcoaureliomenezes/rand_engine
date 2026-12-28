@@ -3,10 +3,10 @@ from typing import Dict, List, Any
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
-from rand_engine.core._np_core import NPCore, pool_draw
+from rand_engine.core._np_core import NPCore, _alias_draw, native_text, pool_draw
 
 def _as_text(a):
-  if isinstance(a, (pa.Array, pa.ChunkedArray, pa.Scalar)): return a
+  if isinstance(a, (pa.Array, pa.ChunkedArray, pa.Scalar)): return a if isinstance(a, pa.Scalar) else native_text(a)
   a = np.asarray(a)
   if a.dtype.kind in "iu" and a.size and int(a.max()) - int(a.min()) < min(10**6, a.size):
     lo = int(a.min())
@@ -14,8 +14,8 @@ def _as_text(a):
   return pa.array(a.astype(str), pa.string())
 
 
-def _level_columns(rows, size, rng):
-  idx = rng.integers(0, len(rows), size)
+def _level_columns(rows, size, rng, weights=None):
+  idx = rng.integers(0, len(rows), size) if weights is None else _alias_draw(weights, size, rng)
   cols = []
   for pool in zip(*rows):
     if all(isinstance(x, str) for x in pool): cols.append(pool_draw(pool, idx))
@@ -57,37 +57,37 @@ class PyCore:
 
   @classmethod
   def gen_distincts_map_prop(cls, size: int, distincts: Dict[str, List[Any]], *, rng: np.random.Generator) -> list:
-    """Draws (category, value) rows, each value repeated by its weight; returns one column per level."""
-    return _level_columns([
-      (category, value)
-      for category, value_weight_pairs in distincts.items()
-      for value, weight in value_weight_pairs
-      for _ in range(weight)
-    ], size, rng)
+    """Draws (category, value) rows by weight, a zero weight leaving the pool; returns one column per level."""
+    pairs = [((category, value), weight) for category, value_weight_pairs in distincts.items() for value, weight in value_weight_pairs if weight > 0]
+    rows, weights = zip(*pairs)
+    return _level_columns(rows, size, rng, np.array(weights, dtype=float))
 
 
 
 # the NumPy engine's one method map: DataGenerator columns and complex_distincts templates
 METHODS = {
-  "integers": NPCore.gen_ints,
-  "int_zfilled": NPCore.gen_ints_zfilled,
-  "floats": NPCore.gen_floats,
-  "floats_normal": NPCore.gen_floats_normal,
+  "integer": NPCore.gen_ints,
+  "digit_string": NPCore.gen_ints_zfilled,
+  "float": NPCore.gen_floats,
+  "normal": NPCore.gen_floats_normal,
   "exponential": NPCore.gen_exponential,
   "lognormal": NPCore.gen_lognormal,
   "poisson": NPCore.gen_poisson,
   "zipf": NPCore.gen_zipf,
   "constant": NPCore.gen_constant,
-  "distincts": NPCore.gen_distincts,
-  "distincts_prop": NPCore.gen_distincts_prop,
-  "unix_timestamps": NPCore.gen_unix_timestamps,
+  "choice": NPCore.gen_distincts,
+  "weighted_choice": NPCore.gen_distincts_prop,
+  "epoch_seconds": NPCore.gen_unix_timestamps,
   "uuid4": NPCore.gen_uuid4,
-  "booleans": NPCore.gen_booleans,
-  "dates": NPCore.gen_dates,
-  "distincts_map": PyCore.gen_distincts_map,
-  "distincts_multi_map": PyCore.gen_distincts_multi_map,
-  "distincts_map_prop": PyCore.gen_distincts_map_prop,
-  "complex_distincts": PyCore.gen_complex_distincts,
+  "boolean": NPCore.gen_booleans,
+  "date_text": NPCore.gen_dates,
+  "date": NPCore.gen_date,
+  "timestamp": NPCore.gen_timestamp,
+  "decimal": NPCore.gen_decimal,
+  "choice_map": PyCore.gen_distincts_map,
+  "choice_levels": PyCore.gen_distincts_multi_map,
+  "weighted_choice_map": PyCore.gen_distincts_map_prop,
+  "compose": PyCore.gen_complex_distincts,
 }
 
 
@@ -98,26 +98,3 @@ METHODS = {
 #     }
 #     result = DistinctsUtils.handle_distincts_lvl_5(distincts, sep=";")
 #     assert result == ['PF;premium;platinum', 'PF;premium;black, gold', 'PF;standard;simples', 'PJ;premium;platinum', 'PJ;premium;black, gold', 'PJ;standard;simples']
-
-
-if __name__ == "__main__":
-  pass
-
-  # @classmethod
-  # def gen_timestamps(cls, size: int, start: str, end: str, format: str) -> np.ndarray:
-  #   """
-  #   This method generates an array of random timestamps.
-  #   :param size: int: Number of elements to be generated.
-  #   :param start: str: Start date of the generated timestamps.
-  #   :param end: str: End date of the generated timestamps.
-  #   :param format: str: Format of the input dates.
-  #   :return: np.ndarray: Array of random timestamps."""
-  #   date_array = cls.gen_unix_timestamps(size, start, end, format).astype('datetime64[s]')
-  #   return date_array
-  
-  
-  # @classmethod
-  # def gen_datetimes(cls, size: int, start: str, end: str, format_in: str, format_out: str):
-  #   timestamp_array = cls.gen_unix_timestamps(size, start, end, format_in)
-  #   vectorized_func = np.vectorize(lambda x: dt.fromtimestamp(x).strftime(format_out))
-  #   return vectorized_func(timestamp_array)

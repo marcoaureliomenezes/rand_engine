@@ -20,7 +20,7 @@ Operator rulings of 2026-10-11, confirmed 2026-10-24: "Confirmo todas (Recomenda
 
 - North star, for twelve months from 2026-10-24: rand-engine is the fastest Python generator of related synthetic data on a single node, NumPy and Arrow — a declarative spec becomes pk/fk tables, then files and streams.
 - Speed ("velocidade") is rows per microsecond, the mean of a measured run; speed comes first, then resource efficiency.
-- The NumPy single-node engine comes first; `SparkGenerator` gets nothing new.
+- The NumPy single-node engine comes first; `SparkGenerator` gets nothing new beyond the `date`, `timestamp` and `decimal` columns.
 - No new runtime dependency is added.
 - No new method or key lands without a benchmark row at 1M and 10M rows.
 - Benchmarks run only in CI.
@@ -29,10 +29,10 @@ Operator rulings of 2026-10-11, confirmed 2026-10-24: "Confirmo todas (Recomenda
 
 ## Invariants
 
-1. The public import surface is `DataGenerator`, `SparkGenerator` and `RandSpecs`; it changes only through an approved release, under semantic versioning.
+1. The public import surface is `DataGenerator`, `SparkGenerator`, `RandSpecs`, `RandSpec`, `SpecValidationError` and `RandEngineError`; it changes only through an approved release, under semantic versioning.
 2. A RandSpec is user input: the library never mutates or deletes a key of a spec it was given.
 3. A spec that validates generates: a validator accepts only methods and parameters the target engine runs.
-4. Seeded generation is reproducible; any change to seed behaviour revises this contract in an approved SPEC first.
+4. Seeded generation is reproducible. In `DataGenerator`, each column draws from its own streams, derived from the seed and the column's key, so adding, removing or reordering other columns leaves its values unchanged, and for the methods ADR 0004 names its values, nulls and anomalies do not depend on how rows are split into batches. A table of a dataset is seeded from the dataset seed and the table's name, so two tables share no stream. A `pk` value depends on its parameters and the row index only, never on the seed; an `fk` value on its parameters, the referenced `pk` column and its table's rows, the seed, its own table's name, its column name and the row index. Any change to seed behaviour revises this contract in an approved SPEC first.
 5. A writer writes exactly what was asked — row count, format, compression and file count — and tests assert the output read back, not only that a write ran.
 6. Credentials, PyPI or GitHub tokens, API keys and generated local state are never committed; PyPI publishing uses Trusted Publishing (OIDC) only.
 7. Examples, templates, tests, fixtures and evidence use synthetic, sanitized or license-safe data only — never production data or PII.

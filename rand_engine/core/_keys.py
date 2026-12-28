@@ -128,7 +128,7 @@ class Keys:
         return cls._pk_at(indexes, 0, parent_size - 1, **parent.get("kwargs", {}))
       eligible = cls._eligible_parent_counts(indexes, parent_size, born_before)
       if not eligible.all():
-        raise RandEngineError(f"fk column '{column}' has a child with no eligible parent")
+        raise RandEngineError(f"fk column '{column}' has a child with no eligible parent", fix="change born_before so every child has a parent already born")
       idx = np.empty(indexes.size, dtype=np.int64)
       order = np.argsort(eligible, kind="stable")
       sorted_eligible = eligible[order]

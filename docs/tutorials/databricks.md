@@ -1,3 +1,6 @@
+---
+description: Build a 1,000-row users table natively with SparkGenerator, view its schema, and wrap a pandas frame for the distributions Spark refuses.
+---
 # Databricks
 
 For Spark and Databricks users. It teaches `SparkGenerator`, which builds a users table natively in Spark.
@@ -29,7 +32,7 @@ The file is in Databricks notebook source format: its first line is `# Databrick
 
 ## DataGenerator-only features
 
-`SparkGenerator` accepts stateless `pk` and `fk` through the same key definitions as `DataGenerator`; an explicit seed applies to those key columns only. It still refuses the distributions (`exponential`, `lognormal`, `poisson`, `zipf`), `constant`, `null_rate` and `anomaly_rate`. For those, or for a small volume, generate with `DataGenerator` and wrap the pandas frame with `spark.createDataFrame`. The file's last cell does that for 100 rows. A text column's nulls are `pd.NA`, so enable Spark's Arrow option before `createDataFrame`: `spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")`. On a self-managed Spark on Java 17, also start the JVM with `-Dio.netty.tryReflectionSetAccessible=true`.
+`SparkGenerator` gives the same `pk` and `fk` values as `DataGenerator`; a seed applies to those key columns only. It does not support every method or modifier: see the [Spark method table](../spark-generator.md#methods). For the rest, or for a small volume, generate with `DataGenerator` and wrap the pandas frame with `spark.createDataFrame`. The file's last cell does that for 100 rows. A text column's nulls are `pd.NA`, so enable Spark's Arrow option before `createDataFrame`: `spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")`.
 
 ## What it shows
 
@@ -40,5 +43,5 @@ The file is in Databricks notebook source format: its first line is `# Databrick
 
 ## Next steps
 
-- [Spark generator](../2_SPARK_GENERATOR.md): the methods `SparkGenerator` supports and the refusals it raises.
+- [Spark generator](../spark-generator.md): the methods `SparkGenerator` supports and the refusals it raises.
 - [Reference](../reference.md): the `SparkGenerator` API.

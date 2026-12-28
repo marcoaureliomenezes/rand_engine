@@ -4,12 +4,14 @@ Unit tests for PyCore methods.
 Tests the Python-based generation methods in rand_engine/core/_py_core.py.
 These methods handle complex distinct value generation patterns.
 """
+import tracemalloc
 import pytest
 import numpy as np
 import pyarrow as pa
 from rand_engine.core._py_core import PyCore
 from rand_engine.core._np_core import NPCore
 from rand_engine.main.data_generator import DataGenerator
+from tests.fixtures.f2_seed_oracle import alias_oracle
 
 RNG = np.random.default_rng(0)
 
@@ -84,9 +86,9 @@ class TestPyCoreComplexDistincts:
         pattern = "x-x-x"
         replacement = "x"
         templates = [
-            {"method": "integers", "kwargs": {"min": 1, "max": 100, "int_type": "int32"}},
-            {"method": "distincts", "kwargs": {"distincts": ["alpha", "beta", "gamma"]}},
-            {"method": "int_zfilled", "kwargs": {"length": 6}}
+            {"method": "integer", "kwargs": {"min": 1, "max": 100, "int_type": "int32"}},
+            {"method": "choice", "kwargs": {"distincts": ["alpha", "beta", "gamma"]}},
+            {"method": "digit_string", "kwargs": {"length": 6}}
         ]
         
         result = PyCore.gen_complex_distincts(rng=RNG, 
@@ -199,6 +201,25 @@ class TestPyCoreDistinctsMultiMap:
         assert set(_levels(result)[0]) <= {"Type1", "Type2"}
 
 
+def test_weighted_map_frequencies_are_within_four_sigma_of_their_shares():
+    distincts = {"A": [("a", 0.1), ("b", 0.3)], "B": [("c", 0.6), (99, 0)]}
+    result = PyCore.gen_distincts_map_prop(10**4, distincts, rng=np.random.default_rng(42))
+    assert result[1].type == pa.string()
+    category, value = _levels(result)
+    assert set(category) == {"A", "B"} and 99 not in set(value)
+    for pair, share in {("A", "a"): 0.1, ("A", "b"): 0.3, ("B", "c"): 0.6}.items():
+        count = sum(1 for row in zip(category, value) if row == pair)
+        assert abs(count - 10**4 * share) <= 4 * (10**4 * share * (1 - share)) ** 0.5
+
+
+def test_map_prop_values_equal_the_independent_oracle():
+    distincts = {"a": [("x", 0.5), ("y", 1.5)], "b": [("x", 2), ("z", 4)]}
+    pairs = [(k, v, w) for k, ps in distincts.items() for v, w in ps]
+    picked = alias_oracle([w for *_, w in pairs], np.random.default_rng(7).random(200))
+    result = PyCore.gen_distincts_map_prop(200, distincts, rng=np.random.default_rng(7))
+    assert _levels(result) == [[pairs[i][0] for i in picked], [pairs[i][1] for i in picked]]
+
+
 class TestPyCoreDistinctsMapProp:
     """Test proportional mapped distinct generation."""
     
@@ -258,6 +279,19 @@ class TestPyCoreDistinctsMapProp:
         for cat, val in zip(category, value):
             assert cat == "Status"
             assert val in ["active", "inactive", "suspended"]
+
+
+def test_a_map_weight_of_1e9_draws_without_a_list():
+    tracemalloc.start()
+    try:
+        result = PyCore.gen_distincts_map_prop(rng=np.random.default_rng(42), size=1000, distincts={"A": [("x", 10**9), ("y", 1)]})
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 2**20
+    category, value = _levels(result)
+    assert len(category) == len(value) == 1000
+    assert set(zip(category, value)) <= {("A", "x"), ("A", "y")}
 
 
 class TestPyCoreEdgeCases:
@@ -326,19 +360,19 @@ def test_gen_distincts_map_puts_category_first():
 
 
 def _int(**kw):
-    return {"method": "integers", "kwargs": kw}
+    return {"method": "integer", "kwargs": kw}
 
 
 @pytest.mark.parametrize("pattern, templates, expected", [
     ("x.x.x.x",
-     [{"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}}, _int(min=0, max=255), _int(min=0, max=255), _int(min=1, max=254)],
+     [{"method": "choice", "kwargs": {"distincts": ["192", "172", "10"]}}, _int(min=0, max=255), _int(min=0, max=255), _int(min=1, max=254)],
      [".".join(p) for p in (("10", "229", "213", "77"), ("172", "148", "57", "73"), ("10", "198", "14", "222"))]),
     ("n-x", [_int(min=0, max=100)], ["n-95", "n-63", "n-69"]),
-    ("x|x", [{"method": "floats", "kwargs": {"min": 0, "max": 10, "decimals": 2}}, _int(min=1, max=9)],
+    ("x|x", [{"method": "float", "kwargs": {"min": 0, "max": 10, "decimals": 2}}, _int(min=1, max=9)],
      ["9.45|9", "6.25|6", "6.84|7"]),
-    ("x/x/x", [{"method": "booleans", "kwargs": {}}] * 3, ["False/True/True", "False/True/False", "False/False/False"]),
+    ("x/x/x", [{"method": "boolean", "kwargs": {}}] * 3, ["False/True/True", "False/True/False", "False/False/False"]),
     ("#x", [_int(min=0, max=10**12, int_type="int64")], ["#625095466605", "#897213800970", "#775685690245"]),
-    ("ID-x", [{"method": "int_zfilled", "kwargs": {"length": 5}}], ["ID-94490", "ID-62509", "ID-68417"]),
+    ("ID-x", [{"method": "digit_string", "kwargs": {"length": 5}}], ["ID-94490", "ID-62509", "ID-68417"]),
     ("u:x", [{"method": "uuid4", "kwargs": {}}],
      ["u:8b4ae5f1-a941-46a0-956a-26afbccdafe5", "u:62f90a94-5f56-43c6-8227-6ad5ab2da739", "u:4551370e-99b2-474c-b427-fa48d732a1df"]),
 ], ids=["ci_ip", "int", "float", "bool", "bigint", "zfilled", "uuid4"])
@@ -351,12 +385,12 @@ def test_gen_complex_distincts_arrow_text_matches_080(pattern, templates, expect
 
 
 @pytest.mark.parametrize("kwargs, head, tail", [
-    (dict(min=-100, max=100, int_type="int8"), ["n:79", "n:89", "n:32"], ["n:48", "n:57", "n:-67"]),
-    (dict(min=-20000, max=20000, int_type="int16"), ["n:-8353", "n:17796", "n:-9741"], ["n:3938", "n:-11889", "n:520"]),
+    (dict(min=-100, max=100, int_type="int8"), ["n:-5", "n:2", "n:51"], ["n:5", "n:83", "n:-71"]),
+    (dict(min=-20000, max=20000, int_type="int16"), ["n:-1072", "n:473", "n:10207"], ["n:1025", "n:16427", "n:-14038"]),
 ], ids=["int8", "int16"])
-def test_gen_complex_distincts_narrow_int_part_crossing_signed_max_renders_080_text(kwargs, head, tail):
+def test_gen_complex_distincts_narrow_int_part_spanning_past_the_signed_max_renders_signed_text(kwargs, head, tail):
     result = PyCore.gen_complex_distincts(300, pattern="n:x", replacement="x", templates=[_int(**kwargs)],
-                                          rng=np.random.default_rng(7)).to_pylist()
+                                          rng=np.random.default_rng(1)).to_pylist()
     assert (len(result), result[:3], result[-3:]) == (300, head, tail)
 
 
@@ -366,7 +400,7 @@ def test_gen_complex_distincts_templateless_pattern_repeats_literal():
     assert result.to_pylist() == ["ABC"] * 3
 
 
-_MAP_080 = {
+_MAP_FAMILY_DRAWS = {
     "map": ({"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}, [
         ["desktop", "mobile", "mobile", "mobile", "mobile", "desktop", "desktop", "desktop"],
         ["linux", "android", "android", "ios", "android", "linux", "linux", "windows"]]),
@@ -375,14 +409,14 @@ _MAP_080 = {
         ["hardware", "software", "software", "software", "software", "hardware", "hardware", "hardware"],
         ["medium", "small", "medium", "medium", "medium", "medium", "large", "small"]]),
     "map_prop": ({"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}, [
-        ["FX", "EQUITY", "EQUITY", "EQUITY", "EQUITY", "FX", "FX", "FX"],
-        ["SELL", "BUY", "BUY", "BUY", "BUY", "SELL", "SELL", "BUY"]]),
+        ["EQUITY", "EQUITY", "FX", "FX", "EQUITY", "EQUITY", "FX", "EQUITY"],
+        ["BUY", "BUY", "SELL", "BUY", "BUY", "SELL", "SELL", "BUY"]]),
 }
 
 
-@pytest.mark.parametrize("name", list(_MAP_080))
-def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
-    distincts, expected = _MAP_080[name]
+@pytest.mark.parametrize("name", list(_MAP_FAMILY_DRAWS))
+def test_map_family_returns_one_arrow_text_column_per_level(name):
+    distincts, expected = _MAP_FAMILY_DRAWS[name]
     result = getattr(PyCore, f"gen_distincts_{name}")(size=8, distincts=distincts, rng=np.random.default_rng(3))
     assert len(result) == len(expected)
     assert all(isinstance(c, (pa.Array, pa.ChunkedArray)) and c.type == pa.string() for c in result)
@@ -390,12 +424,50 @@ def test_map_family_returns_one_arrow_text_column_per_level_as_080(name):
 
 
 @pytest.mark.parametrize("level, expected", [
-    ([1, "a"], ["a", 1, 1, 1, 1, "a", "a", "a"]),
-    (["a", None], [None, "a", "a", "a", "a", None, None, None]),
+    ([1, "a"], ["a", 1, 1, 1, "a", "a", 1, "a"]),
+    (["a", None], [None, "a", "a", "a", None, None, "a", None]),
 ], ids=["mixed_int_str", "str_and_none"])
-def test_distincts_map_non_text_level_keeps_object_dtype_and_values_as_080(level, expected):
-    spec = {"x": {"method": "distincts_map", "cols": ["k", "v"], "kwargs": {"distincts": {"x": level}}}}
+def test_distincts_map_non_text_level_keeps_object_dtype_and_values(level, expected):
+    spec = {"x": {"method": "choice_map", "cols": ["k", "v"], "map": {"x": level}}}
     df = DataGenerator(spec, seed=3).size(8).get_df()
     assert df["v"].dtype == object
     assert df["v"].tolist() == expected
     assert df["k"].tolist() == ["x"] * 8
+
+
+_INT_999 = {"method": "integer", "kwargs": {"min": 0, "max": 999}}
+
+
+@pytest.mark.parametrize("method, distincts, expected", [
+    ("gen_distincts_map", {"a": ["x", "y"], "b": ["z", "w", "v"]}, [
+        ["a", "a", "b", "b", "b", "b", "b", "a", "b", "a", "b", "b"],
+        ["x", "x", "w", "z", "z", "w", "w", "x", "z", "x", "z", "v"]]),
+    ("gen_distincts_multi_map", {"a": [["p", "q"], ["r", "s", "t"]], "b": [["u"], ["v", "w"]]}, [
+        ["a", "a", "b", "a", "a", "a", "a", "a", "a", "a", "a", "b"],
+        ["p", "p", "u", "q", "q", "q", "q", "p", "q", "p", "q", "u"],
+        ["s", "s", "v", "r", "s", "s", "t", "r", "r", "s", "r", "w"]]),
+    ("gen_distincts_map_prop", {"a": [("x", 3), ("y", 1)], "b": [("x", 2), ("z", 2)]}, [
+        ["a", "b", "b", "a", "a", "b", "a", "a", "b", "b", "a", "b"],
+        ["x", "z", "x", "x", "x", "x", "x", "x", "x", "x", "y", "x"]]),
+], ids=["map", "multi_map", "map_prop"])
+def test_map_family_injected_rng_golden(method, distincts, expected):
+    result = getattr(PyCore, method)(size=12, distincts=distincts, rng=np.random.default_rng(11))
+    assert _levels(result) == expected
+
+
+def test_gen_complex_distincts_injected_rng_golden():
+    templates = [{"method": "choice", "kwargs": {"distincts": ["A", "B", "C"]}}, _INT_999]
+    result = PyCore.gen_complex_distincts(12, pattern="x-x#", replacement="x", templates=templates,
+                                          rng=np.random.default_rng(11))
+    assert result.to_pylist() == ["A-547#", "A-70#", "C-542#", "B-129#", "B-754#", "B-948#",
+                                  "C-979#", "A-621#", "B-868#", "A-368#", "B-145#", "C-511#"]
+
+
+def test_as_text_renders_native_arrow_arrays_in_the_text_form():
+  from datetime import date
+  from decimal import Decimal
+  from rand_engine.core._py_core import _as_text
+  us = pa.timestamp("us", tz="UTC")
+  assert _as_text(pa.array([date(2024, 1, 2), None], pa.date32())).to_pylist() == ["2024-01-02", None]
+  assert _as_text(pa.array([1704164645 * 10 ** 6, None], us)).to_pylist() == ["2024-01-02T03:04:05Z", None]
+  assert _as_text(pa.array([Decimal("12.30"), None], pa.decimal128(10, 2))).to_pylist() == ["12.30", None]

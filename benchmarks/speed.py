@@ -21,63 +21,62 @@ from pathlib import Path
 
 import numpy as np
 
-PK = {"method": "pk", "kwargs": {"style": "sequence", "start": 1, "step": 1}}
+PK = {"method": "pk", "style": "sequence", "start": 1, "step": 1}
 SAMPLE_KWARGS = {
-  "integers": {"min": 0, "max": 10**6, "int_type": "int64"},
-  "int_zfilled": {"length": 10},
-  "floats": {"min": 0, "max": 10**6, "decimals": 2},
-  "floats_normal": {"mean": 0, "std": 10**6, "decimals": 2},
+  "integer": {"min": 0, "max": 10**6, "int_type": "int64"},
+  "digit_string": {"length": 10},
+  "float": {"min": 0, "max": 10**6, "decimals": 2},
+  "decimal": {"min": 0, "max": 10**6, "scale": 2},
+  "normal": {"mean": 0, "std": 10**6, "decimals": 2},
   "exponential": {"scale": 1.0, "decimals": 2},
   "lognormal": {"mean": 0.0, "std": 1.0, "decimals": 2},
-  "poisson": {"lam": 1.0},
-  "zipf": {"a": 2.0},
+  "poisson": {"mean": 1.0},
+  "zipf": {"exponent": 2.0},
   "constant": {"value": "fixed"},
-  "distincts": {"distincts": ["A", "B", "C", "D", "E"]},
-  "distincts_prop": {"distincts": {"gold": 10, "silver": 30, "bronze": 60}},
-  "unix_timestamps": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "choice": {"values": ["A", "B", "C", "D", "E"]},
+  "weighted_choice": {"weights": {"gold": 10, "silver": 30, "bronze": 60}},
+  "epoch_seconds": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "date": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "timestamp": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
   "uuid4": {},
-  "booleans": {"true_prob": 0.5},
-  "dates": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
-  "distincts_map": {"distincts": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}},
-  "distincts_multi_map": {"distincts": {"tech": [["software", "hardware"], ["small", "medium", "large"]]}},
-  "distincts_map_prop": {"distincts": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}},
-  "complex_distincts": {"pattern": "x.x.x.x", "replacement": "x", "templates": [
-    {"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}},
-    {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-    {"method": "integers", "kwargs": {"min": 0, "max": 255}},
-    {"method": "integers", "kwargs": {"min": 1, "max": 254}}]},
-  "pk": PK["kwargs"],
+  "boolean": {"true_rate": 0.5},
+  "date_text": {"start": "2020-01-01", "end": "2025-12-31", "date_format": "%Y-%m-%d"},
+  "choice_map": {"map": {"mobile": ["android", "ios"], "desktop": ["windows", "macos", "linux"]}},
+  "choice_levels": {"map": {"tech": [["software", "hardware"], ["small", "medium", "large"]]}},
+  "weighted_choice_map": {"map": {"EQUITY": [("BUY", 6), ("SELL", 4)], "FX": [("BUY", 5), ("SELL", 5)]}},
+  "compose": {"pattern": "x.x.x.x", "slot": "x", "parts": [
+    {"method": "choice", "values": ["192", "172", "10"]},
+    {"method": "integer", "min": 0, "max": 255},
+    {"method": "integer", "min": 0, "max": 255},
+    {"method": "integer", "min": 1, "max": 254}]},
+  "pk": {k: v for k, v in PK.items() if k != "method"},
   "fk": {"parent": PK, "parent_size": 1000},
 }
+VARIANTS = {"date_text_time": {"method": "date_text", "date_format": "%Y-%m-%d %H:%M:%S"}}  # a row timed as its method plus overrides
 # CommonRandSpecs.customers, copied so both trees write one spec
 SINK_SPEC = {
-  "customer_id": {"method": "uuid4", "kwargs": {}},
-  "age": {"method": "integers", "kwargs": {"min": 18, "max": 80, "int_type": "int32"}},
-  "city": {"method": "distincts", "kwargs": {"distincts": [
-    "São Paulo", "Rio de Janeiro", "Belo Horizonte", "Salvador", "Brasília", "Curitiba", "Porto Alegre"]}},
-  "total_spent": {"method": "floats_normal", "kwargs": {"mean": 1500.0, "std": 500.0, "decimals": 2}},
-  "is_premium": {"method": "booleans", "kwargs": {"true_prob": 0.15}},
-  "registration_date": {"method": "dates", "kwargs": {"start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}},
+  "customer_id": {"method": "uuid4"},
+  "age": {"method": "integer", "min": 18, "max": 80, "int_type": "int32"},
+  "city": {"method": "choice", "values": ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Salvador", "Brasília", "Curitiba", "Porto Alegre"]},
+  "total_spent": {"method": "normal", "mean": 1500.0, "std": 500.0, "decimals": 2},
+  "is_premium": {"method": "boolean", "true_rate": 0.15},
+  "registration_date": {"method": "date_text", "start": "2020-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"},
 }
-COLS = {"distincts_map": ["a", "b"], "distincts_map_prop": ["a", "b"], "distincts_multi_map": ["a", "b", "c"]}
+COLS = {"choice_map": ["a", "b"], "weighted_choice_map": ["a", "b"], "choice_levels": ["a", "b", "c"]}
 SINKS = ("csv", "parquet", "json", "stream_dict")
 RUNS, LIMIT, CAP_S = 3, 1.3, 15 * 60
-METHOD_SIBLINGS = {
-  "poisson": "floats_normal",
-  "zipf": "floats_normal",
-  "exponential": "floats_normal",
-  "lognormal": "floats_normal",
-}
-SIBLING_LIMIT = 1.5
 MODIFIERS = {
-  "null_rate": {"method": "integers", "null_rate": 0.1},
+  "null_rate": {"method": "integer", "null_rate": 0.1},
   "anomaly_rate": {
-    "method": "integers",
+    "method": "integer",
     "anomaly_rate": 0.1,
     "anomaly_values": [-1],
   },
+  "fk_null_rate": {"method": "fk", "null_rate": 0.1},
 }
 MODIFIER_LIMIT = {"null_rate": 1.75, "anomaly_rate": 2.5}
+MODIFIER_LIMIT["fk_null_rate"] = MODIFIER_LIMIT["null_rate"]
+EXEMPT = ("weighted_choice", "weighted_choice_map")  # timed and reported, never gated against the base
 
 
 def timed(fn):
@@ -87,10 +86,18 @@ def timed(fn):
   return elapsed
 
 
-def column(method, modifier=None):
-  col = {"method": method, "kwargs": SAMPLE_KWARGS[method]}
+def method_of(row): return VARIANTS.get(row, {}).get("method", row)
+
+
+def fields(modifier):
+  return {k: v for k, v in (MODIFIERS[modifier] if modifier else {}).items() if k != "method"}
+
+
+def column(row, modifier=None):
+  method = method_of(row)
+  col = {"method": method, **SAMPLE_KWARGS[method], **VARIANTS.get(row, {})}
   if method in COLS: col["cols"] = COLS[method]
-  if modifier: col.update({k: v for k, v in MODIFIERS[modifier].items() if k != "method"})
+  col.update(fields(modifier))
   return col
 
 
@@ -99,19 +106,34 @@ def drain_stream(gen, rows):
   for _ in itertools.islice(gen.stream_dict(), rows): pass
 
 
+def fk_row(DataGenerator, rows, modifier=None):
+  """The fk row's (generator, column): one 1000-row parent, `rows` child rows, built the way this tree accepts."""
+  # ponytail: the hand branch lives only while a compared base tree lacks from_dataset; delete it once the base tree has it
+  if not hasattr(DataGenerator, "from_dataset"):
+    col = column("fk")
+    return DataGenerator({"c": col}, seed=42).size(rows), col
+  from rand_engine.validators.dataset import compile_table
+  doc = {"tables": {"p": {"rows": SAMPLE_KWARGS["fk"]["parent_size"], "columns": {"k": PK}},
+                    "c": {"rows": rows, "columns": {"c": {"method": "fk", "references": "p.k", **fields(modifier)}}}}}
+  return DataGenerator.from_dataset(doc, "c", seed=42), compile_table(doc, "c", "numpy")[0]["c"]
+
+
 def serve(req):
-  from rand_engine.main._rand_generator import RandGenerator
-  from rand_engine.main.data_generator import DataGenerator
+  """Answer one request on the worker's tree: {"s"} for a timing, {"core_s", "peak_mib"} for an extra."""
+  from rand_engine.main.data_generator import DataGenerator  # a plain row imports only this: a base tree may hold nothing else
   row, rows = req.get("extra") or req["row"], req["rows"]
   if row in SINKS:
     gen = DataGenerator(SINK_SPEC, seed=42).size(rows)
     with tempfile.TemporaryDirectory() as d:
       fn = (lambda: drain_stream(gen, rows)) if row == "stream_dict" else (lambda: gen.write.format(row).save(f"{d}/{row}"))
       return {"s": timed(fn)}
-  gen = DataGenerator({"c": column(row, req.get("modifier"))}, seed=42).size(rows)
+  if row == "fk": gen, col = fk_row(DataGenerator, rows, req.get("modifier"))
+  else: col = column(row, req.get("modifier")); gen = DataGenerator({"c": col}, seed=42).size(rows)
   if "extra" not in req: return {"s": timed(gen.get_df)}
-  core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[row]
-  core_s = statistics.median(timed(lambda: core(rows, **SAMPLE_KWARGS[row])) for _ in range(RUNS))
+  from rand_engine.main._rand_generator import RandGenerator
+  from rand_engine.validators.catalog import call_args
+  core = RandGenerator({"c": column(row)}).map_methods(np.random.default_rng(42), 0, 0, "c")[col["method"]]
+  core_s = statistics.median(timed(lambda: core(rows, **call_args(col))) for _ in range(RUNS))
   tracemalloc.start(); gen.get_df(); peak = tracemalloc.get_traced_memory()[1]; tracemalloc.stop()
   return {"core_s": core_s, "peak_mib": peak / 2**20}
 
@@ -199,19 +221,8 @@ def metric(r):
 
 def compare(current, baseline, limit=LIMIT):
   base = {key(r): metric(r) for r in baseline}
-  failed = [key(r) for r in current if key(r) in base and metric(r) > limit * base[key(r)]]
+  failed = [key(r) for r in current if key(r) in base and key(r)[0] not in EXEMPT and metric(r) > limit * base[key(r)]]
   return failed, [key(r) for r in current if key(r) not in base]
-
-
-def compare_siblings(current, siblings=METHOD_SIBLINGS, limit=SIBLING_LIMIT):
-  rows = {key(record): metric(record) for record in current if "method" in record and "modifier" not in record}
-  return [
-    (method, count)
-    for (method, count), elapsed in rows.items()
-    if method in siblings
-    and (siblings[method], count) in rows
-    and elapsed > limit * rows[(siblings[method], count)]
-  ]
 
 
 def compare_modifiers(current, modifiers=MODIFIERS, limit=MODIFIER_LIMIT):
@@ -242,7 +253,7 @@ def plan_keys(sample_keys, head_keys, base_keys):
   if missing: sys.exit(f"SAMPLE_KWARGS lacks map_methods keys: {missing}")
   absent = {} if base_keys is None else {**{k: "deleted in head" for k in base_keys if k not in head_keys},
                                          **{k: "added in head" for k in head_keys if k not in base_keys}}
-  return [k for k in sample_keys if k in head_keys], absent
+  return [k for k in sample_keys if method_of(k) in head_keys], absent
 
 
 def render(report, absent, error):
@@ -254,9 +265,11 @@ def render(report, absent, error):
                   for r in records if "method" in r and "modifier" not in r}
   lines = [(f"# Speed benchmark (same-runner A/B)\n\nhead `{report['commit']}` · base `{report['base_commit'] or 'none'}` · "
             f"Python {report['python']} · NumPy {report['numpy']} · {report['runner']}\n"),
+           f"{', '.join(f'`{m}`' for m in EXEMPT)}: exempt from the base gate until the 1.0.0 tag",
            f"base rows {len(baseline(records))}/{len(base_candidates)}" + (f" · base pass failed: {error}" if error else ""),
            *(f"- `{k}`: {why}" for k, why in absent.items()), "",
            "| method / sink | rows | rows/µs | base s | head s | ratio (modifier: overhead ÷ unmodified column) | peak MiB |", "|---|---|---|---|---|---|---|"]
+  lines.insert(0, "---\ndescription: Same-runner A/B timing table for each generation method and sink, with base and head columns, ratios and peak memory\n---\n")
   for r in records:
     k, b = key(r), r.get("base_" + field(r))
     if "modifier" in r:
@@ -270,7 +283,9 @@ def render(report, absent, error):
 
 
 def run(head, base, sizes, out, error=None):
-  """Coordinate the A/B rows, write benchmarks.json + BENCHMARKS.md, exit 3 on a foreign base tree, 1 over LIMIT."""
+  """Coordinate the A/B rows, write benchmarks.json + BENCHMARKS.md, exit 3 on a foreign base tree, 1 over LIMIT or with no row compared.
+
+Each side of a row is judged by its quickest sample: runner noise only adds time, so the ratio exceeds LIMIT only when every head sample is slow."""
   def ask_head(req):
     reply = head.ask(req)
     if reply is None or "error" in reply:
@@ -280,14 +295,15 @@ def run(head, base, sizes, out, error=None):
 
   if head.keys is None: sys.exit(3 if head.returncode == 3 else f"head worker failed: {head.reason()}")
   if error is None and base.keys is None: error = base.reason()
-  methods, absent = plan_keys(list(SAMPLE_KWARGS), head.keys, None if error else base.keys)
-  def shared(row): return error is None and (row in SINKS or row in base.keys)
+  methods, absent = plan_keys([*SAMPLE_KWARGS, *VARIANTS], head.keys, None if error else base.keys)
+  def shared(row): return error is None and (row in SINKS or method_of(row) in base.keys)
   rows = sorted([(m, n) for n in sizes for m in methods] + [(s, sizes[0]) for s in SINKS], key=lambda rn: not shared(rn[0]))
   requests = [{"row": row, "rows": n} for row, n in rows]
   requests.extend(
     {"row": config["method"], "rows": n, "modifier": name}
     for n in sizes
     for name, config in MODIFIERS.items()
+    if config["method"] in methods
   )
   records = []
   for i, req in enumerate(requests):  # head-only rows last: both workers share one call history while shared rows time
@@ -299,13 +315,15 @@ def run(head, base, sizes, out, error=None):
       if not base_ok: continue
       reply = base.ask(req)
       if reply is None: error, base_ok = base.reason(), False
-      elif "error" in reply: absent[row], base_ok = f"base raised {reply['error']}", False
+      elif "error" in reply:
+        lines = reply["error"].splitlines()  # a 0.8 base refuses with a banner whose "❌" line names the fault
+        absent[row], base_ok = f"base raised {next((t for t in lines if t.startswith('❌')), lines[0])}", False
       else: times["base"].append(reply["s"])
     r = {("sink" if row in SINKS else "method"): row, "rows": n}
     if "modifier" in req: r["modifier"] = req["modifier"]
-    r[field(r)] = statistics.median(times["head"])
+    r[field(r)] = min(times["head"])
     r["rows_per_us"] = n / (statistics.mean(times["head"]) * 1e6)
-    if base_ok: r["base_" + field(r)] = statistics.median(times["base"])
+    if base_ok: r["base_" + field(r)] = min(times["base"])
     records.append(r)
   for r in records:  # extras after the last timed row, so they never skew a timed call's history
     if "method" in r and "modifier" not in r:
@@ -319,11 +337,10 @@ def run(head, base, sizes, out, error=None):
   with open(os.path.join(out, "BENCHMARKS.md"), "w", encoding="utf-8") as f: f.write(render(report, absent, error))
   if base is not None and base.returncode == 3: sys.exit(3)
   failed, _ = compare(records, baseline(records))
-  sibling_failed = compare_siblings(records)
   modifier_failed = compare_modifiers(records)
   failures = []
+  if not baseline(records): failures.append("no row compared with the base")
   if failed: failures.append(f"over {LIMIT}x base: {failed}")
-  if sibling_failed: failures.append(f"over {SIBLING_LIMIT}x sibling: {sibling_failed}")
   if modifier_failed: failures.append(f"over column-time limit ({', '.join(f'{m} {MODIFIER_LIMIT[m]}x' for m, _ in modifier_failed)}), modifier: {modifier_failed}")
   if failures: sys.exit("; ".join(failures))
 

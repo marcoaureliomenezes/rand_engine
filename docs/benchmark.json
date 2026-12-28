@@ -1,0 +1,1203 @@
+{
+  "commit": "4128e8eb944b4b5263cd917d996fcae16f50b28f",
+  "machine": {
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cores": 4,
+    "memory_bytes": 16759398400,
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "runner": "GitHub Actions 1000043970"
+  },
+  "versions": {
+    "python": "3.12.16",
+    "rand-engine": "1.0.0",
+    "numpy": "2.1.1",
+    "pandas": "3.1.2",
+    "pyarrow": "23.0.1",
+    "duckdb": "2.0.1",
+    "mimesis": "23.0.0",
+    "faker": "40.83.0"
+  },
+  "tools": {
+    "rand-engine": {
+      "threads": 1,
+      "memory_limit": "1GB"
+    },
+    "duckdb": {
+      "threads": 4,
+      "memory_limit": "1GB"
+    },
+    "numpy": {
+      "threads": 1,
+      "memory_limit": null
+    },
+    "faker": {
+      "threads": 1,
+      "memory_limit": null
+    },
+    "mimesis": {
+      "threads": 1,
+      "memory_limit": null
+    }
+  },
+  "cells": [
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.4501723939999991,
+          "peak_bytes": 279863296,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.4436465569999939,
+          "peak_bytes": 269639680,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.44789530100000263,
+          "peak_bytes": 269459456,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.010542664000013,
+          "peak_bytes": 326369280,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.04016187000002,
+          "peak_bytes": 326033408,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.001270798000007,
+          "peak_bytes": 326201344,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 39.24652543000002,
+          "peak_bytes": 326152192,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "csv",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.3619641929999915,
+          "peak_bytes": 226447360,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.3573182060000022,
+          "peak_bytes": 226148352,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.35787476800000206,
+          "peak_bytes": 226619392,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "csv",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 3.2321589649999964,
+          "peak_bytes": 267837440,
+          "rows": 10000000
+        },
+        {
+          "seconds": 3.2071353229999886,
+          "peak_bytes": 268029952,
+          "rows": 10000000
+        },
+        {
+          "seconds": 3.2206945030000043,
+          "peak_bytes": 267894784,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "csv",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 31.684489792000022,
+          "peak_bytes": 268279808,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "json",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 2.4744010600000053,
+          "peak_bytes": 605335552,
+          "rows": 1000000
+        },
+        {
+          "seconds": 2.7145392000000044,
+          "peak_bytes": 605147136,
+          "rows": 1000000
+        },
+        {
+          "seconds": 2.419906060999992,
+          "peak_bytes": 605470720,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "json",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 23.951305591999983,
+          "peak_bytes": 773566464,
+          "rows": 10000000
+        },
+        {
+          "seconds": 24.142313317000003,
+          "peak_bytes": 775553024,
+          "rows": 10000000
+        },
+        {
+          "seconds": 27.335241544999974,
+          "peak_bytes": 768282624,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "json",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "the file does not fit the runner's disk"
+    },
+    {
+      "tool": "rand-engine",
+      "output": "records",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.121035387000006,
+          "peak_bytes": 136413184,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.086981253000005,
+          "peak_bytes": 136478720,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.013409241000005,
+          "peak_bytes": 136306688,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "records",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 40.14223653100004,
+          "peak_bytes": 136024064,
+          "rows": 10000000
+        },
+        {
+          "seconds": 40.72088402500003,
+          "peak_bytes": 136138752,
+          "rows": 10000000
+        },
+        {
+          "seconds": 39.606160637000016,
+          "peak_bytes": 136134656,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "records",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 413.10338443600006,
+          "peak_bytes": 136081408,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "parquet",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.25914900600000124,
+          "peak_bytes": 262217728,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.25413518499999554,
+          "peak_bytes": 255795200,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.25391750400000035,
+          "peak_bytes": 263340032,
+          "rows": 1000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 2.3350743500000135,
+          "peak_bytes": 345899008,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 2.401491162999946,
+          "peak_bytes": 344809472,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 2.3969002460000866,
+          "peak_bytes": 340103168,
+          "rows": 10000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "parquet",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 28.27423490299998,
+          "peak_bytes": 1084682240,
+          "rows": 100000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "csv",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.26733788299999617,
+          "peak_bytes": 119283712,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.26956624199999624,
+          "peak_bytes": 118812672,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.27014451499999836,
+          "peak_bytes": 118964224,
+          "rows": 1000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "csv",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 3.2741542190000246,
+          "peak_bytes": 197931008,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 3.3198244339999974,
+          "peak_bytes": 198262784,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 3.690006325000013,
+          "peak_bytes": 198418432,
+          "rows": 10000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "csv",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 25.936892203999832,
+          "peak_bytes": 971759616,
+          "rows": 100000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "json",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.3252279250000072,
+          "peak_bytes": 133619712,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.32950793599999884,
+          "peak_bytes": 133693440,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 0.3309399599999949,
+          "peak_bytes": 133218304,
+          "rows": 1000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "json",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 5.845975339000006,
+          "peak_bytes": 210132992,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 5.911120021999977,
+          "peak_bytes": 212328448,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 5.8265764220000165,
+          "peak_bytes": 210878464,
+          "rows": 10000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "json",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "the file does not fit the runner's disk"
+    },
+    {
+      "tool": "duckdb",
+      "output": "records",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 1.2975849830000072,
+          "peak_bytes": 144580608,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 1.2860990260000023,
+          "peak_bytes": 143720448,
+          "rows": 1000000,
+          "threads": 4
+        },
+        {
+          "seconds": 1.2847075020000034,
+          "peak_bytes": 142000128,
+          "rows": 1000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "records",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 12.19059279999999,
+          "peak_bytes": 144801792,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 12.27976362700008,
+          "peak_bytes": 144056320,
+          "rows": 10000000,
+          "threads": 4
+        },
+        {
+          "seconds": 12.19581507099997,
+          "peak_bytes": 144359424,
+          "rows": 10000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "duckdb",
+      "output": "records",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 121.07951124800002,
+          "peak_bytes": 148254720,
+          "rows": 100000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "parquet",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.44891811899999823,
+          "peak_bytes": 258519040,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.44359966999999756,
+          "peak_bytes": 258686976,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.436806040999997,
+          "peak_bytes": 258535424,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.334478983000054,
+          "peak_bytes": 1018413056,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.337337273000003,
+          "peak_bytes": 1018265600,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.621017935000054,
+          "peak_bytes": 1018253312,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "parquet",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "builds the whole table in memory; not run at this size"
+    },
+    {
+      "tool": "numpy",
+      "output": "csv",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 0.3460860980000007,
+          "peak_bytes": 218112000,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.34451323400000433,
+          "peak_bytes": 218173440,
+          "rows": 1000000
+        },
+        {
+          "seconds": 0.34390570399999376,
+          "peak_bytes": 218238976,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "csv",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 3.512687822000089,
+          "peak_bytes": 1018454016,
+          "rows": 10000000
+        },
+        {
+          "seconds": 3.527555664000033,
+          "peak_bytes": 1018138624,
+          "rows": 10000000
+        },
+        {
+          "seconds": 3.5410989380000046,
+          "peak_bytes": 1018327040,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "csv",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "builds the whole table in memory; not run at this size"
+    },
+    {
+      "tool": "numpy",
+      "output": "json",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 2.7102325539999867,
+          "peak_bytes": 1089216512,
+          "rows": 1000000
+        },
+        {
+          "seconds": 2.4608510109999884,
+          "peak_bytes": 1089294336,
+          "rows": 1000000
+        },
+        {
+          "seconds": 2.4229592519999983,
+          "peak_bytes": 1089355776,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "json",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 27.82481287099995,
+          "peak_bytes": 9287716864,
+          "rows": 10000000
+        },
+        {
+          "seconds": 27.871774516000073,
+          "peak_bytes": 9287823360,
+          "rows": 10000000
+        },
+        {
+          "seconds": 24.368825602000015,
+          "peak_bytes": 9287929856,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "json",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "builds the whole table in memory; not run at this size"
+    },
+    {
+      "tool": "numpy",
+      "output": "records",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 3.707407183000001,
+          "peak_bytes": 127623168,
+          "rows": 1000000
+        },
+        {
+          "seconds": 3.687497319000002,
+          "peak_bytes": 127590400,
+          "rows": 1000000
+        },
+        {
+          "seconds": 3.7048735780000186,
+          "peak_bytes": 127463424,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "records",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 36.152071318000026,
+          "peak_bytes": 127311872,
+          "rows": 10000000
+        },
+        {
+          "seconds": 36.30169595099994,
+          "peak_bytes": 127315968,
+          "rows": 10000000
+        },
+        {
+          "seconds": 36.27821696400008,
+          "peak_bytes": 127541248,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "numpy",
+      "output": "records",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 365.8554026669999,
+          "peak_bytes": 127610880,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "faker",
+      "output": "parquet",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 5.2048771569999985,
+          "peak_bytes": 430059520,
+          "rows": 1000000
+        },
+        {
+          "seconds": 5.176063658000004,
+          "peak_bytes": 430317568,
+          "rows": 1000000
+        },
+        {
+          "seconds": 5.078491207000013,
+          "peak_bytes": 429998080,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "faker",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "parquet",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "csv",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 7.130972005000018,
+          "peak_bytes": 430223360,
+          "rows": 1000000
+        },
+        {
+          "seconds": 7.026445521999989,
+          "peak_bytes": 430243840,
+          "rows": 1000000
+        },
+        {
+          "seconds": 7.075655628000021,
+          "peak_bytes": 429465600,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "faker",
+      "output": "csv",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "csv",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "json",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 7.111787601000003,
+          "peak_bytes": 1075412992,
+          "rows": 1000000
+        },
+        {
+          "seconds": 7.129135224000009,
+          "peak_bytes": 1075793920,
+          "rows": 1000000
+        },
+        {
+          "seconds": 7.180575683000001,
+          "peak_bytes": 1075449856,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "faker",
+      "output": "json",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "json",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "faker",
+      "output": "records",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.8627161969999975,
+          "peak_bytes": 123936768,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.904347688999991,
+          "peak_bytes": 124354560,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.838028903999998,
+          "peak_bytes": 123899904,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "faker",
+      "output": "records",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "measured at 1,000,000 rows only"
+    },
+    {
+      "tool": "faker",
+      "output": "records",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "measured at 1,000,000 rows only"
+    },
+    {
+      "tool": "mimesis",
+      "output": "parquet",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.7707146369999975,
+          "peak_bytes": 430305280,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.719583856000014,
+          "peak_bytes": 430313472,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.7420117830000095,
+          "peak_bytes": 430436352,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "mimesis",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "parquet",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "csv",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 6.670862134999993,
+          "peak_bytes": 430272512,
+          "rows": 1000000
+        },
+        {
+          "seconds": 7.029529867000008,
+          "peak_bytes": 430170112,
+          "rows": 1000000
+        },
+        {
+          "seconds": 6.770146831000005,
+          "peak_bytes": 430137344,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "mimesis",
+      "output": "csv",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "csv",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "json",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 6.702566295999986,
+          "peak_bytes": 1075261440,
+          "rows": 1000000
+        },
+        {
+          "seconds": 6.676044851000029,
+          "peak_bytes": 1074376704,
+          "rows": 1000000
+        },
+        {
+          "seconds": 6.709705318000033,
+          "peak_bytes": 1075159040,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "mimesis",
+      "output": "json",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "json",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "makes every value in Python, so it takes much longer; not run above 1,000,000 rows"
+    },
+    {
+      "tool": "mimesis",
+      "output": "records",
+      "rows": 1000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.526955875999988,
+          "peak_bytes": 123715584,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.513359070999968,
+          "peak_bytes": 124043264,
+          "rows": 1000000
+        },
+        {
+          "seconds": 4.499668176,
+          "peak_bytes": 124071936,
+          "rows": 1000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "mimesis",
+      "output": "records",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "measured at 1,000,000 rows only"
+    },
+    {
+      "tool": "mimesis",
+      "output": "records",
+      "rows": 100000000,
+      "chunk_rows": null,
+      "samples": [],
+      "reason": "measured at 1,000,000 rows only"
+    }
+  ],
+  "curve": [
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": 10000,
+      "samples": [
+        {
+          "seconds": 8.024471546999962,
+          "peak_bytes": 146079744,
+          "rows": 10000000
+        },
+        {
+          "seconds": 7.9801318620000075,
+          "peak_bytes": 145403904,
+          "rows": 10000000
+        },
+        {
+          "seconds": 8.26729069999999,
+          "peak_bytes": 145543168,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": 100000,
+      "samples": [
+        {
+          "seconds": 5.04678816400002,
+          "peak_bytes": 155508736,
+          "rows": 10000000
+        },
+        {
+          "seconds": 5.1250319659999946,
+          "peak_bytes": 155529216,
+          "rows": 10000000
+        },
+        {
+          "seconds": 5.111875307000048,
+          "peak_bytes": 155615232,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": 1000000,
+      "samples": [
+        {
+          "seconds": 4.183107671000016,
+          "peak_bytes": 322191360,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.139578701999994,
+          "peak_bytes": 322359296,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.13703787899999,
+          "peak_bytes": 322179072,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    },
+    {
+      "tool": "rand-engine",
+      "output": "parquet",
+      "rows": 10000000,
+      "chunk_rows": null,
+      "samples": [
+        {
+          "seconds": 4.502382578000038,
+          "peak_bytes": 1139150848,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.500390210999967,
+          "peak_bytes": 1139748864,
+          "rows": 10000000
+        },
+        {
+          "seconds": 4.494568103999995,
+          "peak_bytes": 1139433472,
+          "rows": 10000000
+        }
+      ],
+      "reason": null
+    }
+  ]
+}

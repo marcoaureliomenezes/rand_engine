@@ -1,0 +1,900 @@
+{
+  "schema": "release-state-v1",
+  "release": "0.8.2",
+  "phase": "CLOSURE",
+  "defined": {
+    "ts": "2026-12-27T23:52:38Z"
+  },
+  "implemented": {
+    "ts": "2026-12-28T00:55:44Z"
+  },
+  "shipped": null,
+  "log": [
+    {
+      "ts": "2026-10-31T16:03:38Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Release 0.8.2 born"
+    },
+    {
+      "ts": "2026-10-31T21:41:23Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-1",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-01T15:53:19Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-1",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-01T16:00:46Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 7c98e0013d77827ca687cdd12f04d63930db19ee..5ab7aa05aaff: 1 reviewed, 10 changed.",
+      "since": "7c98e0013d77827ca687cdd12f04d63930db19ee",
+      "until": "5ab7aa05aaff2a64683096a0b43f078c5265b054",
+      "reviewed": [
+        "benchmarks"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "generation-methods",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "pk-fk-constraints",
+        "rand-spec-grammar",
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-01T16:01:03Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-1",
+      "text": "delivered: FR1 one-row construction net and callable validation (validated-specs-fail-in-generation, anomaly-values-dtype-validates-then-raises), FR2 static rules by class (distincts-prop-negative-weight-drops-value, correlated-cols-overwrite-existing-column), FR3 one size decider, FR4 one date-bound decider (date-bound-parse-diverges-numpy-spark), FR7 hygiene deletions, FR8 CI agent eval, FR9 version 0.8.2 and changelog; plus hotfix validator-non-string-kwarg-raises-typeerror and bug cols-rule-refuses-non-string-names; carried: none; backlog exits: none"
+    },
+    {
+      "ts": "2026-11-01T16:34:53Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 7c98e0013d77827ca687cdd12f04d63930db19ee..42b7542ae5d1: 5 reviewed, 6 changed.",
+      "since": "7c98e0013d77827ca687cdd12f04d63930db19ee",
+      "until": "42b7542ae5d1b2bf9b7afe79457f2d37a579472f",
+      "reviewed": [
+        "benchmarks",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "generation-methods",
+        "spark-generator",
+        "rand-spec-grammar",
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-01T16:34:58Z",
+      "agent": "dd-product-engineer",
+      "kind": "note",
+      "text": "Operator authorization verbatim: R14 residual — \"Keep R14 (Recommended)\"; eval token — \"Scrub child env (Recommended)\" (2026-11-01)."
+    },
+    {
+      "ts": "2026-11-01T16:34:58Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-1",
+      "text": "delivered: FR1 one-row construction net and callable validation (validated-specs-fail-in-generation, anomaly-values-dtype-validates-then-raises), FR2 static rules by class and one size decider (distincts-prop-negative-weight-drops-value, correlated-cols-overwrite-existing-column), FR3 did-you-mean lines, FR4 one date-bound decider (date-bound-parse-diverges-numpy-spark), FR7 hygiene deletions, FR8 CI agent eval, FR9 version 0.8.2 and changelog; plus hotfix validator-non-string-kwarg-raises-typeerror and late bugs cols-rule-refuses-non-string-names, spark-mixed-type-pool-refused, eval-token-reaches-agent-shell; carried: none; backlog exits: none"
+    },
+    {
+      "ts": "2026-11-01T20:50:14Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-01T23:35:00Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-2",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-02T04:00:42Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-2",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-02T04:06:33Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over d44d9802380f1a3972e43d51514d2cd8876256b9..290af1eae5df: 0 reviewed, 7 changed.",
+      "since": "d44d9802380f1a3972e43d51514d2cd8876256b9",
+      "until": "290af1eae5df796961c9eda768c5744ddaea63b0",
+      "reviewed": [],
+      "changed": [
+        "public-api",
+        "generation-methods",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "benchmarks",
+        "rand-spec-grammar"
+      ]
+    },
+    {
+      "ts": "2026-11-02T04:06:54Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-2",
+      "text": "delivered: FR5 measured public texts, doc drift and the SparkGenerator purpose and pool contract (R24) and error-class partition (R25), FR6 discovery metadata (llms.txt and Agent skill Project-URLs, 17 keywords, two classifiers, rand_engine/llms.txt shipped in the wheel, context7.json, page descriptions), FR10 CHANGELOG and closure memory; plus bugs spark-pool-types-fail-or-corrupt and spark-text-pool-none-written-as-nan; carried: none; backlog exits: none"
+    },
+    {
+      "ts": "2026-11-02T23:39:33Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-03T00:20:50Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-3",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-03T03:27:43Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-3",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-03T03:31:23Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 6cd90f92615e68d8aa2a7129beb1db57acc1f62d..c2749d52c2b4: 0 reviewed, 1 changed.",
+      "since": "6cd90f92615e68d8aa2a7129beb1db57acc1f62d",
+      "until": "c2749d52c2b4ca7c89d2b8884e5f97bf02d8b5d3",
+      "reviewed": [],
+      "changed": [
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-03T03:31:31Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-3",
+      "text": "delivered: the agent eval gate (SPEC FR11-FR18): the usage, canary and discovery rounds, the three check layers (artifact, provenance, documented use), evals/gate.py (wheel at least 2 of 3 and no fewer passes than the PyPI leg, red canary, harness error, missing file or missing ceiling fails), the no-agent self-check job, ten usage tasks plus canary and discovery, and the calibrated token ceilings in each task.toml. Runs (AC18.4): baseline 0.8.1-vs-build Agent Eval 41486371952, calibration Agent Eval 41568757354 (wheel 3/3 on all ten), first green gated run Agent Eval 41571612052 (gate exit 0, wheel 3/3 on all ten, PyPI 0.8.1 documentation 0/3, 69 trials, 4.74 USD, 6 min 8 s). Post-calibration fixes: harness run 41567183786 (socat missing, fixed in eval.yml) and gated run 2 41570197314 (a false docs failure from the data-generator text judge, the judge deleted). Job 10 cancelled (run 1 had no task with 0 passes), Job 11 cancelled (no feature-doc bug lane); carried: setuptools-ghsa-xmj3-open-on-master (fixed on the work branch at c2a02bd, the Dependabot alert lives on master and closes at the 0.8.2 promote); backlog exits: none"
+    },
+    {
+      "ts": "2026-11-03T03:44:02Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 6cd90f92615e68d8aa2a7129beb1db57acc1f62d..3999fade34bd: 0 reviewed, 1 changed.",
+      "since": "6cd90f92615e68d8aa2a7129beb1db57acc1f62d",
+      "until": "3999fade34bd69fd5231976dd6e6b88890f71f70",
+      "reviewed": [],
+      "changed": [
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-03T03:44:07Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-3",
+      "text": "delivered: the agent eval gate (SPEC FR11-FR18): the usage, canary and discovery rounds, the three check layers (artifact, provenance, documented use), evals/gate.py (wheel at least 2 of 3 and no fewer passes than the PyPI leg, red canary, harness error, missing file or missing ceiling fails), the no-agent self-check job, ten usage tasks plus canary and discovery, and the calibrated token ceilings in each task.toml. Runs (AC18.4): baseline 0.8.1-vs-build Agent Eval 41486371952, calibration Agent Eval 41568757354 (wheel 3/3 on all ten, 69 trials, 4.69 USD, 02:52:22Z-02:58:54Z, 6 min 32 s), first green gated run Agent Eval 41571612052 (gate exit 0, wheel 3/3 on all ten, PyPI 0.8.1 documentation 0/3, 69 trials, 4.74 USD, 6 min 8 s). Ceilings (ceiling_tokens, from the calibration): data-generator 275288, documentation 100438, generation-methods 111260, get-started-cli 115809, pk-fk-constraints 126981, public-api 128966, rand-spec-grammar 120486, spark-generator 297510, templates-and-examples 194273, writers-and-streaming 271482. Post-calibration fixes: harness run 41567183786 (socat missing, fixed in eval.yml) and gated run 2 41570197314 (a false docs failure from the data-generator text judge, the judge deleted). Bugs fixed at the closure review: discovery-adoption-never-reported (e5502a0, the gate prints one discovery line per leg) and eval-checkout-persists-token (c6c9fa8, every eval.yml checkout sets persist-credentials false). Job 10 cancelled (run 1 had no task with 0 passes), Job 11 cancelled (no feature-doc bug lane); carried: setuptools-ghsa-xmj3-open-on-master (fixed on the work branch at c2a02bd, the Dependabot alert lives on master and closes at the 0.8.2 promote); backlog exits: none"
+    },
+    {
+      "ts": "2026-11-06T00:49:03Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-07T14:03:12Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-4",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-11T03:41:06Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-4",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-11T03:47:05Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 37498ebaafbcb2661aca78051fec2ee49e920255..cf023d0be836: 5 reviewed, 6 changed.",
+      "since": "37498ebaafbcb2661aca78051fec2ee49e920255",
+      "until": "cf023d0be836e9210baa5aa03632b4a91afef7d1",
+      "reviewed": [
+        "public-api",
+        "data-generator",
+        "get-started-cli",
+        "benchmarks",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "agent-eval",
+        "spark-generator",
+        "writers-and-streaming",
+        "rand-spec-grammar",
+        "generation-methods",
+        "documentation"
+      ]
+    },
+    {
+      "ts": "2026-11-11T03:56:05Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-4",
+      "text": "delivered: rc-4 SPEC FR19-FR29. FR19: the verify: line installs into one shared virtualenv under the workspace poetry cache, adopted on the operator's ruling \"Adopt the shared line (Recommended)\" after the J1.T1 measurement (.dadaia/reports/rand-engine/2026-11-07T144051Z-dd-sw-engineer-sr-j1t1-verify-measurement.md: 3 cold and 3 warm runs of each line, medians cold 139.8 s current vs 129.0 s shared and warm 149.5 s vs 95.3 s, all 13 runs green at 1671 passed, a second tree created no virtualenv, the shared env pins pandas 2.2.3 / pyspark 3.5.8 against CI's pandas 3.1.0 / pyspark 4.3.0 on Python 3.12+), and the dead verify-stage and verify-task lines are deleted. FR20: the Spark test session sets no Java 17 option and the databricks starter's test restores the Arrow conf. FR21: test and docstring hygiene. FR22: the eval provenance REBUILD, one record per generation and layer 2 matching only output the agent's code called for, evals/_check.py +90/-89 over rc-4 (git diff --numstat adba94f...HEAD at 324647a), net +1 line against the AC22.6 bound of 0. FR23: honest trial records (passed false on error, final_message, first_failure, UTF-8) and eval.yml guards (concurrency group, k guard, apt-get update, guarded sysctl). FR24: one RESULT pass line, a shell-aware get-started-cli match with a required transcript, the spark task on pyspark>=4. FR25: timezone-aware date bounds refused, a bad replacement reported with the template errors, one public raise_validation. FR26: gen_uuid4 hex step by binascii.hexlify, byte-identical per seed, size-0 uuid4 and int_zfilled pinned. AC26.2: Benchmarks run 42954318116 on wt/0.8.2/rc-4/wt-rc at b9603bd against base tag 0.8.1 at 46ce1b1, 03:40:37Z-03:54:42Z, uuid4 1M base 0.084 s head 0.071 s (ratio 0.84, peak 83.9 MiB), uuid4 10M base 1.055 s head 0.887 s (ratio 0.84, peak 839.2 MiB), both within the 1.3 limit, and the run concluded failure on distincts 1M (0.008 s to 0.011 s, ratio 1.40, distincts 10M 0.94), a method rc-4 did not change. FR27: error texts and CHANGELOG lines. FR28: SparkGenerator's callable size documented and tested. FR29: the closure memory pass and the CHANGELOG 0.8.2 entries. Bug fixed in the rc: eval-provenance-copy-loops-on-directory-links (9b3a27b); carried: text-perf-follow-ups item (1), dates with time directives, is 0.9.0's, re-judged after native-datetime-output, and setuptools-ghsa-xmj3-open-on-master stays open until the 0.8.2 master merge; backlog exits: spark-java17-options-dead, test-docstring-hygiene, text-perf-follow-ups, shared-verify-venv, eval-harness-hygiene, eval-task-checks, error-text-accuracy, validator-leftovers and spark-callable-size, all delivered"
+    },
+    {
+      "ts": "2026-11-11T04:30:12Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 37498ebaafbcb2661aca78051fec2ee49e920255..88297882a1f4: 4 reviewed, 7 changed.",
+      "since": "37498ebaafbcb2661aca78051fec2ee49e920255",
+      "until": "88297882a1f4ddc192b396494862d69da2a01ace",
+      "reviewed": [
+        "public-api",
+        "data-generator",
+        "get-started-cli",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "benchmarks",
+        "agent-eval",
+        "spark-generator",
+        "writers-and-streaming",
+        "rand-spec-grammar",
+        "generation-methods",
+        "documentation"
+      ]
+    },
+    {
+      "ts": "2026-11-11T04:30:22Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-4",
+      "text": "delivered: rc-4 SPEC FR19-FR29. FR19: the verify: line installs into one shared virtualenv under the workspace poetry cache, adopted on the operator's ruling \"Adopt the shared line (Recommended)\" after the J1.T1 measurement (.dadaia/reports/rand-engine/2026-11-07T144051Z-dd-sw-engineer-sr-j1t1-verify-measurement.md: 3 cold and 3 warm runs of each line, medians cold 139.8 s current vs 129.0 s shared and warm 149.5 s vs 95.3 s, all 13 runs green at 1671 passed, a second tree created no virtualenv, the shared env pins pandas 2.2.3 / pyspark 3.5.8 against CI's pandas 3.1.0 / pyspark 4.3.0 on Python 3.12+), and the dead verify-stage and verify-task lines are deleted. FR20: the Spark test session sets no Java 17 option and the databricks starter's test restores the Arrow conf. FR21: test and docstring hygiene. FR22: the eval provenance REBUILD, one record per generation and layer 2 matching only output the agent's code called for, evals/_check.py +90/-89 over rc-4 (git diff --numstat 27a65ba...HEAD at 62ce435), net +1 line against the AC22.6 bound of 0. FR23: honest trial records (passed false on error, final_message, first_failure, UTF-8) and eval.yml guards (concurrency group, k guard, apt-get update, guarded sysctl). FR24: one RESULT pass line, a shell-aware get-started-cli match with a required transcript, the spark task on pyspark>=4. FR25: timezone-aware date bounds refused, a bad replacement reported with the template errors, one public raise_validation. FR26: gen_uuid4 hex step by binascii.hexlify, byte-identical per seed, size-0 uuid4 and int_zfilled pinned. AC26.2: Benchmarks run 42954318116 on wt/0.8.2/rc-4/wt-rc at the pre-sync head b9603bd (d64ff80 after the sync onto 27a65ba) against base tag 0.8.1 at 46ce1b1, 03:40:37Z-03:54:42Z, uuid4 1M base 0.084 s head 0.071 s (ratio 0.84, peak 83.9 MiB), uuid4 10M base 1.055 s head 0.887 s (ratio 0.84, peak 839.2 MiB), both within the 1.3 limit. The run's red on distincts 1M (0.008 s to 0.011 s, ratio 1.40, distincts 10M 0.94) was bug speed-gate-fails-on-runner-noise (HIGH, the gate judged each row by the median of three samples), fixed on feature by cd775e9 before this merge: each side is now judged by its quickest sample. The confirming Benchmarks run follows the rc merge on feature. FR27: error texts and CHANGELOG lines. FR28: SparkGenerator's callable size documented and tested. FR29: the closure memory pass, the benchmarks atom included, and the CHANGELOG 0.8.2 entries. Bug fixed in the rc: eval-provenance-copy-loops-on-directory-links (8ca6930, pinned by 09ab567); carried: text-perf-follow-ups item (1), dates with time directives, is 0.9.0's, re-judged after native-datetime-output, setuptools-ghsa-xmj3-open-on-master stays open until the 0.8.2 master merge, and AC22.6's one-line deletion in evals/_check.py is routed to the next candidate (intake row 143); backlog exits: spark-java17-options-dead, test-docstring-hygiene, text-perf-follow-ups, shared-verify-venv, eval-harness-hygiene, eval-task-checks, error-text-accuracy, validator-leftovers and spark-callable-size, all delivered"
+    },
+    {
+      "ts": "2026-11-11T15:00:55Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-11T15:13:10Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-5",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-12T05:24:23Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-5",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-12T05:26:54Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 62ce435c498e55480b84ae90ac3d5a8d64989266..5921540fa2a7: 5 reviewed, 1 changed.",
+      "since": "62ce435c498e55480b84ae90ac3d5a8d64989266",
+      "until": "5921540fa2a7668d12de2e3eb826848b444adf97",
+      "reviewed": [
+        "public-api",
+        "documentation",
+        "writers-and-streaming",
+        "benchmarks",
+        "rand-spec-grammar"
+      ],
+      "changed": [
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-12T05:27:46Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-5",
+      "text": "delivered: rc-5 SPEC FR30-FR38. FR30: the speed gate keeps min-of-three on both sides and gains the noisy-base row; AC30.3: docs/benchmarks.json and docs/BENCHMARKS.md hold Benchmarks run 43157464614 at head 7d7f772 against base 46ce1b1 (bc477d3, pinned by 96106a2). FR31: file_handler.py holds one accepted-options tuple per format, every message and list unchanged. FR32: eval harness hygiene 2: a copy failure names its file, generated/hash_frame/generations renamed (the \"agent\"/\"records\" keys and RAND_EVAL_RECORD unchanged), run.py names a missing result event and keeps first_failure, gate.py decides passed-and-no-error once and exits 1 on a missing results directory, --calibrate included, the K guard fails closed, the pk-fk check compares pk specs by the rows DataGenerator generates, the parts sort deleted, one realpath spelling; evals/_check.py ends at 272 lines, net 0 against 162fa1d, the AC32.10 bound as ruled after the SPEC, which retires rc-4's AC22.6 carry. FR33: the get-started-cli check lists its four ruled ceilings. FR34: docstring and doc accuracy; the CHANGELOG size bullet (b47d10b) is rc-5's only CHANGELOG edit (AC38.3). FR35-FR37: test hygiene; AC37.7: tests/integrations/test_eval_tasks.py wall time 20.9 s before J7.T4, 16.5 s after J7.T4, 41.2 s at HEAD after AC37.8 added one trial for each of the four usage slugs that had none (Job 7 verdict 2026-11-12T051945Z), against the SPEC's 31-102 s; the three test removals ran on the operator's order \"Order all three (Recommended)\" (dbf7a31). FR38: the closure memory pass (agent-eval changed). Bug fixed in rc-5: k-guard-test-runs-wsl-bash-on-windows (registered df183be, REBUILD fae1efa), resolved by the main thread after the rc review. Record corrections (AC38.2): eval-provenance-copy-loops-on-directory-links was fixed by 85ad011 (J4.T4) and pinned by 09ab567, and 8ca6930 is its resolve commit, not its fix as rc-4's summary named it; fea0101's and 674cb8d's bodies are rebase leftovers of the J7.T3 stop, and b9603bd's move is ordered by the rulings file 2026-11-07T231500Z, \"J9.T2, the AC21.5 fold\"; eval-provenance-refuses-absolute-in-workdir-link's true solution is 162fa1d's one realpath decider, not the text comparison its write-once solution names. SPEC text drift the rulings recorded (the closed SPEC stays as written): AC33.2's premise is false, check.py has no --out=VALUE handling and its generic dash-token skip accepts the case; AC35.1's (slug, expectation) rows land as (slug, expectation, spark_guard) 3-tuples; job6.md's paths sweep is void, eval.yml keeps its push paths filter (ruling J6.T6); J9.T1's W: adds tests/test_benchmarks.py for the recorded head and base pin; carried: setuptools-ghsa-xmj3-open-on-master stays open until the 0.8.2 master merge; backlog exits: speed-gate-noise-floor, writer-options-one-decider, eval-harness-hygiene-2, get-started-cli-check-ceilings, docstring-accuracy-follow-ups, cli-starter-test-names, library-test-hygiene and eval-test-hygiene, all delivered"
+    },
+    {
+      "ts": "2026-11-12T11:07:03Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-12T22:57:04Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-6",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-13T00:41:46Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-6",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-13T00:43:52Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 67703c69c7f9552b4cfa597e1ca56cc01e1bdbf2..97bc65cf5efe: 1 reviewed, 1 changed.",
+      "since": "67703c69c7f9552b4cfa597e1ca56cc01e1bdbf2",
+      "until": "97bc65cf5efe6976349f98a202874f18698f1d54",
+      "reviewed": [
+        "writers-and-streaming"
+      ],
+      "changed": [
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-11-13T00:44:15Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-6",
+      "text": "delivered: rc-6 SPEC FR39-FR44, except AC43.6. FR39: _to_file derives its opener from the format (a46645f), every output, option list and message unchanged. AC39.2: git diff --numstat 0a0ecd8..HEAD of rand_engine/file_handlers/file_handler.py is 5 added, 5 deleted, net 0, the only rand_engine/ file changed, ruled met by the main thread at net 0 (each line a one-for-one substitution), not met as written (\"deletes more lines than it adds\"). FR40: library test hygiene 2. AC40.3 ruled met by inspection, each refusal row asserts on f.{format_type}, with a ceiling of its revert check: save refuses through a probe call before staging (_writer_batch.py:392-394), so no single mutation reaches assert not path.exists(). AC40.5: Job 3 was extended after its first verdict (2026-11-12T231139Z, MEDIUM, sweep rule) to give the _readme_landing .end()/.start() reads at tests/test_docs.py:847-848 the same named not-None assert (4b361eb), re-reviewed APPROVED 2026-11-12T231622Z. AC40.9: the three sweeps print 0 hits. FR41: eval harness hygiene 3. FR42: the K guard exits 1 on a K outside the integers 1 to 3 with one stderr line naming both bounds. FR43: eval test hygiene 2. AC43.2 and AC44.3: evals/run.py is 195 lines at 70e7668 and 197 at HEAD, numstat 12 added, 10 deleted, net +2, against PLAN.md:21 and :62's net-zero bound (SPEC AC43.2 \"nets zero lines\"), amended by the main thread after the Job 5 REJECT (verdict 2026-11-12T233351Z, HIGH: J5.T1 grew run.py) as the cost of one named unit seed_cwd (def, docstring, two blank lines), re-reviewed APPROVED 2026-11-12T234150Z. J6.T8 (4b9b5d3, 0018b91) makes reference_trial call run.seed_cwd in place of its own seed copy: tests/integrations/test_eval_tasks.py 766caa1..0018b91 is 2 added, 3 deleted, net -1. Job 5 + Job 6 combined on run.py and reference_trial: net +1. Job 6 was REJECTED 2026-11-12T235351Z (HIGH: reference_trial's docstring did not name evals/selfcheck.py as the transcript rule's source) and APPROVED 2026-11-12T235710Z after 0018b91. AC43.5 ran on the operator's order \"Delete :93 duplicate (Recommended)\" (56aa598). AC42.3: the POSIX skipif stands on the operator's order \"Confirm the skip (Recommended)\". AC43.6 not delivered, by main-thread ruling: a bare {\"method\": \"pk\"} parent is refused at layer 1 (its 0-based fk values reference no customer) before pk_identity runs, so no row on this fixture pins the comparison, and the permuted-parent refusal row pins pk_identity (a constant-returning mutation turns it red). FR44: the closure memory pass (agent-eval changed, writers-and-streaming reviewed), AC44.2 no CHANGELOG.md entry (0 lines changed). No bug was registered or resolved in rc-6; carried: setuptools-ghsa-xmj3-open-on-master stays open until the 0.8.2 master merge; backlog exits: to-file-opener-from-format, library-test-hygiene-2, eval-harness-hygiene-3 delivered, eval-test-hygiene-2 delivered without item 6 (AC43.6, a ceiling of the fixture)"
+    },
+    {
+      "ts": "2026-11-14T04:48:43Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-14T05:01:37Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-7",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-14T05:21:46Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-7",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-14T05:24:29Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 9974eeca4ab8128f727d5fef49edb64eb1a0c13b..8c1c9d83f2cc: 0 reviewed, 1 changed.",
+      "since": "9974eeca4ab8128f727d5fef49edb64eb1a0c13b",
+      "until": "8c1c9d83f2cc39671a03f25adda06473dd7f08d0",
+      "reviewed": [],
+      "changed": [
+        "writers-and-streaming"
+      ]
+    },
+    {
+      "ts": "2026-11-14T05:25:54Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-7",
+      "text": "delivered: rc-7 SPEC FR45-FR49, every AC. FR45 (writer-format-opener-one-decider, REBUILD, 2037d11): one table _SESSIONS and one lookup _session(format) in rand_engine/file_handlers/file_handler.py map a write format to its session and hold the only unsupported-format refusal; FileHandler.open_session and FileHandler.to_file replace _ACCEPTED, open_*, to_*, _to_file, __map_methods, writer_method and _open_session's dict and refusal; every written file, option list and option refusal message unchanged (AC45.2). AC45.4: git diff --numstat 22fa076..HEAD -- rand_engine is 26 added, 58 deleted, net -32, over four files (file_handler.py 21/36, _writer_batch.py 4/10, _writer_stream.py 1/1, writer.py 0/11), equal to the reviewer's +26/-58. The one behaviour change: an unsupported write format raises RandEngineError: unsupported write format '<format>' on save and on start, before anything is written, where a KeyError: '<format>' leaked (AC45.1). Its four RED cases (899ceea: save, start, FileHandler.open_session, FileHandler.to_file) fail at 899ceea (tests/test_5_files_write_batch.py and tests/test_5_files_write_stream.py: 4 failed, 162 passed) and pass at 2037d11 (166 passed). The intermediate commit test(J5.T2) 52adf5b (the call-shape move of grill ruling 3) is red alone, 30 failed in those two files plus test_writing_doc_inventory_matches_the_accepted_writer_options, 31 in all, and green at refactor(J5.T2) 2037d11. FR46-FR48 (test-hygiene-3, test-only, no atom changed): J1.T1 78cbaf7 is 20 added, 8 deleted, net +12, and J4.T1 87ca395 is 23 added, 16 deleted, net +7, against PLAN.md:54's 0..+2 bound, both accepted by their reviewers (verdicts 2026-11-14T050627Z and 2026-11-14T051108Z) and recorded as amendments in the grill record 2026-11-14T000000Z-main-thread-rc7-grill; Job 4 nets +5 with J4.T2's -2, Job 2 nets -4 (14/18), Job 3 nets 0 (3/3). AC48.3 ran on the operator's order \"Delete the glob assert (Recommended)\" (2026-11-14, 5ea9a65). The operator approved SPEC and PLAN: \"Aprovar SPEC e PLAN (Recommended)\" (2026-11-14, 3e9826a). All five job reviews APPROVED on the first pass (verdicts 2026-11-14T050605Z job 3, 050627Z job 1, 050652Z job 2, 051108Z job 4, 051822Z job 5), no re-review. FR49: the closure memory pass changed writers-and-streaming (AC49.1, f2f1113), CHANGELOG.md gains one 0.8.2 Fixed bullet for the refusal (AC49.2, 8c1c9d8), this summary (AC49.3). The non-blocking findings went to the intake report 0.8.2-rc4-intake.md rows 204-216; none is delivered by rc-7. No bug was registered or resolved in rc-7; carried: setuptools-ghsa-xmj3-open-on-master (CRITICAL) stays open and closes at the 0.8.2 promote (the master merge); backlog exits: writer-format-opener-one-decider delivered, test-hygiene-3 delivered (item 9 by deletion, on the operator's order)"
+    },
+    {
+      "ts": "2026-11-14T12:25:05Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-11-14T16:36:12Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-8",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-11-14T17:22:11Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-8",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-11-14T19:49:00Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 684f99177b7d8bce878ad0e5f8246d7bf5d7cab9..2bb7eeea8cc5: 1 reviewed, 1 changed.",
+      "since": "684f99177b7d8bce878ad0e5f8246d7bf5d7cab9",
+      "until": "2bb7eeea8cc5c62d43c1b0a9a6d416b0e708822b",
+      "reviewed": [
+        "benchmarks"
+      ],
+      "changed": [
+        "writers-and-streaming"
+      ]
+    },
+    {
+      "ts": "2026-11-14T19:49:52Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-8",
+      "text": "delivered: rc-8 SPEC FR50-FR54, every AC, AC54.2 amended. No behaviour of rand_engine changed in rc-8's jobs: git diff --numstat 8708582..HEAD -- rand_engine (8708582 is the rc's base, the work branch after the hotfix) is docstring additions only, _writer_batch.py 5 added 0 deleted and _writer_stream.py 2 added 0 deleted, all inside the save and start Raises sections. Net lines against 8708582, outside specs/: 35 added, 58 deleted, net -23 over 17 files. Job 1 (FR50, FR51 under tests/; dad9bcd J1.T1, 7c1c531 J1.T2, 151961a J1.T3) is 6 added, 24 deleted, net -18: three renames and two docstrings (AC50.1, AC50.2), the 12 dead imports under tests/ (AC51.1), and the docstring and comment claims citing the absent rand_engine.examples.spark_examples and a CommonRandSpecs base in tests/fixtures/f2_spark_generator_specs_right.py (J1.T3). Job 2 (FR52; a795b2b, 617cab5, e4fe700, all J2.T1) is 22 added, 33 deleted, net -11: the four load-by-path blocks became one load_by_path(name, path) in tests/conftest.py, the two one-call wrappers _load_eval_run and load_gate were inlined, _load_run and the check fixture stay, and the K-guard parametrize is one line (AC52.2). Job 3 (FR53 and AC51.1's last line; 3ca42fd and 97d97aa J3.T1, 1ed91e9 J3.T2, 27311aa J3.T3) is 7 added, 1 deleted, net +6: the save and start Raises sections and the one dead import benchmarks/comparison.py:12. AC51.1 spans two jobs by ruling: 12 imports in Job 1, 1 in Job 3; ruff check --select F401 --no-cache --isolated tests evals benchmarks scripts prints 54 hits, every one a tests.fixtures.* fixture import kept by grill ruling 4 (67 at 8708582). The collected count is unchanged by rc-8: pytest --collect-only tests/ prints 1822/1830 tests collected (8 deselected) at 8708582 and at HEAD, 1817/1825 at dea4f23, the hotfix adding five cases. Every job was REJECTED once, each for one HIGH, and APPROVED on re-review: Job 1 REJECTED 2026-11-14T164812Z (fixture docstrings citing the absent rand_engine.examples.spark_examples), APPROVED 2026-11-14T165226Z and on the head rebased onto the hotfix 2026-11-14T171526Z; Job 2 REJECTED 2026-11-14T165123Z (load_gate, a one-call wrapper over load_by_path, a seam of the main thread's own brief), APPROVED 2026-11-14T165446Z; Job 3 REJECTED 2026-11-14T164910Z (an empty-file clause the main thread's extension asked for, a refusal save does not make through DataGenerator), APPROVED 2026-11-14T165336Z and on the rebased head 2026-11-14T171443Z (stamps in .dadaia/states/verdicts/rand-engine/*rc8-job*). J3.T1 was extended by a second docs(J3.T1) commit (97d97aa) after the as-is missed refusal sites (file_handler.py:118, :201, :287, :331; _writer_batch.py:130, :142, :152, :255, :338), then reworked by J3.T3 (27311aa: the empty-file sentence deleted, the batching sentence covering drift across the parts of one output, the table clause a non-empty NUL-free string); per commit the Raises lines are 3ca42fd 5/0, 97d97aa 3/0, 27311aa 2/3, final 5/0 in _writer_batch.py and 2/0 in _writer_stream.py. The hotfix sqlite-overwrite-leaks-database-error landed mid-rc on feature/0.8.2 before the rc-8 merges (registration 36f7a39, REBUILD e8ecbfd, caused_by 0.8.0-rc4/J3.T2 at 8708582): its first fix 1b09e8f was REJECTED 2026-11-14T170219Z for its fix(bugs) label and caused_by none, and was redone by the revert aa1a895 and the REBUILD e8ecbfd, APPROVED 2026-11-14T170611Z, without rewriting history; the record's fix_sha hint still names 1b09e8f, stale by the tool's design (intake row 227), the fix being derived from the refactor(bugs) subject. A failed SQLite overwrite, onto an existing file that is not a database or a directory, now raises RandEngineError: sqlite write failed: <reason> as append does. AC54.2 (no CHANGELOG edit) is amended by main-thread ruling: CHANGELOG.md gains one 0.8.2 Fixed bullet for the hotfix (2bb7eee), tests/test_docs.py 99 passed; the memory pass changed writers-and-streaming and reviewed benchmarks (421d383, 5b0695b, AC54.1); this summary (AC54.3). Operator rulings verbatim (2026-11-14): \"Ratificar as duas (Recommended)\" (the drain), \"Aprovar SPEC e PLAN (Recommended)\" (SPEC and PLAN), \"Manter como está (Recommended)\" (row 206, tests/test_benchmarks.py:326, closed as a record, no J1.T4). Non-blocking findings went to the intake report 0.8.2-rc4-intake.md rows 219-227; none is delivered by rc-8; carried: setuptools-ghsa-xmj3-open-on-master (CRITICAL) stays open and closes at the 0.8.2 promote (the master merge); sqlite-overwrite-leaks-database-error was registered and resolved during rc-8, on the work branch; backlog exits: test-hygiene-4 delivered (item 4, row 206, closed as a record on the operator's ruling, not delivered), writer-raises-docstrings delivered"
+    },
+    {
+      "ts": "2026-12-06T14:32:20Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-8",
+      "text": "delivered: rc-8 SPEC FR50-FR54, every AC, AC54.2 as amended by the operator on 2026-12-06. No behaviour of rand_engine changed in rc-8's jobs: git diff --numstat 8708582..HEAD -- rand_engine (8708582 is the rc's base, the work branch after the hotfix) is docstring additions only, _writer_batch.py 5 added 0 deleted and _writer_stream.py 2 added 0 deleted, all inside the save and start Raises sections. Net lines of the candidate against 8708582, outside specs/ (git diff --numstat 8708582..HEAD -- . ':!specs'): 36 added, 58 deleted, net -22 over 18 files; the jobs alone, without CHANGELOG.md (1 added, 0 deleted), are 35 added, 58 deleted, net -23 over 17 files. Job 1 (FR50, FR51 under tests/; dad9bcd J1.T1, 7c1c531 J1.T2, 151961a J1.T3) is 6 added, 24 deleted, net -18: three renames and two docstrings (AC50.1, AC50.2), the 12 dead imports under tests/ (AC51.1), and the docstring and comment claims citing the absent rand_engine.examples.spark_examples and a CommonRandSpecs base in tests/fixtures/f2_spark_generator_specs_right.py (J1.T3). Job 2 (FR52; a795b2b, 617cab5, e4fe700, all J2.T1) is 22 added, 33 deleted, net -11: the four load-by-path blocks became one load_by_path(name, path) in tests/conftest.py, the two one-call wrappers _load_eval_run and load_gate were inlined, _load_run and the check fixture stay, and the K-guard parametrize is one line (AC52.2). Job 3 (FR53 and AC51.1's last line; 3ca42fd and 97d97aa J3.T1, 1ed91e9 J3.T2, 27311aa J3.T3) is 7 added, 1 deleted, net +6: the save and start Raises sections and the one dead import benchmarks/comparison.py:12. AC51.1 spans two jobs by ruling: 12 imports in Job 1, 1 in Job 3; ruff check --select F401 --no-cache --isolated tests evals benchmarks scripts prints 54 hits, every one a tests.fixtures.* fixture import kept by grill ruling 4 (67 at 8708582). The collected count is unchanged by rc-8: pytest --collect-only tests/ prints 1822/1830 tests collected (8 deselected) at 8708582 and at HEAD, 1817/1825 at dea4f23, the hotfix adding five cases. Every job was REJECTED once, each for one HIGH, and APPROVED on re-review: Job 1 REJECTED 2026-11-14T164812Z (fixture docstrings citing the absent rand_engine.examples.spark_examples), APPROVED 2026-11-14T165226Z and on the head rebased onto the hotfix 2026-11-14T171526Z; Job 2 REJECTED 2026-11-14T165123Z (load_gate, a one-call wrapper over load_by_path, a seam of the main thread's own brief), APPROVED 2026-11-14T165446Z; Job 3 REJECTED 2026-11-14T164910Z (an empty-file clause the main thread's extension asked for, a refusal save does not make through DataGenerator), APPROVED 2026-11-14T165336Z and on the rebased head 2026-11-14T171443Z (stamps in .dadaia/states/verdicts/rand-engine/*rc8-job*). J3.T1 was extended by a second docs(J3.T1) commit (97d97aa) after the as-is missed refusal sites (file_handler.py:118, :201, :287, :331; _writer_batch.py:130, :142, :152, :255, :338), then reworked by J3.T3 (27311aa: the empty-file sentence deleted, the batching sentence covering drift across the parts of one output, the table clause a non-empty NUL-free string); per commit the Raises lines are 3ca42fd 5/0, 97d97aa 3/0, 27311aa 2/3, final 5/0 in _writer_batch.py and 2/0 in _writer_stream.py. The hotfix sqlite-overwrite-leaks-database-error landed mid-rc on feature/0.8.2 before the rc-8 merges (registration 36f7a39, REBUILD e8ecbfd, caused_by 0.8.0-rc4/J3.T2 at 8708582): its first fix 1b09e8f was REJECTED 2026-11-14T170219Z for its fix(bugs) label and caused_by none, and was redone by the revert aa1a895 and the REBUILD e8ecbfd, APPROVED 2026-11-14T170611Z, without rewriting history; the record's fix_sha hint still names 1b09e8f, stale by the tool's design (intake row 227), the fix being derived from the refactor(bugs) subject. A failed SQLite overwrite, onto an existing file that is not a database or a directory, now raises RandEngineError: sqlite write failed: <reason> as append does. AC54.2 (no CHANGELOG edit) is amended by the operator on 2026-12-06, answer verbatim \"Admitir a linha (Recommended)\" (grill record .dadaia/reports/rand-engine/2026-12-06T143028Z-main-thread-grill-publish-flat-form.md, ruling 1): CHANGELOG.md gains one 0.8.2 Fixed bullet for the hotfix (2bb7eee), tests/test_docs.py 99 passed; the memory pass changed writers-and-streaming and reviewed benchmarks (421d383, 5b0695b, AC54.1); this summary (AC54.3). Operator rulings verbatim (2026-11-14): \"Ratificar as duas (Recommended)\" (the drain), \"Aprovar SPEC e PLAN (Recommended)\" (SPEC and PLAN), \"Manter como está (Recommended)\" (row 206, tests/test_benchmarks.py:326, closed as a record, no J1.T4). Non-blocking findings went to the intake report 0.8.2-rc4-intake.md rows 219-227; none is delivered by rc-8; carried: setuptools-ghsa-xmj3-open-on-master (CRITICAL) stays open and closes at the 0.8.2 promote (the master merge); sqlite-overwrite-leaks-database-error was registered and resolved during rc-8, on the work branch; backlog exits: test-hygiene-4 delivered (item 4, row 206, closed as a record on the operator's ruling, not delivered), writer-raises-docstrings delivered"
+    },
+    {
+      "ts": "2026-12-06T17:02:55Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-06T17:10:18Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-9",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-06T17:32:46Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-9",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-06T17:33:36Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 5b0695b6c0e7c7e31a2fc69fa143306d3542e89b..e3214fcdb399: 1 reviewed, 1 changed.",
+      "since": "5b0695b6c0e7c7e31a2fc69fa143306d3542e89b",
+      "until": "e3214fcdb39924bc82a6aa4a0d3aa05d1aa9973d",
+      "reviewed": [
+        "public-api"
+      ],
+      "changed": [
+        "documentation"
+      ]
+    },
+    {
+      "ts": "2026-12-06T17:36:26Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-9",
+      "text": "delivered: rc-9 SPEC FR55-FR58, every AC, one word of the need sentence tightened after approval as AC55.1 allows (\"J1.T2 may tighten it\"). Origin operator-demand: ruling 4, 2026-12-06, verbatim \"rc-9 só da 1ª tela, hoje (Recommended)\", and ruling 5, verbatim \"Aprovar SPEC e PLAN (Recommended)\" (grill record 2026-12-06T143028Z-main-thread-grill-publish-flat-form.md). Job 1, one job, reviewed APPROVED at 9a2777d (verdict 2026-12-06T172837Z-dd-code-reviewer-rc9-job1-rereview); the main thread's merge gate ran the repo's verify line, 1822 passed. FR55 (fd22cb9 test(J1.T1), ea37137, c682fcd and 9a2777d docs(J1.T2)): README.md lines 1-39 are replaced by one need sentence with no digit and no link, the four badges unchanged, the install lines, three examples each followed by a text fence holding its printed output (seed 42, 1,000,000 rows, 49805 null amounts; seeds 1 and 2, orphans: 0; seed 7, three dict events) and a which-tool table for rand-engine, Faker, Mimesis and dbldatagen; git grep -nE '39153239357|4\\.8|×' -- README.md prints nothing and no line from ## Get-started starters to the end changed. The approved need sentence said \"related tables whose foreign keys always match\"; 9a2777d makes it \"foreign keys match\", because the job review reproduced orphans when parent_size exceeds the parent rows generated (docs/4_CONSTRAINTS.md:67-68 states that condition). FR56 (ea37137): the PyPI summary in pyproject.toml and the first line of rand_engine/__init__.py read \"Synthetic test data from one Python dict: pandas or Spark DataFrames, Parquet, CSV and JSON files, dict streams for Kafka, and related tables with foreign keys.\" (160 characters, no \"fast\"); rand_engine/llms.txt:9 describes the new README. git diff 1ce4125 -- rand_engine changes those two lines only. FR57 (f76b7d7 docs(J1.T3)): CHANGELOG.md dates 0.8.2 2026-12-06 and its README bullet describes the new first screen, the 4.8x figure kept in the comparison page. Net lines of the candidate against 1ce4125, outside specs/ (git diff --numstat 1ce4125..HEAD -- . ':!specs'): 87 added, 24 deleted, net +63 over 6 files (README.md 65/14, tests/test_docs.py 17/5, CHANGELOG.md 2/2, pyproject.toml 1/1, rand_engine/__init__.py 1/1, rand_engine/llms.txt 1/1); the growth is the three output fences, the three examples and the which-tool table the SPEC requires. tests/test_docs.py: 99 passed; with tests/integrations/test_public_api.py: 187 passed, at 92f5554 (Java 17, the shared poetry venv). FR58: the memory pass changed documentation (the landing README order, the need sentence, the which-tool table, the printed-output rule) and reviewed public-api unchanged, catalog regenerated (e3214fc, 92f5554); this summary (AC58.2). Findings below HIGH of the job review are records in the intake report 0.8.2-rc4-intake.md rows 230-234, not carried work; carried: setuptools-ghsa-xmj3-open-on-master (CRITICAL) stays open and closes at the 0.8.2 promote (the master merge); backlog exits: none (Origin operator-demand)"
+    },
+    {
+      "ts": "2026-12-08T14:36:45Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-08T15:31:55Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-10",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-08T21:36:39Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-10",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-08T21:43:41Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 92f5554886e589a05a643e91dfabddc589e0c7e8..c7f2046ddaba: 0 reviewed, 12 changed.",
+      "since": "92f5554886e589a05a643e91dfabddc589e0c7e8",
+      "until": "c7f2046ddaba007faa7cad815aa1decb0663ae6b",
+      "reviewed": [],
+      "changed": [
+        "public-api",
+        "templates-and-examples",
+        "data-generator",
+        "generation-methods",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "agent-eval",
+        "benchmarks",
+        "pk-fk-constraints",
+        "rand-spec-grammar"
+      ]
+    },
+    {
+      "ts": "2026-12-08T21:44:22Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-10",
+      "text": "delivered: rc-10 SPEC FR59-FR68, every AC, with the rulings made during implementation recorded in SPEC section 7 (AC65.3 delivered as RandSpec beside dict, main-thread ruling M36). Six jobs merged into wt-rc in the order 1, 4, 2, 5, 7, 6, each on an APPROVED verdict (.dadaia/states/verdicts/rand-engine/2026-12-08T*-dd-code-reviewer-rc10-*): Job 1 and Job 4 in one round; Job 2, Job 5, Job 7 and Job 6 in two, round 1 REJECTED each time; 10 rounds. verify at each job merge (.dadaia/tmp/main-thread/20261208/rc10-job<n>-merge.log): Job 1 1834 passed in 233.90 s, Job 4 1854 passed in 186.82 s, Job 2 2366 passed in 163.47 s (the run before Job 5), Job 5 2740 passed and 7 skipped in 149.10 s, Job 7 2740 passed and 7 skipped in 159.35 s, Job 6 2763 passed and 7 skipped in 166.15 s (the run after Job 6). Net lines, git diff --numstat bde99e5..4557db0 -- . ':!specs' (bde99e5, the PLAN's base, is an ancestor of HEAD): 101 files, 6153 added, 5238 deleted, net +915. rand_engine/validators/ 790 added, 1416 deleted, net -626 (wc -l 1507 at bde99e5, 881 at 4557db0); rand_engine/ top-level files 946 added, 3 deleted, net +943, of which the generated randspec.schema.json is 653 and randspec_types.py 261; rand_engine/examples/ -81, main/ -2, templates/ -2, core/, cases/ and file_handlers/ 0; tests/ 2859 added, 2766 deleted, net +93 (Python lines 14728 at bde99e5, 14821 at 4557db0); docs/ +172; scripts/ +185 (catalog_artifacts.py); root files +231 (poetry.lock +217); evals/ +4; skills/ -2; benchmarks/ and .github/ 0. Reconcile: ADR 0003 and ADR 0004 measured_by repaired in place (0004 stays proposed); constitution invariants 1 and 4 take FR64's wording (AC68.2); memory pass over 12 atoms and ARCHITECTURE.md. Nothing is published by this candidate (operator, 2026-12-08: no publication before 1.0.0): pyproject.toml stays 0.8.2 and the CHANGELOG section stays ## [Unreleased]; carried: the generate CLI half of randspec-json-schema-generate-cli, to rc-11; ADR 0004's acceptance, the operator's ruling the main thread writes; the open bug setuptools-ghsa-xmj3-open-on-master (CRITICAL, default branch only) stays open until the 1.0.0 promote (PLAN R4). The findings below HIGH are records 308-332 of .dadaia/reports/rand-engine/0.8.2-rc4-intake.md; rc-11 (dataset spec, generate CLI, the record pass) takes the ones marked for it; they are not carried work of this candidate; backlog exits: delivered to 0.8.2: randspec-catalog-validation, structured-spec-errors, randspec-rename-table, seed-per-column, randspec-types, randspec-flat-columns; randspec-json-schema-generate-cli stays active for its generate CLI half"
+    },
+    {
+      "ts": "2026-12-08T22:18:19Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-08T23:17:05Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-11",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-13T06:17:32Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-11",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-13T06:25:26Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 18e76088c854033db2401ccbefad64754dfe09a1..b9ef5d2abce0: 0 reviewed, 10 changed.",
+      "since": "18e76088c854033db2401ccbefad64754dfe09a1",
+      "until": "b9ef5d2abce01169a5f1ded367447603598fe5dd",
+      "reviewed": [],
+      "changed": [
+        "pk-fk-constraints",
+        "rand-spec-grammar",
+        "data-generator",
+        "spark-generator",
+        "public-api",
+        "get-started-cli",
+        "generation-methods",
+        "documentation",
+        "benchmarks",
+        "agent-eval"
+      ]
+    },
+    {
+      "ts": "2026-12-13T06:26:05Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-11",
+      "text": "delivered: rc-11 SPEC FR69-FR77, every AC, with the rulings made during implementation recorded in SPEC section 7, PLAN section 5 \"As delivered\" and the delivered lines of job files 1, 3, 4 and 5 (f2eecfb). Six jobs merged into wt-rc in the order 2, 1, 3, 5, 4, 6, each on an APPROVED verdict (.dadaia/states/verdicts/rand-engine/2026-12-*-dd-code-reviewer-rc11-*): Job 1 and Job 3 in one round; Job 2, Job 5, Job 4 and Job 6 in two, round 1 REJECTED each time; 10 rounds. verify at each job merge: Job 2 2774 passed in 232.27 s and Job 1 2780 passed in 218.34 s (.dadaia/reports/rand-engine/20261202-full-audit/SYNTHESIS-NOTES.md, the 2026-12-08 23:53Z and 23:57Z lines; those two logs expired), Job 3 2880 passed in 332.22 s, Job 5 2948 passed in 175.72 s, Job 4 2981 passed in 164.59 s, Job 6 2982 passed in 163.34 s, each with 7 skipped (.dadaia/tmp/main-thread/20261213/rc11-job<n>-merge.log). One bug lane landed on the work branch during the candidate and wt-rc was rebased onto it: get-started-path-print-raises-on-console-encoding (report bd5f66e, REBUILD 9c3b93a, resolve 6621e9b, test correction 596f7aa), resolved and kept in BUGS.jsonl for the next candidate's bug window review. Net lines, git diff --numstat 596f7aa..27f7ae0 -- . ':!specs' (596f7aa is the merge-base with feature/0.8.2): 39 files, 2198 added, 643 deleted, net +1555. rand_engine/ 571 added, 150 deleted over 10 files: hand-written 376 added, 133 deleted (cli.py 45/1, main/data_generator.py 58/4, main/spark_generator.py 66/4, validators/catalog.py 45/58, validators/dataset.py 89/0 new, validators/spec_validator.py 59/53, cases/lake.py.txt 14/13), generated 195 added, 17 deleted (randspec.schema.json 177/12, randspec_types.py 14/2, llms.txt 4/3); tests/ 1215 added, 322 deleted over 14 files; docs/ 262/94 over 7; scripts/catalog_artifacts.py 60/24; skills/ 31/22; benchmarks/ 15/2; evals/ 16/14 over 3; root files README.md 16/9 and CHANGELOG.md 12/6. Reconcile: ADR 0004 measured_by repaired in place (f61344a, AC77.3); constitution invariant 4 takes FR71's wording (99f0114, AC77.1); memory pass over 10 atoms, index.md and ARCHITECTURE.md, catalog regenerated (b9ef5d2, c716df1; AC77.4, AC77.5). Nothing is published by this candidate (operator, 2026-12-08: no publication before 1.0.0): pyproject.toml stays 0.8.2 and the CHANGELOG section stays ## [Unreleased]; carried: ADR 0005's acceptance (status, ruling, amends 0002), the operator's ruling the main thread writes; the open bug setuptools-ghsa-xmj3-open-on-master (CRITICAL, default branch only) stays open until the 1.0.0 promote. The findings below HIGH are records 333 to 397 of .dadaia/reports/rand-engine/0.8.2-rc4-intake.md; the next candidate, rc-12 (the gaps), takes the ones marked for it; they are not carried work of this candidate; backlog exits: delivered to 0.8.2: dataset-spec-fk-references, randspec-json-schema-generate-cli"
+    },
+    {
+      "ts": "2026-12-13T22:21:59Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-15T00:40:18Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-12",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-15T07:32:42Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-12",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-15T07:44:37Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over c716df16cb95b1a594374e12e991911f330d33b2..b22c5215f28e: 1 reviewed, 10 changed.",
+      "since": "c716df16cb95b1a594374e12e991911f330d33b2",
+      "until": "b22c5215f28ea8dfe6b1cfdad644bab2088fae32",
+      "reviewed": [
+        "templates-and-examples"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "generation-methods",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "benchmarks",
+        "pk-fk-constraints",
+        "rand-spec-grammar"
+      ]
+    },
+    {
+      "ts": "2026-12-15T07:45:40Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-12",
+      "text": "delivered: rc-12 SPEC FR78-FR88, every AC, with the rulings made during implementation recorded in SPEC section 7 (dee4491) and PLAN section 7 and the job files' delivered lists (a404403); where the build left an approved line, section 7 states what was built. FR78: weighted_choice and weighted_choice_map accept int or float weights, relative and normalised (finite in float64, never bool or negative, at least one positive, a finite sum, the map judged over every pair); one alias sampler draws one uniform number per row for weighted_choice, weighted_choice_map, poisson and zipf, so a weight of 10**9 builds no list; a zero-weight value is never drawn; poisson joins the chunk-invariant methods; the seeded values of the four methods change once; the weighted_choice and weighted_choice_map rows leave the base benchmark comparison until the 1.0.0 tag (operator rulings 33 and 37). FR79: new methods date and timestamp (UTC day, UTC instant in whole seconds) on both engines, native in pandas, Parquet and Spark; FR80: new method decimal (min, max, scale), exact decimal128 on both engines; CSV, JSON lines, SQLite and stream_dict write the three in one text form, decided by the column type. FR81: an fk in DataGenerator.from_dataset accepts null_rate, every non-null value in its parent; Spark keeps the refusal. FR82: date_text with time directives renders through a run table, seeded values unchanged (scratch probe 0.2995 to 0.0430 s at 1M rows, intake 440; the Benchmarks run of the push is the record). FR83: writers take only overwrite and append; a folder overwrite removes only the part files the writers own (one matcher for both writers), keeps every other entry, rolls back a failed move, and two cases stay non-atomic (a killed process, a failed removal), documented; a destination of the wrong shape is refused before any write. FR84: poetry.lock on pandas 3.1.2; verify on pandas 3 at Job 1's merge 2976 passed in 235.85 s, against 163.34 s for the last pandas 2.2.3 run (rc-11 Job 6). FR85: integer without int_type is int32 on both engines. FR86: no record message starts with its path; the cannot_generate, legacy_kwargs and Spark fixes are true. FR87: the record pass of intake 300-404 (AC87.4 met with two more by-name reads, SPEC section 7). FR88: three ADRs proposed (0006 amending 0004, 0007 amending 0005, 0008 amending 0003, measured_by repaired in b38b152); the constitution Direction line takes the SPEC's wording (7c5c103); memory pass over 11 atoms, index.md, ARCHITECTURE.md and QUALITY.md, catalog regenerated (b22c521, b0f17f0). Seventeen jobs merged into wt-rc on APPROVED verdicts (.dadaia/states/verdicts/rand-engine/), Jobs 15 to 17 the finding batch; verify at the last five merges (.dadaia/tmp/main-thread/20261215/rc12-job<n>-merge.log): Job 13 3377 passed in 174.62 s, Job 17 3393 passed in 233.01 s, Job 16 3448 passed in 182.55 s, Job 15 3540 passed in 178.69 s, Job 14 3540 passed in 184.11 s, each with 7 skipped. Three bugs registered and resolved inside the candidate: date-format-directive-rule-misses-repeat-and-empty (3f11816), spark-column-name-with-backtick-or-dot-raises-in-text-gens (08299bc), spark-distincts-column-named-like-a-frame-column-is-ambiguous (35a0679). Net lines, git diff --numstat 5b28190..2a53e40 -- . ':!specs' (5b28190, the work branch at the define): 52 files, 2350 added, 409 deleted, net +1941; rand_engine/core +97, validators +55, file_handlers +12, main +4, examples 0, top-level files +165 (the generated schema and types, llms.txt), tests +1425, docs +59, benchmarks +17, skills +5, scripts 0, root files +102 (CHANGELOG.md, README.md, poetry.lock). Nothing is published by this candidate (operator, 2026-12-08: no publication before 1.0.0): pyproject.toml stays 0.8.2 and the CHANGELOG section stays ## [Unreleased]; carried: to the operator, the acceptance of ADRs 0006, 0007 and 0008 (status, ruling, amends 0004, 0005 and 0003), the operator's ruling the main thread writes; the approval by name, under constitution invariant 12, of the five v0.6.4 SparkCore bodies changed beyond the four named (gen_distincts, gen_ints, gen_ints_zfilled, gen_unix_timestamps, gen_dates; SPEC.md section 7); the product-contract changes ruled by the main thread (SPEC.md section 7: the float64 weight rule, the timestamp fraction form, the cannot_generate fix, the column-map exit 2, the shared part matcher, the symlink and empty-folder limits); the order to remove the duplicate CLI test test_generate_column_map_stem_refused_by_the_name_rule (intake 433). The open bug setuptools-ghsa-xmj3-open-on-master (CRITICAL, default branch only) stays open until the 1.0.0 promote. The findings below HIGH are records 398 to 466 of .dadaia/reports/rand-engine/0.8.2-rc4-intake.md; the next candidates take the ones marked for them; they are not carried work of this candidate; backlog exits: delivered to 0.8.2: fractional-weights-alias-sampler, native-datetime-output, nullable-fk, decimal-money-columns, dates-time-directives-perf"
+    },
+    {
+      "ts": "2026-12-15T07:47:44Z",
+      "agent": "dd-product-engineer",
+      "kind": "note",
+      "candidate": "rc-12",
+      "text": "Correction to the rc-12 closure summary (efcad19): its \"every AC\" and its FR87 clause \"AC87.4 met with two more by-name reads\" are false. AC87.4 is not met as written (SPEC.md section 7, B31): references is also read by name in _legacy (spec_validator.py:93-94) and in the dataset rule (:508-513); the repeated decider goes to the intake. Every other AC holds as section 7 states."
+    },
+    {
+      "ts": "2026-12-15T08:06:57Z",
+      "agent": "dd-product-engineer",
+      "kind": "note",
+      "candidate": "rc-12",
+      "text": "Second correction to the rc-12 closure summary (efcad19), recording what the SPEC orders the closure to record and the summary lacks. AC87.12: the rand-engine list start time, measured at ee435c8 on pandas 3.1.2, five runs of PYTHONPATH=. python3 -m rand_engine list, wall time each: 0.764, 0.599, 0.563, 0.535, 0.568 s (range 0.535 to 0.764 s; 1-minute load average 2.71 before and 3.21 after, 8 CPUs, another agent measuring on the machine), beside the as-is 0.46 to 0.52 s the AC quotes (researcher's as-is section 7). AC82.2: D82.2's target as the SPEC states it, about 6x today's tree at 1M rows (as-is section 3e: 0.238 s to about 0.040 s, 4.2 to about 24 rows/us), a number and not a gate; the measurement is read from the Benchmarks workflow run of this candidate's push, which follows the merge into feature/0.8.2, so the run is named here and not yet quoted. AC84.2: verify on pandas 3.1.2 at Job 1's merge, 2976 passed in 235.85 s (.dadaia/tmp/main-thread/20261214/rc12-job1-merge.log; neither PLAN section 7 nor the job file records that path, it is the main thread's merge log), beside the last pandas 2.2.3 verify as PLAN section 2d and job1.md give it, 2976 passed in 181.60 s (.dadaia/tmp/main-thread/20261213/hotfix-sibling-codeql-merge.log). The summary's 163.34 s is another pandas 2.2.3 run, rc-11 Job 6's merge, 2982 passed (.dadaia/tmp/main-thread/20261213/rc11-job6-merge.log). All three logs exist now; the tmp zone expires them. AC87.4: of the two by-name reads SPEC section 7 names, the dataset rule (rand_engine/validators/spec_validator.py:508-513) is base code, present at 5b28190 (:476-481); the candidate added the read in _legacy (:93-94) and the one at rand_engine/validators/spec_validator.py:524 in _spark, use = f\"DataGenerator{'.from_dataset' * any(p.name == 'references' for p in method.params)}\", both in d84ea51 (J3.T6). The first note's sentence \"Every other AC holds as section 7 states\" is corrected: AC87.4 is not met as written; AC87.12, AC82.2 and AC84.2 hold as recorded in this note; every other AC holds as SPEC section 7 states."
+    },
+    {
+      "ts": "2026-12-24T13:07:04Z",
+      "agent": "dd-product-engineer",
+      "kind": "note",
+      "candidate": "rc-12",
+      "text": "Operator rulings at closure, 2026-12-24 (grill record .dadaia/reports/rand-engine/2026-12-13T202226Z-main-thread-grill-rc12-gaps.md, section \"Operator rulings at closure\"; SPEC.md section 6 items 5-8, 1f6e37f): what the closure summary (efcad19) carried to the operator is settled. Ruling 39: the five v0.6.4 SparkCore bodies gen_distincts, gen_ints, gen_ints_zfilled, gen_unix_timestamps and gen_dates are approved by name under constitution invariant 12 (\"Aprovar as cinco (Recomendado)\"). Ruling 40: ADRs 0006, 0007 and 0008 are accepted (\"Aceitar os três (Recomendado)\"), written by the main thread in 7ef0ec2. Ruling 41: the eight behaviour changes the main thread ruled during implementation and the tests moved beyond the approved asserts table are confirmed as built and documented (\"Confirmar todas (Recomendado)\"). Ruling 42: the duplicate CLI test test_generate_column_map_stem_refused_by_the_name_rule is removed (\"Remover (Recomendado)\"); it leaves in the first job of the next candidate, rc-13, not in this one. Still carried: the open bug setuptools-ghsa-xmj3-open-on-master stays open until the 1.0.0 promote."
+    },
+    {
+      "ts": "2026-12-25T21:52:01Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-25T22:42:59Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-13",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-26T13:12:34Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-13",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-26T13:16:20Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over b0f17f01baf732592ac8e61e839ddc79e30a07a9..e75fbedc6411: 2 reviewed, 10 changed.",
+      "since": "b0f17f01baf732592ac8e61e839ddc79e30a07a9",
+      "until": "e75fbedc6411997e88ce88593bdd58a5507a1c1c",
+      "reviewed": [
+        "agent-eval",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "public-api",
+        "templates-and-examples",
+        "data-generator",
+        "generation-methods",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "benchmarks",
+        "rand-spec-grammar"
+      ]
+    },
+    {
+      "ts": "2026-12-26T13:23:39Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-13",
+      "text": "delivered: rc-13 SPEC FR89-FR97, the ACs as amended by the rulings recorded in SPEC section 6 (rulings 49-54, C4-C15; 1cb6df1, 7794c59). FR89: docs/benchmarks.json and docs/BENCHMARKS.md are the record of Benchmarks run 51593871830 of c66ccc4; the speed gate's base runs every row its tree can and a run that compares no row with the base fails (ruling 51); a base refusal keeps one line; the duplicate CLI test left (ruling 42). FR90: integer columns of int8, uint8, int16 and uint16 no longer depend on how rows are split; their seeded values change once (ruling 45, NPCore.gen_ints approved by name). FR91: RandSpecs.from_schema gives date, timestamp and decimal columns for Arrow dates, timestamps of any unit and zone, and decimals of scale 0 to 18 (ruling 38). FR92: max_memory (default 1GB, None disables) on DataGenerator and from_dataset; above the budget (never at 100,000 rows or fewer) writers, SQLite and stream_dict generate in near-equal chunks from a 100-row sample and per-format factors, refuse a chunk whose type would change a value with the advice max_memory=None, and get_df refuses above the budget with the estimate and the advice in its message; plan() reports rows, bytes per row, chunk rows, chunks and peak; ADR 0009 accepted (ruling 54, 5f41369). The Job 4 hand-back measured mixed10 at 10^7 rows to Parquet at a 346 MB peak at 1GB and 253 MB at 256MB (intake 474, AC92.10). FR93: stream_dict draws a records-per-second rate per microbatch and sleeps once after it, no limit by default (StreamHandler approved by name, ruling 50). FR94: rand-engine benchmark --max-memory times Parquet, CSV and JSON writes on the user's machine (default run 6.28 s, intake 478, AC94.3). FR95: trigger(interval=), SparkGenerator(random_spec=) and its random_spec attribute (ruling 52); wrapped_df_generator and FileWriterError gone; six internal names private (ruling 53); the writers' chainable methods annotated as returning the writer. FR96: the pages, skill, llms.txt and CHANGELOG [Unreleased] state the budget, plan, benchmark, the rate and the renames. FR97: memory pass over 12 atoms (10 changed, 2 reviewed), index.md, ARCHITECTURE.md and QUALITY.md, catalog regenerated (e75fbed, 8412359). Ten jobs merged into wt-rc on APPROVED verdicts (.dadaia/states/verdicts/rand-engine/), Jobs 9 and 10 the finding batch; verify at each merge (.dadaia/tmp/main-thread/20261225/rc13-job-<n>.log): Job 1 3551 passed in 236.17 s, Job 2 3546 in 276.60 s, Job 3 3552 in 246.87 s, Job 4 3603 in 210.91 s, Job 5 3618 in 261.93 s, Job 6 3607 in 282.94 s, Job 7 3609 in 211.08 s, Job 9 3666 in 223.33 s, Job 10 3679 in 233.81 s, Job 8 3679 in 260.00 s, each with 7 skipped; the suite at a1f01cc, run by the product engineer with Java 17: 3679 passed, 7 skipped in 235.54 s. Three bugs registered and resolved inside the candidate: integer-small-int-values-depend-on-batch-size (8dc646d), speed-gate-base-rows-all-absent (bed9d7e), writer-mode-annotated-callable (e015360). Net lines, git diff --numstat c66ccc4..a1f01cc -- . ':!specs': 45 files, 1818 added, 650 deleted, net +1168; source rand_engine/ without llms.txt 13 files +402 -198, net +204 (file_handlers +136, main +51, cli.py +20, examples +3, core +2, utils 0, validators -8); tests 16 files +798 -73, net +725; docs pages 6 files +152 -22, net +130, and the benchmark record (docs/benchmarks.json, docs/BENCHMARKS.md) +423 -342, net +81; llms.txt +6, CHANGELOG.md +14, README.md 0, skills +4, benchmarks +4, evals 0, .github 0. Nothing is published by this candidate (operator, 2026-12-08: no publication before 1.0.0): pyproject.toml stays 0.8.2 and the CHANGELOG section stays ## [Unreleased]; carried: the open bug setuptools-ghsa-xmj3-open-on-master (CRITICAL, default branch only) stays open until the 1.0.0 promote. For rc-14's first job, intake 488 and 490 (writeStream's timeout by time.time(), DataGenerator.size and .transformers without a return type, a NumPy float32 rate raising a raw TypeError, the shared CLI tail hiding a library defect of benchmark, a 19-digit padded budget text refused, the unused Callable import and the unread _microbatch_def in writer.py) and 491 (the plan format refusal has fix None, the chunk and SQLite refusals carry no fix); for rc-14's docs job, intake 494 and 496. The docs' derived-from marks are not regenerated: no tool writes or checks them. The candidate's intake records are 467 to 496 of .dadaia/reports/rand-engine/0.8.2-rc4-intake.md; every HIGH among them was fixed inside the candidate, and only those named here stay open; backlog exits: delivered to 0.8.2: hardware-chunk-study, memory-budget-chunked-output, stream-rate-per-microbatch"
+    },
+    {
+      "ts": "2026-12-26T23:34:47Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-26T23:48:21Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-14",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-27T03:01:13Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-14",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-27T03:08:14Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 8412359c2bc106123541d6552f3128792228a8aa..ab463b29104c: 10 reviewed, 9 changed.",
+      "since": "8412359c2bc106123541d6552f3128792228a8aa",
+      "until": "ab463b29104c2875589582376322dd1bb250822c",
+      "reviewed": [
+        "public-api",
+        "data-generator",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "agent-eval",
+        "benchmarks",
+        "pk-fk-constraints",
+        "rand-spec-grammar"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "agent-eval",
+        "benchmarks",
+        "rand-spec-grammar"
+      ]
+    },
+    {
+      "ts": "2026-12-27T03:11:12Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-14",
+      "text": "delivered: rc-14 SPEC FR98-FR106 (rulings 55-63, D1-D16; 35c5409). FR98, FR99: four small defects, public types on the generators and writers, three more private writer attributes. FR100, FR103, FR104: word addresses with every published address answering by its page or a redirect, the Why page, one generated methods page, gallery, S3 and database recipes, changelog and roadmap pages. FR101, FR102: benchmarks/endtoend.py and the public benchmark page, measured by Benchmarks run 52043355709 on e1bc55f in 11 min 56 s (the harness job 11 min 48 s; Job 4's report of 11,956 s was a misreading); the old comparison with its 10 tests is deleted (ruling 57). FR106, added after approval: Job 5 (eval recorder, wrong types, overwrite data loss, one compression table), Job 6 (docs findings), Job 7 (Windows stream tests), and in Job 2 the text cast that takes 1M stream_dict records from 6.69-7.12 s to 4.11-4.22 s (review of its round 5). Seven jobs merged on APPROVED verdicts (.dadaia/states/verdicts/rand-engine/), in merge order with the merge's own pytest line and, where logged, wall time (.dadaia/reports/rand-engine/rc14-merge-logs/): Job 1 3689 passed in 403.89 s; Job 3 3703 in 341.93 s (347 s); Job 5 3717 in 327.14 s (332 s); Job 6 3718 in 360.18 s (365 s); Job 2 3734 in 309.37 s (313 s), after three REJECTED rounds; Job 4 3737 in 236.61 s (240 s); Job 7 3737 in 226.46 s (230 s). CI Tests on Push 52047502728 of 50e7220: every job green, the four Windows legs included. Ten bugs registered and resolved inside the candidate, by feature (specs/bugs/BUGS.jsonl): file writers and streams, four: stream-parquet-bz2-deletes-parts-then-raises (CRITICAL, data loss, from rc-12), parquet-compression-outside-the-page-raises-raw-error, wrong-type-format-compression-table-raises-raw-typeerror (both from 0.7.0), write-stream-timeout-follows-wall-clock; surface reduced, since one compression table replaces several checks and no path removes a part before its replacement exists. DataGenerator, three from rc-13: stream-dict-numpy-float-rate-raises-typeerror, plan-format-list-raises-raw-typeerror, dataset-get-df-refusal-advises-size; surface reduced for refusals, one branch added for the text cast. Agent eval, one: eval-recorder-crashes-on-pypi-release (HIGH, from rc-4); 10 of the ledger's 47 records name evals/_check.py, so this file is the one to watch. Site, one: agent-context-nav-link-404. Tests, one: stream-tests-count-one-pass-from-a-zero-timeout, caused by this candidate's own overwrite fix, the only one a fix of this candidate caused. Net lines, git diff aa716d2..50e7220 without specs: 64 files +4053 -2005; rand_engine without llms.txt 8 files +83 -66; tests 13 files +446 -342. What did not hold as written is SPEC section 7a, none loosened: the Why page states eight results against DuckDB by hand (D103.1), the reason for the missing 100M records cells is false (D101.4, D102.2), a lead under 5% has no ratio (D102.2), no peak memory on Windows (AC101.1), 42 minutes estimated against 12 (D101.5), three pins and not two (D101.6), the internal record compares 2 of 54 rows (D102.5). Memory pass: 10 atoms reviewed, 9 changed, ARCHITECTURE.md, QUALITY.md, index.md and the catalog (55327b8, ab463b2); carried: to the next candidate, the benchmark page measured again with the corrections of intake 525 (backlog release-1-0); findings below HIGH of intake 505 and 507 (stream_dict(np.float32(0.1), 0.1) refused as min above max, a rate of 10**400, generate printing a library ValueError as the user's, option() with a list as its key) and 519 (an Arrow list column holding a null reaches the records as NumPy arrays); a bug proposal of intake 520, not registered: on pandas 2.2.0 stream_dict never returns when a transformer drops every column. The open bug setuptools-ghsa-xmj3-open-on-master stays open until the 1.0.0 promote; backlog exits: docs-restructure and public-benchmark-page delivered to 0.8.2 (0ab3cda); release-1-0, quality-rubric-nine, adoption-measured, native-core-research and stream-datetime-stable-text stay live"
+    },
+    {
+      "ts": "2026-12-27T12:37:50Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-27T12:42:56Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-15",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-27T21:31:07Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-15",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-27T23:30:06Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over 2f27a13404e982f6b6b86f232f9e2ee4427b71a7..b422424dc051: 2 reviewed, 10 changed.",
+      "since": "2f27a13404e982f6b6b86f232f9e2ee4427b71a7",
+      "until": "b422424dc051276770e56bb97fac8ff9737712e0",
+      "reviewed": [
+        "generation-methods",
+        "pk-fk-constraints"
+      ],
+      "changed": [
+        "public-api",
+        "data-generator",
+        "spark-generator",
+        "documentation",
+        "get-started-cli",
+        "writers-and-streaming",
+        "agent-eval",
+        "benchmarks",
+        "rand-spec-grammar",
+        "templates-and-examples"
+      ]
+    },
+    {
+      "ts": "2026-12-27T23:30:07Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-15",
+      "text": "delivered: rc-15 SPEC FR107-FR116 (rulings 64-73). A wrong call argument raises RandEngineError with a fix, from one judge of arguments and one table of writer options; two streams that never returned are corrected, and a Parquet append under ~ no longer loses rows; refusals name the change that works; 10M booleans take 0.038-0.041 s against 0.122-0.136 s, and 3M Parquet rows under a 100MB budget 2.51-3.55 s against 9.71-14.49 s (review of Job 3); the Stability page, the public spec types, UUID and orphan key recipes, share tags. Eleven jobs merged on APPROVED verdicts, four of them planned (SPEC section 7a); the suite went from 3756 passed at the merge of Job 3 to 4786 at that of Job 11. CI Tests on Push 52186767918 of c0e83d9: every job green. Agent eval after Job 7: candidate wheel 29 of 30, 0.8.1 11 of 30; discovery on the published release 0 of 3. 24 bugs registered, 22 resolved and 2 superseded by a successor. The eight of the Origin, all resolved: call-arguments-raise-raw-errors, transformers-iterator-applies-once, stream-dict-size-zero-never-returns, stream-dict-without-columns-never-returns, stream-dict-list-with-null-yields-arrays, csv-dict-pool-raises-raw-arrow-error, refusal-texts-mislead, schema-accepts-refused-values. Six name another bug of this candidate as their cause: numpy-array-of-another-shape-beside-datetime64-crashes-arrow, column-conversion-failure-raises-raw-error, output-names-equal-as-text-write-two-columns, save-through-a-link-and-dots-fails, parquet-on-a-full-disk-keeps-the-file-open, parquet-append-onto-a-damaged-file-keeps-it-open. Net lines per directory since rc-14, without specs (AC111.2): benchmarks +34 -22, docs +349 -35, evals +13 -2, rand_engine +778 -401, root files +46 -5, scripts +26 -5, skills +2 -2, tests +1435 -30, in all +2683 -502. AC116.2 fell by ruling 72. Memory pass: 12 atoms read, 10 changed, with index.md, the catalog and ARCHITECTURE.md; carried: setuptools-ghsa-xmj3-open-on-master, until master takes 1.0.0; to 1.0.1, the review findings that lose no data, do not crash and give no wrong result, docs/writing-files.md naming OSError for a folder on another filesystem among them; backlog exits: quality-rubric-nine rejected (ruling 72); release-1-0, adoption-measured, native-core-research and stream-datetime-stable-text stay live"
+    },
+    {
+      "ts": "2026-12-27T23:50:43Z",
+      "agent": "release.py new",
+      "kind": "note",
+      "text": "Candidate born on 0.8.2 (stacked on the closed prior candidate)"
+    },
+    {
+      "ts": "2026-12-27T23:52:38Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-16",
+      "milestone": "defined",
+      "text": "Candidate defined; phase IMPLEMENTATION."
+    },
+    {
+      "ts": "2026-12-28T00:55:44Z",
+      "agent": "release.py",
+      "kind": "milestone",
+      "candidate": "rc-16",
+      "milestone": "implemented",
+      "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-28T00:55:57Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over a9eac511bdca921ba95927917b7045576cfdd5ea..79572f134ac4: 2 reviewed, 1 changed.",
+      "since": "a9eac511bdca921ba95927917b7045576cfdd5ea",
+      "until": "79572f134ac4909aef0c574ea4e512535932ac2c",
+      "reviewed": [
+        "public-api",
+        "documentation"
+      ],
+      "changed": [
+        "benchmarks"
+      ]
+    },
+    {
+      "ts": "2026-12-28T00:55:58Z",
+      "agent": "dd-product-engineer",
+      "kind": "summary",
+      "candidate": "rc-16",
+      "text": "delivered: rc-16 SPEC FR117-FR120 (ruling 72, item 5). The version is 1.0.0 with the Production/Stable classifier, the CHANGELOG has its 1.0.0 header with a provisional date, and ADR 0010, the freeze of 1.x, is proposed. The public benchmark page is measured on 4128e8e, records at 100 million rows included: run 52191359668, its job took 31 min 52 s. On that runner DuckDB, with 4 threads against 1, is quicker than rand-engine for Parquet, JSON lines and records at every size run and for CSV at 1 and 100 million rows; rand-engine is 6% quicker for CSV at 10 million (E37: the run is published as it came). The job merge passed 4786 tests. CI Tests on Push 52195892837 of 9e92bb6: every job green. Memory pass: 3 atoms read, 1 changed; carried: setuptools-ghsa-xmj3-open-on-master, until master takes 1.0.0; the day in the 1.0.0 header, set before PR 58 merges; the operator's acceptance of ADR 0010; for 1.0.1: (1) first work, behaviour (reviews of Jobs 5 and 8): a huge numFiles writes empty files until the disk is full; a list that contains itself twice, in a column a transformer made, takes all the memory; after these two, Parquet through a link to a folder whose name is not UTF-8 is refused with a text about the values, stream_dict passes an np.void value unchanged, and the 'schema is indeterminate' refusals of the file handlers carry no fix, (2) docs/writing-files.md:128 names OSError where the code raises RandEngineError, (3) the CHANGELOG does not name the transformer that gives two equal column names, now refused by the writers, (4) benchmarks/speed.py:268 and tests/test_benchmarks.py:55 exempt weighted_choice and weighted_choice_map from the speed gate until the 1.0.0 tag, (5) docs/why.md:26 speaks of an earlier run without a link to its page, and the DuckDB bullet is long, (6) documentation by version, (7) tests that pin the public methods and arguments as literals, (8) the fix for values of an empty file does not say that a number must fit 64 bits (data_generator.py:308), (9) the near name of a misspelt key can be another key when the method refuses the right one (spec_validator.py:71), (10) a transformer that names columns b'a' and 'a' writes two columns named a in CSV and Parquet, (11) the test of an empty file with an integer column name does not read the CSV header, (12) the bug record output-names-equal-as-text-write-two-columns names spec_validator.py, and the fix is in data_generator.py, (13) the duplicate-name half of the SQLite label check cannot be reached (_writer_batch.py:119), (14) weighted_choice with keys of mixed types gives text, and no page says it, (15) the publish workflow has no dry run of its test with fresh dependencies, (16) texts (review of Job 10): the false sentence on where a decimal column above 18 digits comes from (docs/writing-files.md:62), the one-type rule stated only for choice (docs/data-generator.md:102), the size advice without its limit at high rates (docs/data-generator.md:367), no word that a domain above 2**48 breaks a UUID key (docs/keys.md:87), 'These two' after the Faker block (rand_engine/llms.txt:62), and SKILL.md not saying that its Python blocks run in order; backlog exits: release-1-0 delivered; adoption-measured, native-core-research and stream-datetime-stable-text stay live"
+    }
+  ]
+}

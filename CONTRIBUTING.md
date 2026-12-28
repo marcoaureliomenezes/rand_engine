@@ -12,6 +12,8 @@ poetry install --with test,docs --no-interaction
 poetry run pytest -q -p no:cacheprovider tests/
 ```
 
+The test suite runs from a clone of the repository, not from the source distribution.
+
 The docs site's home page is the README. Before a strict local build, prepare that generated
 page with the command for your shell:
 

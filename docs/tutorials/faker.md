@@ -1,3 +1,6 @@
+---
+description: Draw a Faker name, email and city pool once, sample it with NumPy into a 10,000-row DataFrame, and count the distinct names.
+---
 # Faker
 
 For anyone who needs realistic names, emails or cities at volume. It teaches `RandSpecs.faker_pool`: Faker draws a small pool once, and NumPy samples it into many rows.
@@ -28,5 +31,5 @@ rows of a 10,000-row DataFrame and the distinct-name count from the configured p
 
 ## Next steps
 
-- [Recipes](../5_RECIPES.md): `faker_pool` beside `from_schema`, and the other recipes.
+- [Recipes](../recipes.md): `faker_pool` beside `from_schema`, and the other recipes.
 - [Reference](../reference.md): the `RandSpecs` API.

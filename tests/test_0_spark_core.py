@@ -6,8 +6,10 @@ Each method is tested in isolation with direct Spark DataFrame manipulation.
 
 Note: PySpark is a test-only dependency.
 """
+import datetime
 import re
 import time
+from decimal import Decimal
 import pytest
 from rand_engine.core._spark_core import SparkCore
 from rand_engine.main.spark_generator import SparkGenerator
@@ -121,6 +123,66 @@ class TestSparkCoreNumeric:
             spark_session.conf.set("spark.sql.session.timeZone", session_tz)
             monkeypatch.undo()
             time.tzset()
+
+    @pytest.mark.parametrize("col", ["a`b", "a b", "a.b"])
+    @pytest.mark.parametrize("method, kwargs, valid", [
+        ("gen_ints_zfilled", {"length": 4}, lambda v: len(v) == 4 and v.isdigit()),
+        ("gen_dates", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: "2020-01-01" <= v < "2021-01-01"),
+        ("gen_date", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: datetime.date(2020, 1, 1) <= v < datetime.date(2021, 1, 1)),
+        ("gen_timestamp", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: 1577836800 <= v.timestamp() < 1609459200),
+        ("gen_decimal", {"min": 1, "max": 9, "scale": 2}, lambda v: Decimal(1) <= v <= Decimal(9)),
+        ("gen_uuid4", {}, lambda v: len(v) == 36 and v.count("-") == 4),
+        ("gen_booleans", {}, lambda v: isinstance(v, bool)),
+        ("gen_ints", {"min": 0, "max": 5}, lambda v: 0 <= v <= 5),
+        ("gen_floats", {"min": 0.0, "max": 1.0}, lambda v: 0.0 <= v <= 1.0),
+        ("gen_floats_normal", {}, lambda v: isinstance(v, float) and v == v),
+        ("gen_distincts", {"distincts": ["x", "y"]}, lambda v: v in ("x", "y")),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}, lambda v: v in ("x", "y")),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}, lambda v: v in ("x", "y")),
+        ("gen_unix_timestamps", {"start": "2020-01-01", "end": "2021-01-01"}, lambda v: 1577836800 <= v < 1609459200),
+    ])
+    def test_gens_generate_a_column_named_with_a_backtick_a_space_or_a_dot(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs, valid, col):
+        result = getattr(SparkCore, method)(spark_session, spark_functions, empty_spark_df, col, **kwargs)
+        assert col in result.columns
+        values = [r[col] for r in result.collect()]
+        assert len(values) == 100 and all(valid(v) for v in values)
+
+    @pytest.mark.parametrize("method, kwargs", [
+        ("gen_distincts", {"distincts": ["x", "y"]}),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}),
+    ])
+    def test_distincts_gens_keep_existing_columns_named_with_a_backtick_or_a_dot(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs):
+        df = empty_spark_df.withColumn("p`q", spark_functions.lit(1)).withColumn("r.s", spark_functions.lit(2))
+        result = getattr(SparkCore, method)(spark_session, spark_functions, df, "c", **kwargs)
+        assert result.columns == ["id", "p`q", "r.s", "c"]
+        rows = result.collect()
+        assert len(rows) == 100 and all(r["p`q"] == 1 and r["r.s"] == 2 and r["c"] in ("x", "y") for r in rows)
+
+    @pytest.mark.parametrize("method, kwargs", [
+        ("gen_distincts", {"distincts": ["x", "y"]}),
+        ("gen_distincts", {"distincts": ["x", "y"], "weights": [1, 3]}),
+        ("gen_distincts_prop", {"distincts": {"x": 1, "y": 3}}),
+    ])
+    @pytest.mark.parametrize("name", ["id", "p`q"])
+    def test_distincts_gens_replace_an_existing_column_of_the_same_name(
+            self, spark_session, spark_functions, empty_spark_df, method, kwargs, name):
+        df = empty_spark_df.withColumn("p`q", spark_functions.lit(1))
+        result = getattr(SparkCore, method)(spark_session, spark_functions, df, name, **kwargs)
+        assert result.columns == df.columns
+        assert all(r[name] in ("x", "y") for r in result.collect())
+
+    @pytest.mark.parametrize("weights", [None, [1, 3]])
+    def test_distincts_gens_keep_columns_named_like_helpers_in_another_case(
+            self, spark_session, spark_functions, empty_spark_df, weights):
+        names = ["__RAND_ENGINE_POOL", "__RAND_ENGINE_POOL_I", "__RAND_ENGINE_POOL_U"]
+        df = empty_spark_df
+        for i, n in enumerate(names): df = df.withColumn(n, spark_functions.lit(i))
+        result = SparkCore.gen_distincts(spark_session, spark_functions, df, "c", distincts=["x", "y"], weights=weights)
+        assert result.columns == [*df.columns, "c"]
+        assert all([r[n] for n in names] == [0, 1, 2] and r["c"] in ("x", "y") for r in result.collect())
 
     def test_gen_ints_zfill(self, spark_session, spark_functions, small_spark_df):
         """Test zero-filled integer generation."""
@@ -330,12 +392,10 @@ class TestSparkCoreNumeric:
             spark_functions,
             {
                 "value": {
-                    "method": "integers",
-                    "kwargs": {
-                        "min": 9007199254740993,
-                        "max": 9007199254740993,
-                        "int_type": "int64",
-                    },
+                    "method": "integer",
+                    "min": 9007199254740993,
+                    "max": 9007199254740993,
+                    "int_type": "int64",
                 }
             },
         )
@@ -515,6 +575,26 @@ class TestSparkCoreSelection:
         # Should have variety
         assert len(set(values)) > 1
     
+    def test_spark_weighted_frequencies_follow_fractional_weights(self, spark_session, spark_functions, large_spark_df):
+        weights = {"a": 0.1, "b": 0.3, "c": 0.0, "d": 0.6}
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, large_spark_df, "test_col", distincts=weights)
+        values = [row["test_col"] for row in result.select("test_col").collect()]
+        n = len(values)
+        assert n >= 1000 and "c" not in values
+        for key, share in weights.items():
+            assert abs(values.count(key) - n * share) <= 0.2 * n * share
+
+    def test_a_zero_weight_key_of_another_type_does_not_decide_the_column_type(self, spark_session, spark_functions, large_spark_df):
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, large_spark_df, "test_col", distincts={"a": 0.25, "b": 0.75, 7: 0})
+        assert result.schema["test_col"].dataType.simpleString() == "string"
+        assert {row["test_col"] for row in result.select("test_col").collect()} <= {"a", "b"}
+
+    def test_a_weight_of_1e9_collects_ten_rows(self, spark_session, spark_functions, small_spark_df):
+        result = SparkCore.gen_distincts_prop(spark_session, spark_functions, small_spark_df, "test_col", distincts={"a": 10**9, "b": 1})
+        values = [row["test_col"] for row in result.select("test_col").collect()]
+        assert len(values) == 10
+        assert set(values) <= {"a", "b"}
+
     def test_gen_booleans_default(self, spark_session, spark_functions, large_spark_df):
         """Test boolean generation with default probability."""
         df = large_spark_df
