@@ -45,6 +45,30 @@
         "stream-rate-per-microbatch",
         "memory-budget-chunked-output"
       ]
+    },
+    {
+      "id": "patch-1-0-1-behaviour",
+      "title": "1.0.1, first work: two inputs that exhaust the machine, and the smaller wrong behaviours",
+      "opened": "2026-12-28",
+      "status": "idea",
+      "description": "Horizon: 1.0.1, first. Today: (1) a list that contains itself twice, in a column a transformer made, takes all the memory when a writer reads it; (2) a huge numFiles writes empty files until the disk is full. After these two: (3) a Parquet save through a link to a folder whose name is not UTF-8 is refused with a text about the values; (4) stream_dict passes an np.void value unchanged; (5) the 'schema is indeterminate' refusals of the file handlers carry no fix; (6) the fix for the values of an empty file does not say that a number must fit 64 bits (rand_engine/main/data_generator.py); (7) the near name of a misspelt key can be another key when the method refuses the right one (rand_engine/validators/spec_validator.py); (8) a transformer that names columns b'a' and 'a' writes two columns named a in CSV and Parquet; (9) the duplicate-name half of the SQLite label check cannot be reached (rand_engine/file_handlers/_writer_batch.py) and leaves; (10) force_ascii is passed to pandas explicitly, so that the default is this library's. Outcome: (1) and (2) are refused with a RandEngineError and a fix before any memory or disk is spent, and each other item behaves as the pages say. ADR 0010 holds: no kept name, default or seeded value moves; the limit chosen for numFiles is a refusal of a value that worked, so the SPEC states it for the operator. A change in rand_engine/ asks for no new public benchmark run unless the page is published again.",
+      "provenance": "operator, 2026-12-28, closing the session after 1.0.0 was published: \"registre o que ja ficou para 1.0.1\"; items from the rc-16 closure summary (specs/releases/_archive/0.8.2/_RELEASE.json) and intake 577-588; the operator left the first two for 1.0.1 by name on 2026-12-28 (ADR 0010, ruling: \"esses dois casos\")"
+    },
+    {
+      "id": "patch-1-0-1-tests-and-ci",
+      "title": "1.0.1: tests that hold the frozen contract as literals, and the CI items 1.0.0 left",
+      "opened": "2026-12-28",
+      "status": "idea",
+      "description": "Horizon: 1.0.1. ADR 0010 names what no test holds as a literal list: the public methods of DataGenerator, SparkGenerator and RandSpecs and their arguments, the defaults of max_memory (DataGenerator and from_dataset), locale and pool_size (faker_pool), force_ascii, --max-memory (benchmark command) and skew (fk), and the names of the 24 method types. Outcome: each is pinned. Also: the test of an empty file with an integer column name reads the CSV header; weighted_choice and weighted_choice_map return to the speed gate, whose exemption (benchmarks/speed.py, tests/test_benchmarks.py) was written to last until the 1.0.0 tag, which exists; GitHub's own actions are pinned by sha in the jobs that hold a credential (auto_tag_publish_master.yml, eval.yml), from the release security read; the publish workflow gains a dry run of its test with fresh dependencies; the first discovery round of the agent eval runs against the published 1.0.0; the seven specs/**/AGENTS.md mirrors are refreshed with dadaia specs upgrade.",
+      "provenance": "operator, 2026-12-28, closing the session after 1.0.0 was published: \"registre o que ja ficou para 1.0.1\"; items from the rc-16 closure summary (specs/releases/_archive/0.8.2/_RELEASE.json) and intake 577-588"
+    },
+    {
+      "id": "patch-1-0-1-texts",
+      "title": "1.0.1: sentences of the pages that are wrong, missing or too long",
+      "opened": "2026-12-28",
+      "status": "idea",
+      "description": "Horizon: 1.0.1. Wrong: docs/writing-files.md names OSError where the code raises RandEngineError, and says a false thing on where a decimal column above 18 digits comes from. Missing: docs/writing-files.md does not state three defaults (csv, force_ascii, no compression); no page says that weighted_choice with keys of mixed types gives text; docs/data-generator.md states the one-type rule only for choice, and its size advice has no limit at high rates; docs/keys.md does not say that a domain above 2**48 breaks a UUID key; the CHANGELOG does not name the transformer that gives two equal column names, now refused by the writers; SKILL.md does not say that its Python blocks run in order. Unclear: docs/why.md speaks of an earlier run with no link, and its DuckDB bullet is long; 'These two' after the Faker block of rand_engine/llms.txt. Two larger ones, each a choice of the operator: documentation by version, now that 1.x is frozen; and a public benchmark that does not depend on which runner GitHub gives, by two machines or by relative figures. Outcome: every sentence is true and each default a user meets is on the page of its option.",
+      "provenance": "operator, 2026-12-28, closing the session after 1.0.0 was published: \"registre o que ja ficou para 1.0.1\"; items from the rc-16 closure summary (specs/releases/_archive/0.8.2/_RELEASE.json) and intake 577-588"
     }
   ]
 }
