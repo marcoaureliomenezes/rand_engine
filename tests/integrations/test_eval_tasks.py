@@ -1,4 +1,4 @@
-"""Eval task contract: the usage task folders under evals/tasks equal the catalog's non-quality slugs, and the task checks' behaviour pinned here
+"""Eval task contract: the usage task folders under evals/tasks equal the non-quality memory atom slugs, and the task checks' behaviour pinned here
 (the pk-fk parent comparison, reads of agent-written files, the get-started-cli command matcher and its layer 2)."""
 import ast
 import json
@@ -25,8 +25,7 @@ USAGE_SLUGS = {
 
 
 def catalog_usage_slugs():
-    features = json.loads((ROOT / "specs/memory/product/catalog.json").read_text(encoding="utf-8"))["features"]
-    return {f["slug"] for f in features if f["area"] != "quality"}
+    return {p.stem for p in (ROOT / "specs/memory/product").glob("*/*.md") if p.parent.name != "quality"}
 
 
 def usage_folders():
