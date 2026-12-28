@@ -873,6 +873,21 @@
       "candidate": "rc-16",
       "milestone": "implemented",
       "text": "Candidate implemented; phase CLOSURE."
+    },
+    {
+      "ts": "2026-12-28T00:55:57Z",
+      "agent": "release.py memory",
+      "kind": "memory",
+      "text": "Memory reconciled over a9eac511bdca921ba95927917b7045576cfdd5ea..79572f134ac4: 2 reviewed, 1 changed.",
+      "since": "a9eac511bdca921ba95927917b7045576cfdd5ea",
+      "until": "79572f134ac4909aef0c574ea4e512535932ac2c",
+      "reviewed": [
+        "public-api",
+        "documentation"
+      ],
+      "changed": [
+        "benchmarks"
+      ]
     }
   ]
 }
