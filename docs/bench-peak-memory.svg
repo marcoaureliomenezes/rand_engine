@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 304" font-family="sans-serif" font-size="13">
 <rect width="760" height="304" fill="#ffffff"/>
 <text x="10" y="20" font-weight="bold">Peak memory in MB at 10,000,000 rows (shorter is less)</text>
-<text x="10" y="45">Parquet: rand-engine</text><rect x="300" y="32" width="13" height="16" fill="#3f6fb5"/><text x="319" y="45">331</text>
-<text x="10" y="67">Parquet: DuckDB SQL</text><rect x="300" y="54" width="13" height="16" fill="#3f6fb5"/><text x="319" y="67">348</text>
+<text x="10" y="45">Parquet: rand-engine</text><rect x="300" y="32" width="13" height="16" fill="#3f6fb5"/><text x="319" y="45">326</text>
+<text x="10" y="67">Parquet: DuckDB SQL</text><rect x="300" y="54" width="13" height="16" fill="#3f6fb5"/><text x="319" y="67">346</text>
 <text x="10" y="89">Parquet: hand-written NumPy + pyarrow</text><rect x="300" y="76" width="39" height="16" fill="#3f6fb5"/><text x="345" y="89">1,018</text>
-<text x="10" y="111">CSV: rand-engine</text><rect x="300" y="98" width="11" height="16" fill="#3f6fb5"/><text x="317" y="111">273</text>
-<text x="10" y="133">CSV: DuckDB SQL</text><rect x="300" y="120" width="8" height="16" fill="#3f6fb5"/><text x="314" y="133">200</text>
+<text x="10" y="111">CSV: rand-engine</text><rect x="300" y="98" width="10" height="16" fill="#3f6fb5"/><text x="316" y="111">268</text>
+<text x="10" y="133">CSV: DuckDB SQL</text><rect x="300" y="120" width="8" height="16" fill="#3f6fb5"/><text x="314" y="133">198</text>
 <text x="10" y="155">CSV: hand-written NumPy + pyarrow</text><rect x="300" y="142" width="39" height="16" fill="#3f6fb5"/><text x="345" y="155">1,018</text>
-<text x="10" y="177">JSON Lines: rand-engine</text><rect x="300" y="164" width="30" height="16" fill="#3f6fb5"/><text x="336" y="177">783</text>
-<text x="10" y="199">JSON Lines: DuckDB SQL</text><rect x="300" y="186" width="8" height="16" fill="#3f6fb5"/><text x="314" y="199">213</text>
+<text x="10" y="177">JSON Lines: rand-engine</text><rect x="300" y="164" width="30" height="16" fill="#3f6fb5"/><text x="336" y="177">776</text>
+<text x="10" y="199">JSON Lines: DuckDB SQL</text><rect x="300" y="186" width="8" height="16" fill="#3f6fb5"/><text x="314" y="199">212</text>
 <text x="10" y="221">JSON Lines: hand-written NumPy + pyarrow</text><rect x="300" y="208" width="360" height="16" fill="#3f6fb5"/><text x="666" y="221">9,288</text>
-<text x="10" y="243">Records: rand-engine</text><rect x="300" y="230" width="5" height="16" fill="#3f6fb5"/><text x="311" y="243">137</text>
-<text x="10" y="265">Records: DuckDB SQL</text><rect x="300" y="252" width="6" height="16" fill="#3f6fb5"/><text x="312" y="265">148</text>
-<text x="10" y="287">Records: hand-written NumPy + pyarrow</text><rect x="300" y="274" width="5" height="16" fill="#3f6fb5"/><text x="311" y="287">127</text>
+<text x="10" y="243">Records: rand-engine</text><rect x="300" y="230" width="5" height="16" fill="#3f6fb5"/><text x="311" y="243">136</text>
+<text x="10" y="265">Records: DuckDB SQL</text><rect x="300" y="252" width="6" height="16" fill="#3f6fb5"/><text x="312" y="265">145</text>
+<text x="10" y="287">Records: hand-written NumPy + pyarrow</text><rect x="300" y="274" width="5" height="16" fill="#3f6fb5"/><text x="311" y="287">128</text>
 </svg>

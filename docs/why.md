@@ -23,7 +23,7 @@ It fits when you need:
 
 - **[Faker](https://faker.readthedocs.io/en/stable/)**: you want values that look real, such as names, addresses and text. For many rows, rand-engine can [draw from a pool of Faker values](recipes.md#faker-pools).
 - **[Mimesis](https://github.com/lk-geimfari/mimesis)**: you want realistic values in many languages.
-- **[DuckDB](https://duckdb.org/)**: you already work in SQL and want the data inside a database. On the [benchmark page](benchmark.md), DuckDB is much quicker than rand-engine for JSON Lines and for Python records. rand-engine is much quicker than DuckDB for CSV. For Parquet the two are close. Measure your own case.
+- **[DuckDB](https://duckdb.org/)**: you already work in SQL and want the data inside a database. On the [benchmark page](benchmark.md), DuckDB is much quicker than rand-engine for JSON Lines and for Python records. It is also quicker for Parquet. For CSV neither leads at every size: DuckDB is quicker at 1 million and 100 million rows, and rand-engine is a little quicker at 10 million. The order for CSV and Parquet depends on the machine. DuckDB used 4 threads here and rand-engine 1, and an earlier run on another GitHub processor had rand-engine ahead on CSV. Measure your own case.
 - **[dbldatagen](https://github.com/databrickslabs/dbldatagen)**: your data is made with Spark on Databricks. On Spark it [was measured faster](spark-generator.md). See its [API reference](https://databrickslabs.github.io/dbldatagen/public_docs/reference/api/dbldatagen.data_generator.html).
 
 To compare the tools side by side, see the [which-tool table](index.md#which-tool). For measured speed, see [Benchmarks](benchmark.md).

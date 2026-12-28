@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 128" font-family="sans-serif" font-size="13">
 <rect width="760" height="128" fill="#ffffff"/>
 <text x="10" y="20" font-weight="bold">Rows per microsecond by chunk size (longer is quicker)</text>
-<text x="10" y="45">10,000</text><rect x="300" y="32" width="185" height="16" fill="#3f6fb5"/><text x="491" y="45">1.913</text>
-<text x="10" y="67">100,000</text><rect x="300" y="54" width="306" height="16" fill="#3f6fb5"/><text x="612" y="67">3.174</text>
-<text x="10" y="89">1,000,000</text><rect x="300" y="76" width="360" height="16" fill="#3f6fb5"/><text x="666" y="89">3.73</text>
-<text x="10" y="111">one frame</text><rect x="300" y="98" width="325" height="16" fill="#3f6fb5"/><text x="631" y="111">3.371</text>
+<text x="10" y="45">10,000</text><rect x="300" y="32" width="185" height="16" fill="#3f6fb5"/><text x="491" y="45">1.236</text>
+<text x="10" y="67">100,000</text><rect x="300" y="54" width="293" height="16" fill="#3f6fb5"/><text x="599" y="67">1.963</text>
+<text x="10" y="89">1,000,000</text><rect x="300" y="76" width="360" height="16" fill="#3f6fb5"/><text x="666" y="89">2.408</text>
+<text x="10" y="111">one frame</text><rect x="300" y="98" width="332" height="16" fill="#3f6fb5"/><text x="638" y="111">2.223</text>
 </svg>

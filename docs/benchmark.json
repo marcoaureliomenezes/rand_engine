@@ -1,15 +1,15 @@
 {
-  "commit": "e1bc55f103d4bc58b5afb006a4e06fcbec096c1d",
+  "commit": "4128e8eb944b4b5263cd917d996fcae16f50b28f",
   "machine": {
-    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
     "cores": 4,
     "memory_bytes": 16759398400,
     "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
-    "runner": "GitHub Actions 1000043730"
+    "runner": "GitHub Actions 1000043970"
   },
   "versions": {
     "python": "3.12.16",
-    "rand-engine": "0.8.2",
+    "rand-engine": "1.0.0",
     "numpy": "2.1.1",
     "pandas": "3.1.2",
     "pyarrow": "23.0.1",
@@ -47,18 +47,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.3083187350000003,
-          "peak_bytes": 280211456,
+          "seconds": 0.4501723939999991,
+          "peak_bytes": 279863296,
           "rows": 1000000
         },
         {
-          "seconds": 0.3056885989999998,
-          "peak_bytes": 269520896,
+          "seconds": 0.4436465569999939,
+          "peak_bytes": 269639680,
           "rows": 1000000
         },
         {
-          "seconds": 0.32632391500000324,
-          "peak_bytes": 269553664,
+          "seconds": 0.44789530100000263,
+          "peak_bytes": 269459456,
           "rows": 1000000
         }
       ],
@@ -71,18 +71,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.7099489550000158,
-          "peak_bytes": 330842112,
+          "seconds": 4.010542664000013,
+          "peak_bytes": 326369280,
           "rows": 10000000
         },
         {
-          "seconds": 2.71347309799998,
-          "peak_bytes": 330715136,
+          "seconds": 4.04016187000002,
+          "peak_bytes": 326033408,
           "rows": 10000000
         },
         {
-          "seconds": 2.6848653530000206,
-          "peak_bytes": 330559488,
+          "seconds": 4.001270798000007,
+          "peak_bytes": 326201344,
           "rows": 10000000
         }
       ],
@@ -95,8 +95,8 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 27.430600684999945,
-          "peak_bytes": 330924032,
+          "seconds": 39.24652543000002,
+          "peak_bytes": 326152192,
           "rows": 100000000
         }
       ],
@@ -109,18 +109,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.23351130600000403,
-          "peak_bytes": 226676736,
+          "seconds": 0.3619641929999915,
+          "peak_bytes": 226447360,
           "rows": 1000000
         },
         {
-          "seconds": 0.23435007799999852,
-          "peak_bytes": 226762752,
+          "seconds": 0.3573182060000022,
+          "peak_bytes": 226148352,
           "rows": 1000000
         },
         {
-          "seconds": 0.23637244900000098,
-          "peak_bytes": 226865152,
+          "seconds": 0.35787476800000206,
+          "peak_bytes": 226619392,
           "rows": 1000000
         }
       ],
@@ -133,18 +133,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.067775003999998,
-          "peak_bytes": 272637952,
+          "seconds": 3.2321589649999964,
+          "peak_bytes": 267837440,
           "rows": 10000000
         },
         {
-          "seconds": 2.094377272999992,
-          "peak_bytes": 272609280,
+          "seconds": 3.2071353229999886,
+          "peak_bytes": 268029952,
           "rows": 10000000
         },
         {
-          "seconds": 2.0891756459999726,
-          "peak_bytes": 272293888,
+          "seconds": 3.2206945030000043,
+          "peak_bytes": 267894784,
           "rows": 10000000
         }
       ],
@@ -157,8 +157,8 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 24.24879643199995,
-          "peak_bytes": 272773120,
+          "seconds": 31.684489792000022,
+          "peak_bytes": 268279808,
           "rows": 100000000
         }
       ],
@@ -171,18 +171,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 1.5883756060000067,
-          "peak_bytes": 603435008,
+          "seconds": 2.4744010600000053,
+          "peak_bytes": 605335552,
           "rows": 1000000
         },
         {
-          "seconds": 1.5289075029999992,
-          "peak_bytes": 603987968,
+          "seconds": 2.7145392000000044,
+          "peak_bytes": 605147136,
           "rows": 1000000
         },
         {
-          "seconds": 1.6665874349999967,
-          "peak_bytes": 603340800,
+          "seconds": 2.419906060999992,
+          "peak_bytes": 605470720,
           "rows": 1000000
         }
       ],
@@ -195,18 +195,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 15.03957300999997,
-          "peak_bytes": 779636736,
+          "seconds": 23.951305591999983,
+          "peak_bytes": 773566464,
           "rows": 10000000
         },
         {
-          "seconds": 15.136072710999997,
-          "peak_bytes": 778571776,
+          "seconds": 24.142313317000003,
+          "peak_bytes": 775553024,
           "rows": 10000000
         },
         {
-          "seconds": 15.161981720000028,
-          "peak_bytes": 783405056,
+          "seconds": 27.335241544999974,
+          "peak_bytes": 768282624,
           "rows": 10000000
         }
       ],
@@ -227,17 +227,17 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.4132547009999996,
-          "peak_bytes": 136482816,
+          "seconds": 4.121035387000006,
+          "peak_bytes": 136413184,
           "rows": 1000000
         },
         {
-          "seconds": 2.386173370999998,
-          "peak_bytes": 136343552,
+          "seconds": 4.086981253000005,
+          "peak_bytes": 136478720,
           "rows": 1000000
         },
         {
-          "seconds": 2.3796529469999967,
+          "seconds": 4.013409241000005,
           "peak_bytes": 136306688,
           "rows": 1000000
         }
@@ -251,18 +251,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 24.17518901400001,
-          "peak_bytes": 136454144,
+          "seconds": 40.14223653100004,
+          "peak_bytes": 136024064,
           "rows": 10000000
         },
         {
-          "seconds": 24.072632469999974,
-          "peak_bytes": 136577024,
+          "seconds": 40.72088402500003,
+          "peak_bytes": 136138752,
           "rows": 10000000
         },
         {
-          "seconds": 24.69882910000001,
-          "peak_bytes": 136429568,
+          "seconds": 39.606160637000016,
+          "peak_bytes": 136134656,
           "rows": 10000000
         }
       ],
@@ -273,8 +273,14 @@
       "output": "records",
       "rows": 100000000,
       "chunk_rows": null,
-      "samples": [],
-      "reason": "not run: it would take most of the run's time"
+      "samples": [
+        {
+          "seconds": 413.10338443600006,
+          "peak_bytes": 136081408,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
     },
     {
       "tool": "duckdb",
@@ -283,20 +289,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.28526211700000204,
-          "peak_bytes": 257560576,
+          "seconds": 0.25914900600000124,
+          "peak_bytes": 262217728,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.26090551699999764,
-          "peak_bytes": 256438272,
+          "seconds": 0.25413518499999554,
+          "peak_bytes": 255795200,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.2711196240000078,
-          "peak_bytes": 258203648,
+          "seconds": 0.25391750400000035,
+          "peak_bytes": 263340032,
           "rows": 1000000,
           "threads": 4
         }
@@ -310,20 +316,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.859892808999973,
-          "peak_bytes": 345985024,
+          "seconds": 2.3350743500000135,
+          "peak_bytes": 345899008,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 3.2448395139999775,
-          "peak_bytes": 341176320,
+          "seconds": 2.401491162999946,
+          "peak_bytes": 344809472,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 3.235534599999994,
-          "peak_bytes": 347611136,
+          "seconds": 2.3969002460000866,
+          "peak_bytes": 340103168,
           "rows": 10000000,
           "threads": 4
         }
@@ -337,8 +343,8 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 26.089390116000004,
-          "peak_bytes": 1089777664,
+          "seconds": 28.27423490299998,
+          "peak_bytes": 1084682240,
           "rows": 100000000,
           "threads": 4
         }
@@ -352,20 +358,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.4703582289999986,
-          "peak_bytes": 119988224,
+          "seconds": 0.26733788299999617,
+          "peak_bytes": 119283712,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.4713845360000022,
-          "peak_bytes": 120332288,
+          "seconds": 0.26956624199999624,
+          "peak_bytes": 118812672,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.43365010600000176,
-          "peak_bytes": 119980032,
+          "seconds": 0.27014451499999836,
+          "peak_bytes": 118964224,
           "rows": 1000000,
           "threads": 4
         }
@@ -379,20 +385,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 4.886864278000019,
-          "peak_bytes": 199503872,
+          "seconds": 3.2741542190000246,
+          "peak_bytes": 197931008,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 4.998672588999966,
-          "peak_bytes": 199163904,
+          "seconds": 3.3198244339999974,
+          "peak_bytes": 198262784,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 4.845111642999996,
-          "peak_bytes": 199778304,
+          "seconds": 3.690006325000013,
+          "peak_bytes": 198418432,
           "rows": 10000000,
           "threads": 4
         }
@@ -406,8 +412,8 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 39.69867784199994,
-          "peak_bytes": 1080561664,
+          "seconds": 25.936892203999832,
+          "peak_bytes": 971759616,
           "rows": 100000000,
           "threads": 4
         }
@@ -421,20 +427,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.8402186900000004,
-          "peak_bytes": 133898240,
+          "seconds": 0.3252279250000072,
+          "peak_bytes": 133619712,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.895594084999999,
-          "peak_bytes": 134213632,
+          "seconds": 0.32950793599999884,
+          "peak_bytes": 133693440,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.9078028360000019,
-          "peak_bytes": 134127616,
+          "seconds": 0.3309399599999949,
+          "peak_bytes": 133218304,
           "rows": 1000000,
           "threads": 4
         }
@@ -448,20 +454,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 8.889703157000042,
-          "peak_bytes": 212303872,
+          "seconds": 5.845975339000006,
+          "peak_bytes": 210132992,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 8.973605119000013,
-          "peak_bytes": 212512768,
+          "seconds": 5.911120021999977,
+          "peak_bytes": 212328448,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 8.995186960000012,
-          "peak_bytes": 212406272,
+          "seconds": 5.8265764220000165,
+          "peak_bytes": 210878464,
           "rows": 10000000,
           "threads": 4
         }
@@ -483,20 +489,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.7519687180000005,
-          "peak_bytes": 145948672,
+          "seconds": 1.2975849830000072,
+          "peak_bytes": 144580608,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.7887123040000006,
-          "peak_bytes": 139022336,
+          "seconds": 1.2860990260000023,
+          "peak_bytes": 143720448,
           "rows": 1000000,
           "threads": 4
         },
         {
-          "seconds": 0.771353237999989,
-          "peak_bytes": 147836928,
+          "seconds": 1.2847075020000034,
+          "peak_bytes": 142000128,
           "rows": 1000000,
           "threads": 4
         }
@@ -510,20 +516,20 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 6.962580543000001,
-          "peak_bytes": 147861504,
+          "seconds": 12.19059279999999,
+          "peak_bytes": 144801792,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 6.866152457999988,
-          "peak_bytes": 145809408,
+          "seconds": 12.27976362700008,
+          "peak_bytes": 144056320,
           "rows": 10000000,
           "threads": 4
         },
         {
-          "seconds": 6.986586566999961,
-          "peak_bytes": 143835136,
+          "seconds": 12.19581507099997,
+          "peak_bytes": 144359424,
           "rows": 10000000,
           "threads": 4
         }
@@ -535,8 +541,15 @@
       "output": "records",
       "rows": 100000000,
       "chunk_rows": null,
-      "samples": [],
-      "reason": "not run: it would take most of the run's time"
+      "samples": [
+        {
+          "seconds": 121.07951124800002,
+          "peak_bytes": 148254720,
+          "rows": 100000000,
+          "threads": 4
+        }
+      ],
+      "reason": null
     },
     {
       "tool": "numpy",
@@ -545,18 +558,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.29997816200000216,
-          "peak_bytes": 258416640,
+          "seconds": 0.44891811899999823,
+          "peak_bytes": 258519040,
           "rows": 1000000
         },
         {
-          "seconds": 0.30529531700000234,
-          "peak_bytes": 258310144,
+          "seconds": 0.44359966999999756,
+          "peak_bytes": 258686976,
           "rows": 1000000
         },
         {
-          "seconds": 0.3022881309999974,
-          "peak_bytes": 258547712,
+          "seconds": 0.436806040999997,
+          "peak_bytes": 258535424,
           "rows": 1000000
         }
       ],
@@ -569,18 +582,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.8690431190000254,
-          "peak_bytes": 1018392576,
+          "seconds": 4.334478983000054,
+          "peak_bytes": 1018413056,
           "rows": 10000000
         },
         {
-          "seconds": 2.852404035999996,
-          "peak_bytes": 1018396672,
+          "seconds": 4.337337273000003,
+          "peak_bytes": 1018265600,
           "rows": 10000000
         },
         {
-          "seconds": 2.8279396620000057,
-          "peak_bytes": 1018441728,
+          "seconds": 4.621017935000054,
+          "peak_bytes": 1018253312,
           "rows": 10000000
         }
       ],
@@ -601,18 +614,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 0.2313736080000126,
-          "peak_bytes": 218263552,
+          "seconds": 0.3460860980000007,
+          "peak_bytes": 218112000,
           "rows": 1000000
         },
         {
-          "seconds": 0.22390063000000282,
-          "peak_bytes": 218492928,
+          "seconds": 0.34451323400000433,
+          "peak_bytes": 218173440,
           "rows": 1000000
         },
         {
-          "seconds": 0.22526203099999975,
-          "peak_bytes": 218382336,
+          "seconds": 0.34390570399999376,
+          "peak_bytes": 218238976,
           "rows": 1000000
         }
       ],
@@ -625,18 +638,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.274821787999997,
-          "peak_bytes": 1018368000,
+          "seconds": 3.512687822000089,
+          "peak_bytes": 1018454016,
           "rows": 10000000
         },
         {
-          "seconds": 2.227326607000009,
-          "peak_bytes": 1018425344,
+          "seconds": 3.527555664000033,
+          "peak_bytes": 1018138624,
           "rows": 10000000
         },
         {
-          "seconds": 2.256195144000003,
-          "peak_bytes": 1018388480,
+          "seconds": 3.5410989380000046,
+          "peak_bytes": 1018327040,
           "rows": 10000000
         }
       ],
@@ -657,18 +670,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 1.5795909149999972,
-          "peak_bytes": 1089806336,
+          "seconds": 2.7102325539999867,
+          "peak_bytes": 1089216512,
           "rows": 1000000
         },
         {
-          "seconds": 1.6391310540000035,
-          "peak_bytes": 1089540096,
+          "seconds": 2.4608510109999884,
+          "peak_bytes": 1089294336,
           "rows": 1000000
         },
         {
-          "seconds": 1.5799572359999985,
-          "peak_bytes": 1089789952,
+          "seconds": 2.4229592519999983,
+          "peak_bytes": 1089355776,
           "rows": 1000000
         }
       ],
@@ -681,18 +694,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 16.11988924000002,
-          "peak_bytes": 9287581696,
+          "seconds": 27.82481287099995,
+          "peak_bytes": 9287716864,
           "rows": 10000000
         },
         {
-          "seconds": 15.79042017300003,
-          "peak_bytes": 9287598080,
+          "seconds": 27.871774516000073,
+          "peak_bytes": 9287823360,
           "rows": 10000000
         },
         {
-          "seconds": 15.791611330000023,
-          "peak_bytes": 9287352320,
+          "seconds": 24.368825602000015,
+          "peak_bytes": 9287929856,
           "rows": 10000000
         }
       ],
@@ -713,18 +726,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.287299539000003,
-          "peak_bytes": 127635456,
+          "seconds": 3.707407183000001,
+          "peak_bytes": 127623168,
           "rows": 1000000
         },
         {
-          "seconds": 2.2383470859999903,
-          "peak_bytes": 127238144,
+          "seconds": 3.687497319000002,
+          "peak_bytes": 127590400,
           "rows": 1000000
         },
         {
-          "seconds": 2.246203172999998,
-          "peak_bytes": 127479808,
+          "seconds": 3.7048735780000186,
+          "peak_bytes": 127463424,
           "rows": 1000000
         }
       ],
@@ -737,18 +750,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 22.227256721000003,
-          "peak_bytes": 127389696,
+          "seconds": 36.152071318000026,
+          "peak_bytes": 127311872,
           "rows": 10000000
         },
         {
-          "seconds": 22.05851249400007,
-          "peak_bytes": 127496192,
+          "seconds": 36.30169595099994,
+          "peak_bytes": 127315968,
           "rows": 10000000
         },
         {
-          "seconds": 22.821876512000017,
-          "peak_bytes": 127213568,
+          "seconds": 36.27821696400008,
+          "peak_bytes": 127541248,
           "rows": 10000000
         }
       ],
@@ -759,8 +772,14 @@
       "output": "records",
       "rows": 100000000,
       "chunk_rows": null,
-      "samples": [],
-      "reason": "not run: it would take most of the run's time"
+      "samples": [
+        {
+          "seconds": 365.8554026669999,
+          "peak_bytes": 127610880,
+          "rows": 100000000
+        }
+      ],
+      "reason": null
     },
     {
       "tool": "faker",
@@ -769,17 +788,17 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 3.3235608650000046,
-          "peak_bytes": 429985792,
+          "seconds": 5.2048771569999985,
+          "peak_bytes": 430059520,
           "rows": 1000000
         },
         {
-          "seconds": 3.298688851999998,
-          "peak_bytes": 430211072,
+          "seconds": 5.176063658000004,
+          "peak_bytes": 430317568,
           "rows": 1000000
         },
         {
-          "seconds": 3.25362560100001,
+          "seconds": 5.078491207000013,
           "peak_bytes": 429998080,
           "rows": 1000000
         }
@@ -809,18 +828,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 4.40195240700001,
-          "peak_bytes": 430043136,
+          "seconds": 7.130972005000018,
+          "peak_bytes": 430223360,
           "rows": 1000000
         },
         {
-          "seconds": 4.434730827999999,
-          "peak_bytes": 430206976,
+          "seconds": 7.026445521999989,
+          "peak_bytes": 430243840,
           "rows": 1000000
         },
         {
-          "seconds": 4.418642599000009,
-          "peak_bytes": 430215168,
+          "seconds": 7.075655628000021,
+          "peak_bytes": 429465600,
           "rows": 1000000
         }
       ],
@@ -849,18 +868,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 4.480972173000012,
-          "peak_bytes": 1075703808,
+          "seconds": 7.111787601000003,
+          "peak_bytes": 1075412992,
           "rows": 1000000
         },
         {
-          "seconds": 4.429864354000003,
-          "peak_bytes": 1075683328,
+          "seconds": 7.129135224000009,
+          "peak_bytes": 1075793920,
           "rows": 1000000
         },
         {
-          "seconds": 4.571605690999974,
-          "peak_bytes": 1075687424,
+          "seconds": 7.180575683000001,
+          "peak_bytes": 1075449856,
           "rows": 1000000
         }
       ],
@@ -889,18 +908,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.9694363920000058,
-          "peak_bytes": 123969536,
+          "seconds": 4.8627161969999975,
+          "peak_bytes": 123936768,
           "rows": 1000000
         },
         {
-          "seconds": 3.0143748559999892,
-          "peak_bytes": 124235776,
+          "seconds": 4.904347688999991,
+          "peak_bytes": 124354560,
           "rows": 1000000
         },
         {
-          "seconds": 3.096907434000002,
-          "peak_bytes": 124174336,
+          "seconds": 4.838028903999998,
+          "peak_bytes": 123899904,
           "rows": 1000000
         }
       ],
@@ -929,18 +948,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 3.265202098000003,
-          "peak_bytes": 430374912,
+          "seconds": 4.7707146369999975,
+          "peak_bytes": 430305280,
           "rows": 1000000
         },
         {
-          "seconds": 3.1882619059999797,
-          "peak_bytes": 430485504,
+          "seconds": 4.719583856000014,
+          "peak_bytes": 430313472,
           "rows": 1000000
         },
         {
-          "seconds": 3.1599408250000067,
-          "peak_bytes": 430772224,
+          "seconds": 4.7420117830000095,
+          "peak_bytes": 430436352,
           "rows": 1000000
         }
       ],
@@ -969,18 +988,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 4.285800268000003,
-          "peak_bytes": 430538752,
+          "seconds": 6.670862134999993,
+          "peak_bytes": 430272512,
           "rows": 1000000
         },
         {
-          "seconds": 4.273324981000002,
-          "peak_bytes": 430342144,
+          "seconds": 7.029529867000008,
+          "peak_bytes": 430170112,
           "rows": 1000000
         },
         {
-          "seconds": 4.118699336999981,
-          "peak_bytes": 430710784,
+          "seconds": 6.770146831000005,
+          "peak_bytes": 430137344,
           "rows": 1000000
         }
       ],
@@ -1009,18 +1028,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 4.3586518699999885,
-          "peak_bytes": 1074417664,
+          "seconds": 6.702566295999986,
+          "peak_bytes": 1075261440,
           "rows": 1000000
         },
         {
-          "seconds": 4.283893644000017,
-          "peak_bytes": 1074409472,
+          "seconds": 6.676044851000029,
+          "peak_bytes": 1074376704,
           "rows": 1000000
         },
         {
-          "seconds": 4.3551484790000075,
-          "peak_bytes": 1074216960,
+          "seconds": 6.709705318000033,
+          "peak_bytes": 1075159040,
           "rows": 1000000
         }
       ],
@@ -1049,18 +1068,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.799707567999974,
-          "peak_bytes": 124030976,
+          "seconds": 4.526955875999988,
+          "peak_bytes": 123715584,
           "rows": 1000000
         },
         {
-          "seconds": 2.808230010999978,
-          "peak_bytes": 124198912,
+          "seconds": 4.513359070999968,
+          "peak_bytes": 124043264,
           "rows": 1000000
         },
         {
-          "seconds": 2.8235411459999966,
-          "peak_bytes": 123695104,
+          "seconds": 4.499668176,
+          "peak_bytes": 124071936,
           "rows": 1000000
         }
       ],
@@ -1091,18 +1110,18 @@
       "chunk_rows": 10000,
       "samples": [
         {
-          "seconds": 5.4212666100000035,
-          "peak_bytes": 145424384,
+          "seconds": 8.024471546999962,
+          "peak_bytes": 146079744,
           "rows": 10000000
         },
         {
-          "seconds": 5.050715105999984,
-          "peak_bytes": 145940480,
+          "seconds": 7.9801318620000075,
+          "peak_bytes": 145403904,
           "rows": 10000000
         },
         {
-          "seconds": 5.213231675000003,
-          "peak_bytes": 145612800,
+          "seconds": 8.26729069999999,
+          "peak_bytes": 145543168,
           "rows": 10000000
         }
       ],
@@ -1115,18 +1134,18 @@
       "chunk_rows": 100000,
       "samples": [
         {
-          "seconds": 3.176415953000003,
-          "peak_bytes": 155930624,
+          "seconds": 5.04678816400002,
+          "peak_bytes": 155508736,
           "rows": 10000000
         },
         {
-          "seconds": 3.1650398139999822,
-          "peak_bytes": 155594752,
+          "seconds": 5.1250319659999946,
+          "peak_bytes": 155529216,
           "rows": 10000000
         },
         {
-          "seconds": 3.109266814999984,
-          "peak_bytes": 155455488,
+          "seconds": 5.111875307000048,
+          "peak_bytes": 155615232,
           "rows": 10000000
         }
       ],
@@ -1139,18 +1158,18 @@
       "chunk_rows": 1000000,
       "samples": [
         {
-          "seconds": 2.663067420999994,
-          "peak_bytes": 330461184,
+          "seconds": 4.183107671000016,
+          "peak_bytes": 322191360,
           "rows": 10000000
         },
         {
-          "seconds": 2.700145421000002,
-          "peak_bytes": 330350592,
+          "seconds": 4.139578701999994,
+          "peak_bytes": 322359296,
           "rows": 10000000
         },
         {
-          "seconds": 2.6803807290000066,
-          "peak_bytes": 330452992,
+          "seconds": 4.13703787899999,
+          "peak_bytes": 322179072,
           "rows": 10000000
         }
       ],
@@ -1163,18 +1182,18 @@
       "chunk_rows": null,
       "samples": [
         {
-          "seconds": 2.968426614000009,
-          "peak_bytes": 1139720192,
+          "seconds": 4.502382578000038,
+          "peak_bytes": 1139150848,
           "rows": 10000000
         },
         {
-          "seconds": 2.968374412000003,
-          "peak_bytes": 1139363840,
+          "seconds": 4.500390210999967,
+          "peak_bytes": 1139748864,
           "rows": 10000000
         },
         {
-          "seconds": 2.9628951579999807,
-          "peak_bytes": 1139314688,
+          "seconds": 4.494568103999995,
+          "peak_bytes": 1139433472,
           "rows": 10000000
         }
       ],

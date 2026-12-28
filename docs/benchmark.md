@@ -29,14 +29,14 @@ To repeat the run, clone the repository, install it with DuckDB, Mimesis and Fak
 
 | item | value |
 |---|---|
-| commit | `e1bc55f103d4bc58b5afb006a4e06fcbec096c1d` |
-| CPU | AMD EPYC 9V45 96-Core Processor |
+| commit | `4128e8eb944b4b5263cd917d996fcae16f50b28f` |
+| CPU | AMD EPYC 7763 64-Core Processor |
 | cores | 4 |
 | memory | 16.8 GB |
 | operating system | Linux-7.0.0-1024-azure-x86_64-with-glibc2.43 |
-| runner | GitHub Actions 1000043730 |
+| runner | GitHub Actions 1000043970 |
 | python | 3.12.16 |
-| rand-engine | 0.8.2 |
+| rand-engine | 1.0.0 |
 | numpy | 2.1.1 |
 | pandas | 3.1.2 |
 | pyarrow | 23.0.1 |
@@ -68,20 +68,21 @@ The two charts compare the tools at 10,000,000 rows. Their figures are in the ta
 
 | tool | rows | runs | seconds | rows/µs | peak MB |
 |---|--:|--:|--:|--:|--:|
-| rand-engine | 1,000,000 | 3 | 0.31 | 3.190 | 280 |
-| DuckDB SQL | 1,000,000 | 3 | 0.27 | 3.671 | 258 |
-| hand-written NumPy + pyarrow | 1,000,000 | 3 | 0.30 | 3.306 | 259 |
-| Faker | 1,000,000 | 3 | 3.29 | 0.304 | 430 |
-| Mimesis | 1,000,000 | 3 | 3.20 | 0.312 | 431 |
-| rand-engine | 10,000,000 | 3 | 2.70 | 3.700 | 331 |
-| DuckDB SQL | 10,000,000 | 3 | 3.11 | 3.212 | 348 |
-| hand-written NumPy + pyarrow | 10,000,000 | 3 | 2.85 | 3.509 | 1018 |
-| rand-engine | 100,000,000 | 1 | 27.43 | 3.646 | 331 |
-| DuckDB SQL | 100,000,000 | 1 | 26.09 | 3.833 | 1090 |
+| rand-engine | 1,000,000 | 3 | 0.45 | 2.236 | 280 |
+| DuckDB SQL | 1,000,000 | 3 | 0.26 | 3.910 | 263 |
+| hand-written NumPy + pyarrow | 1,000,000 | 3 | 0.44 | 2.257 | 259 |
+| Faker | 1,000,000 | 3 | 5.15 | 0.194 | 430 |
+| Mimesis | 1,000,000 | 3 | 4.74 | 0.211 | 430 |
+| rand-engine | 10,000,000 | 3 | 4.02 | 2.489 | 326 |
+| DuckDB SQL | 10,000,000 | 3 | 2.38 | 4.206 | 346 |
+| hand-written NumPy + pyarrow | 10,000,000 | 3 | 4.43 | 2.257 | 1018 |
+| rand-engine | 100,000,000 | 1 | 39.25 | 2.548 | 326 |
+| DuckDB SQL | 100,000,000 | 1 | 28.27 | 3.537 | 1085 |
 
-- DuckDB SQL was 1.2× quicker than rand-engine at 1,000,000 rows.
+- DuckDB SQL was 1.7× quicker than rand-engine at 1,000,000 rows.
 - hand-written NumPy + pyarrow was quicker than rand-engine by less than 5% at 1,000,000 rows.
-- DuckDB SQL and rand-engine were close at 100,000,000 rows (one run each).
+- DuckDB SQL was 1.7× quicker than rand-engine at 10,000,000 rows.
+- DuckDB SQL was 1.4× quicker than rand-engine at 100,000,000 rows.
 
 Not measured:
 
@@ -95,18 +96,20 @@ Not measured:
 
 | tool | rows | runs | seconds | rows/µs | peak MB |
 |---|--:|--:|--:|--:|--:|
-| rand-engine | 1,000,000 | 3 | 0.23 | 4.260 | 227 |
-| DuckDB SQL | 1,000,000 | 3 | 0.46 | 2.181 | 120 |
-| hand-written NumPy + pyarrow | 1,000,000 | 3 | 0.23 | 4.408 | 218 |
-| Faker | 1,000,000 | 3 | 4.42 | 0.226 | 430 |
-| Mimesis | 1,000,000 | 3 | 4.23 | 0.237 | 431 |
-| rand-engine | 10,000,000 | 3 | 2.08 | 4.799 | 273 |
-| DuckDB SQL | 10,000,000 | 3 | 4.91 | 2.037 | 200 |
-| hand-written NumPy + pyarrow | 10,000,000 | 3 | 2.25 | 4.439 | 1018 |
-| rand-engine | 100,000,000 | 1 | 24.25 | 4.124 | 273 |
-| DuckDB SQL | 100,000,000 | 1 | 39.70 | 2.519 | 1081 |
+| rand-engine | 1,000,000 | 3 | 0.36 | 2.785 | 227 |
+| DuckDB SQL | 1,000,000 | 3 | 0.27 | 3.717 | 119 |
+| hand-written NumPy + pyarrow | 1,000,000 | 3 | 0.34 | 2.900 | 218 |
+| Faker | 1,000,000 | 3 | 7.08 | 0.141 | 430 |
+| Mimesis | 1,000,000 | 3 | 6.82 | 0.147 | 430 |
+| rand-engine | 10,000,000 | 3 | 3.22 | 3.106 | 268 |
+| DuckDB SQL | 10,000,000 | 3 | 3.43 | 2.917 | 198 |
+| hand-written NumPy + pyarrow | 10,000,000 | 3 | 3.53 | 2.835 | 1018 |
+| rand-engine | 100,000,000 | 1 | 31.68 | 3.156 | 268 |
+| DuckDB SQL | 100,000,000 | 1 | 25.94 | 3.856 | 972 |
 
+- DuckDB SQL was 1.3× quicker than rand-engine at 1,000,000 rows.
 - hand-written NumPy + pyarrow was quicker than rand-engine by less than 5% at 1,000,000 rows.
+- DuckDB SQL was 1.2× quicker than rand-engine at 100,000,000 rows.
 
 Not measured:
 
@@ -120,17 +123,18 @@ Not measured:
 
 | tool | rows | runs | seconds | rows/µs | peak MB |
 |---|--:|--:|--:|--:|--:|
-| rand-engine | 1,000,000 | 3 | 1.59 | 0.627 | 604 |
-| DuckDB SQL | 1,000,000 | 3 | 0.88 | 1.135 | 134 |
-| hand-written NumPy + pyarrow | 1,000,000 | 3 | 1.60 | 0.625 | 1090 |
-| Faker | 1,000,000 | 3 | 4.49 | 0.223 | 1076 |
-| Mimesis | 1,000,000 | 3 | 4.33 | 0.231 | 1074 |
-| rand-engine | 10,000,000 | 3 | 15.11 | 0.662 | 783 |
-| DuckDB SQL | 10,000,000 | 3 | 8.95 | 1.117 | 213 |
-| hand-written NumPy + pyarrow | 10,000,000 | 3 | 15.90 | 0.629 | 9288 |
+| rand-engine | 1,000,000 | 3 | 2.54 | 0.394 | 605 |
+| DuckDB SQL | 1,000,000 | 3 | 0.33 | 3.044 | 134 |
+| hand-written NumPy + pyarrow | 1,000,000 | 3 | 2.53 | 0.395 | 1089 |
+| Faker | 1,000,000 | 3 | 7.14 | 0.140 | 1076 |
+| Mimesis | 1,000,000 | 3 | 6.70 | 0.149 | 1075 |
+| rand-engine | 10,000,000 | 3 | 25.14 | 0.398 | 776 |
+| DuckDB SQL | 10,000,000 | 3 | 5.86 | 1.706 | 212 |
+| hand-written NumPy + pyarrow | 10,000,000 | 3 | 26.69 | 0.375 | 9288 |
 
-- DuckDB SQL was 1.8× quicker than rand-engine at 1,000,000 rows.
-- DuckDB SQL was 1.7× quicker than rand-engine at 10,000,000 rows.
+- DuckDB SQL was 7.7× quicker than rand-engine at 1,000,000 rows.
+- hand-written NumPy + pyarrow was quicker than rand-engine by less than 5% at 1,000,000 rows.
+- DuckDB SQL was 4.3× quicker than rand-engine at 10,000,000 rows.
 
 Not measured:
 
@@ -146,27 +150,29 @@ Not measured:
 
 | tool | rows | runs | seconds | rows/µs | peak MB |
 |---|--:|--:|--:|--:|--:|
-| rand-engine | 1,000,000 | 3 | 2.39 | 0.418 | 136 |
-| DuckDB SQL | 1,000,000 | 3 | 0.77 | 1.298 | 148 |
-| hand-written NumPy + pyarrow | 1,000,000 | 3 | 2.26 | 0.443 | 128 |
-| Faker | 1,000,000 | 3 | 3.03 | 0.330 | 124 |
-| Mimesis | 1,000,000 | 3 | 2.81 | 0.356 | 124 |
-| rand-engine | 10,000,000 | 3 | 24.32 | 0.411 | 137 |
-| DuckDB SQL | 10,000,000 | 3 | 6.94 | 1.441 | 148 |
-| hand-written NumPy + pyarrow | 10,000,000 | 3 | 22.37 | 0.447 | 127 |
+| rand-engine | 1,000,000 | 3 | 4.07 | 0.245 | 136 |
+| DuckDB SQL | 1,000,000 | 3 | 1.29 | 0.776 | 145 |
+| hand-written NumPy + pyarrow | 1,000,000 | 3 | 3.70 | 0.270 | 128 |
+| Faker | 1,000,000 | 3 | 4.87 | 0.205 | 124 |
+| Mimesis | 1,000,000 | 3 | 4.51 | 0.222 | 124 |
+| rand-engine | 10,000,000 | 3 | 40.16 | 0.249 | 136 |
+| DuckDB SQL | 10,000,000 | 3 | 12.22 | 0.818 | 145 |
+| hand-written NumPy + pyarrow | 10,000,000 | 3 | 36.24 | 0.276 | 128 |
+| rand-engine | 100,000,000 | 1 | 413.10 | 0.242 | 136 |
+| DuckDB SQL | 100,000,000 | 1 | 121.08 | 0.826 | 148 |
+| hand-written NumPy + pyarrow | 100,000,000 | 1 | 365.86 | 0.273 | 128 |
 
-- DuckDB SQL was 3.1× quicker than rand-engine at 1,000,000 rows.
+- DuckDB SQL was 3.2× quicker than rand-engine at 1,000,000 rows.
 - hand-written NumPy + pyarrow was 1.1× quicker than rand-engine at 1,000,000 rows.
-- DuckDB SQL was 3.5× quicker than rand-engine at 10,000,000 rows.
+- DuckDB SQL was 3.3× quicker than rand-engine at 10,000,000 rows.
 - hand-written NumPy + pyarrow was 1.1× quicker than rand-engine at 10,000,000 rows.
+- DuckDB SQL was 3.4× quicker than rand-engine at 100,000,000 rows.
+- hand-written NumPy + pyarrow was 1.1× quicker than rand-engine at 100,000,000 rows.
 
 Not measured:
 
 - Faker, 10,000,000 rows: measured at 1,000,000 rows only
 - Mimesis, 10,000,000 rows: measured at 1,000,000 rows only
-- rand-engine, 100,000,000 rows: not run: it would take most of the run's time
-- DuckDB SQL, 100,000,000 rows: not run: it would take most of the run's time
-- hand-written NumPy + pyarrow, 100,000,000 rows: not run: it would take most of the run's time
 - Faker, 100,000,000 rows: measured at 1,000,000 rows only
 - Mimesis, 100,000,000 rows: measured at 1,000,000 rows only
 
@@ -178,10 +184,10 @@ Not measured:
 
 | maxRowsPerBatch | rows | runs | seconds | rows/µs | peak MB |
 |---|--:|--:|--:|--:|--:|
-| 10,000 | 10,000,000 | 3 | 5.23 | 1.913 | 146 |
-| 100,000 | 10,000,000 | 3 | 3.15 | 3.174 | 156 |
-| 1,000,000 | 10,000,000 | 3 | 2.68 | 3.730 | 330 |
-| one frame | 10,000,000 | 3 | 2.97 | 3.371 | 1140 |
+| 10,000 | 10,000,000 | 3 | 8.09 | 1.236 | 146 |
+| 100,000 | 10,000,000 | 3 | 5.09 | 1.963 | 156 |
+| 1,000,000 | 10,000,000 | 3 | 4.15 | 2.408 | 322 |
+| one frame | 10,000,000 | 3 | 4.50 | 2.223 | 1140 |
 
 
 ## Raw data
