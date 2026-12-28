@@ -1,6 +1,8 @@
 import hashlib
+import math
 import sys
 import time
+import tracemalloc
 import uuid
 from datetime import date, datetime
 from decimal import Decimal, localcontext
@@ -15,6 +17,8 @@ from rand_engine.validators.exceptions import ColumnGenerationError
 RNG = np.random.default_rng(0)
 from tests.conftest import natural_datetime_unit
 from tests.fixtures.f1_data_generator_specs_right import default_size
+from tests.fixtures import f2_seed_oracle as oracle
+from tests.fixtures.f2_seed_oracle import alias_oracle
 
 
 
@@ -45,6 +49,18 @@ def test_gen_ints(min, max, int_type):
 def test_gen_ints_bounds_not_fitting_int_type_are_rejected(min, max, int_type):
   with pytest.raises(ValueError):
     _ = NPCore.gen_ints(rng=RNG, size=10, min=min, max=max, int_type=int_type)
+
+
+@pytest.mark.parametrize("int_type", ["int8", "uint8", "int16", "uint16", "int32", "int64"])
+def test_gen_ints_values_do_not_depend_on_how_the_rows_are_split_into_calls(int_type):
+  def split(sizes):
+    rng = np.random.default_rng(1)
+    return np.concatenate([NPCore.gen_ints(n, 0, 100, int_type, rng=rng) for n in sizes])
+
+  for size, step in [(1000, 100), (20_000, 1001)]:
+    whole = NPCore.gen_ints(size, 0, 100, int_type, rng=np.random.default_rng(1))
+    np.testing.assert_array_equal(split(min(step, size - at) for at in range(0, size, step)), whole)
+    assert (whole.dtype, whole.min(), whole.max()) == (np.dtype(int_type), 0, 100)
 
 
 # Test for integer generation with size 0
@@ -123,7 +139,6 @@ def test_gen_floats_normal(size, mean, std, decimals):
   assert abs(np.std(real_result) - std) < std * 0.5
 
 
-# Pinned from 0.8.0 (rng.choice over np.asarray(pool)), default_rng(1), size 8
 def _values(result):
   return result.to_pylist() if isinstance(result, (pa.Array, pa.ChunkedArray)) else result.tolist()
 
@@ -178,6 +193,52 @@ def test_gen_unix_timestamps_before_1970_stay_in_range(start, end, lo, hi):
   assert lo <= ts.min() and ts.max() < hi and (ts < 0).any()
 
 
+# 2020-01-01 and 2021-01-01, 1901-01-01 and 1970-01-01 as epoch seconds
+@pytest.mark.parametrize("start, end, lo, hi", [("2020-01-01", "2021-01-01", 1577836800, 1609459200), ("1901-01-01", "1970-01-01", -2177452800, 0)])
+def test_gen_date_and_gen_timestamp_are_the_arrow_form_of_the_epoch_seconds_draw(start, end, lo, hi):
+  secs = np.random.default_rng(7).integers(lo, hi, 1000, dtype=np.int64)
+  days = NPCore.gen_date(1000, start, end, rng=np.random.default_rng(7))
+  micros = NPCore.gen_timestamp(1000, start, end, rng=np.random.default_rng(7))
+  assert isinstance(days, pa.Array) and days.type == pa.date32()
+  assert isinstance(micros, pa.Array) and micros.type == pa.timestamp("us", tz="UTC")
+  assert days.cast(pa.int32()).to_pylist() == (secs // 86400).tolist()
+  assert micros.cast(pa.int64()).to_pylist() == (secs * 10**6).tolist()
+
+
+@pytest.mark.parametrize("gen, type", [("gen_date", pa.date32()), ("gen_timestamp", pa.timestamp("us", tz="UTC"))])
+def test_gen_date_and_gen_timestamp_of_size_zero_keep_their_type(gen, type):
+  result = getattr(NPCore, gen)(0, "2020-01-01", "2021-01-01", rng=np.random.default_rng(0))
+  assert len(result) == 0 and result.type == type
+
+
+def _decimals(size, min, max, scale=2, seed=7):
+  return NPCore.gen_decimal(size, min, max, scale, rng=np.random.default_rng(seed))
+
+
+@pytest.mark.parametrize("min, max, precision", [(0, 1000, 6), (-0.05, 0.09, 2), (-1000, 5, 6), (-10**15, 1, 18)])
+def test_gen_decimal_type_is_decimal128_of_the_derived_precision_and_values_are_the_oracle_lattice(min, max, precision):
+  result = _decimals(1000, min, max)
+  assert isinstance(result, pa.Array) and result.type == pa.decimal128(precision, 2)
+  values = result.to_pylist()
+  assert values == oracle.decimal_values(np.random.default_rng(7), 1000, min, max, 2)
+  assert all(isinstance(v, Decimal) and v.as_tuple().exponent == -2 and Decimal(str(min)) <= v <= Decimal(str(max)) for v in values)
+
+
+def test_gen_decimal_reaches_both_inclusive_ends_and_no_other_value():
+  assert set(_decimals(10**4, 0, 0.03).to_pylist()) == {Decimal("0.00"), Decimal("0.01"), Decimal("0.02"), Decimal("0.03")}
+
+
+def test_gen_decimal_beyond_float64_spacing_is_the_oracle_lattice_at_precision_18():
+  result = _decimals(10**4, 0, 10**15)
+  assert result.type == pa.decimal128(18, 2)
+  assert result.to_pylist() == oracle.decimal_values(np.random.default_rng(7), 10**4, 0, 10**15, 2)
+
+
+def test_gen_decimal_of_size_zero_keeps_its_type():
+  result = _decimals(0, 0, 1000)
+  assert len(result) == 0 and result.type == pa.decimal128(6, 2)
+
+
 def test_gen_dates(default_size):
   result = NPCore.gen_dates(default_size, '2020-01-01', '2024-12-31', date_format="%Y-%m-%d", rng=RNG)
   assert isinstance(result, (pa.Array, pa.ChunkedArray))
@@ -209,6 +270,13 @@ def test_gen_uuid4_uniqueness():
   result = NPCore.gen_uuid4(rng=RNG, size=size)
   unique_uuids = set(result.to_pylist())
   assert len(unique_uuids) == size  # All should be unique
+
+
+def test_gen_uuid4_zero_size_is_an_empty_arrow_string_array():
+  result = NPCore.gen_uuid4(0, rng=np.random.default_rng(0))
+  assert isinstance(result, pa.Array)
+  assert result.type == pa.string()
+  assert result.to_pylist() == []
 
 
 # Tests for gen_booleans
@@ -269,6 +337,13 @@ def test_gen_ints_zfilled_padding():
     assert 0 <= int_val <= 10**length - 1
 
 
+def test_gen_ints_zfilled_zero_size_is_an_empty_arrow_string_array():
+  result = NPCore.gen_ints_zfilled(0, 5, rng=np.random.default_rng(0))
+  assert isinstance(result, pa.Array)
+  assert result.type == pa.string()
+  assert result.to_pylist() == []
+
+
 # Tests for gen_distincts_prop
 def test_gen_distincts_prop_basic():
   """Test proportional distinct generation."""
@@ -300,6 +375,13 @@ def test_gen_distincts_prop_distribution():
     assert abs(actual_ratio - expected_ratio) < 0.05
 
 
+def test_gen_distincts_prop_types_the_column_by_the_values_it_can_draw():
+  result = NPCore.gen_distincts_prop(3, {1: 3, "a": 0}, rng=np.random.default_rng(1))
+  assert _values(result) == [1, 1, 1]
+  df = DataGenerator({"c": {"method": "weighted_choice", "weights": {1: 3, "a": 0}}}, seed=1).size(3).get_df()
+  assert df["c"].tolist() == [1, 1, 1]
+
+
 @pytest.mark.parametrize("distincts", [
     {"X": 1},
     {"A": 50, "B": 50},
@@ -313,6 +395,18 @@ def test_gen_distincts_prop_various_distributions(distincts):
   assert all(item in distincts.keys() for item in _values(result))
 
 
+def test_a_weight_of_1e9_draws_without_a_list():
+  tracemalloc.start()
+  try:
+    values = NPCore.gen_distincts_prop(1000, {"a": 10**9, "b": 1}, rng=np.random.default_rng(42))
+    _, peak = tracemalloc.get_traced_memory()
+  finally:
+    tracemalloc.stop()
+  assert peak < 2**20
+  assert len(values) == 1000 and set(values.to_pylist()) <= {"a", "b"}
+
+
+# Pinned from 0.8.0 (rng.choice over np.asarray(pool)), default_rng(1), size 8
 def _draw(method, pool):
   return getattr(NPCore, method)(rng=np.random.default_rng(1), size=8, distincts=pool)
 
@@ -335,25 +429,25 @@ def test_gen_distincts_numeric_pool_keeps_the_080_dtype_and_values(pool, dtype, 
 
 
 @pytest.mark.parametrize("weights, expected", [
-  ({"A": 3, "B": 1}, ["A", "A", "B", "B", "A", "A", "B", "B"]),
-  ({1: 2, "a": 3}, ["a", "a", "a", "a", "1", "1", "a", "a"]),
+  ({"A": 3, "B": 1}, ["B", "A", "A", "A", "A", "A", "A", "A"]),
+  ({1: 2, "a": 3}, ["a", "a", "1", "a", "1", "a", "a", "a"]),
 ])
-def test_gen_distincts_prop_text_keys_are_arrow_text_with_the_080_values(weights, expected):
+def test_gen_distincts_prop_text_keys_are_arrow_text_with_the_oracle_values(weights, expected):
   result = _draw("gen_distincts_prop", weights)
   assert isinstance(result, (pa.Array, pa.ChunkedArray)) and result.type == pa.string()
   assert result.to_pylist() == expected
 
 
-def test_gen_distincts_prop_int_keys_keep_the_080_dtype_and_values():
+def test_gen_distincts_prop_int_keys_keep_the_dtype_and_oracle_values():
   result = _draw("gen_distincts_prop", {1: 2, 2: 3})
   assert isinstance(result, np.ndarray) and result.dtype == np.int64
-  assert result.tolist() == [2, 2, 2, 2, 1, 1, 2, 2]
+  assert result.tolist() == [2, 2, 1, 2, 1, 2, 2, 2]
 
 
 def test_gen_distincts_prop_none_key_stays_an_object_array():
   result = _draw("gen_distincts_prop", {None: 2, "a": 3})
   assert isinstance(result, np.ndarray) and result.dtype == object
-  assert result.tolist() == ["a", "a", "a", "a", None, None, "a", "a"]
+  assert result.tolist() == ["a", "a", None, "a", None, "a", "a", "a"]
 
 
 # Additional edge case tests
@@ -396,7 +490,7 @@ def test_gen_unix_timestamps_and_dates_ignore_process_timezone(tz, monkeypatch):
 
 
 def test_gen_uuid4_values_are_rfc4122_version_4():
-  """AC4.5"""
+  """gen_uuid4 yields unique RFC 4122 version-4 UUID strings."""
   values = NPCore.gen_uuid4(1000, rng=np.random.default_rng(0))
   texts = values.to_pylist()
   parsed = [uuid.UUID(v) for v in texts]
@@ -431,13 +525,22 @@ def test_gen_ints_and_zfilled_reach_the_inclusive_max():
   ("%d·%m·%Y", "01·01·2024", "31·12·2024"),
   ("%Y-%m-%d", "1900-01-01", "1960-12-31"),
   ("%Y-%m-%d %H:%M:%S", "1969-12-31 23:00:00", "1970-01-01 01:00:00"),
+  ("%Y-%m-%d %H:%M:%S", "1901-01-01", "2300-12-31"),
+  ("%Y-%m-%d %H:%M:%S", "1969-12-31", "1970-01-02"),
+  ("%H:%M", "1901-01-01", "2300-12-31"),
+  ("%H:%M", "1969-12-31", "1970-01-02"),
+  ("%d/%m/%Y %H", "1901-01-01", "2300-12-31"),
+  ("%d/%m/%Y %H", "1969-12-31", "1970-01-02"),
+  ("%Y%m%d%H%M%S", "1901-01-01", "2300-12-31"),
+  ("%Y%m%d%H%M%S", "1969-12-31", "1970-01-02"),
 ])
-def test_gen_dates_equals_per_row_utc_strftime(fmt, start, end):
-  """AC14.1: same strings as the per-row UTC strftime, for each documented date_format."""
+@pytest.mark.parametrize("size", [10**4, 50])
+def test_gen_dates_equals_per_row_utc_strftime(fmt, start, end, size):
+  """gen_dates equals the per-row UTC strftime of its unix timestamps, for each documented date_format and a size below the distinct count."""
   from datetime import datetime, timedelta, timezone
-  ts = NPCore.gen_unix_timestamps(10**4, start, end, fmt, rng=np.random.default_rng(7))
+  ts = NPCore.gen_unix_timestamps(size, start, end, fmt, rng=np.random.default_rng(7))
   expected = [(datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=int(t))).strftime(fmt) for t in ts]
-  assert NPCore.gen_dates(10**4, start, end, fmt, rng=np.random.default_rng(7)).to_pylist() == expected
+  assert NPCore.gen_dates(size, start, end, fmt, rng=np.random.default_rng(7)).to_pylist() == expected
 
 
 def test_gen_dates_zero_rows_returns_empty():
@@ -462,6 +565,11 @@ def test_gen_dates_is_arrow_text_with_the_same_values_as_before(fmt, start, end,
   assert isinstance(result, (pa.Array, pa.ChunkedArray))
   assert result.type == pa.string()
   assert result.to_pylist() == expected
+
+
+@pytest.mark.parametrize("fmt", ["", "abc"])
+def test_gen_dates_of_a_format_without_directives_is_that_literal_for_every_row(fmt):
+  assert NPCore.gen_dates(3, "2020-01-01", "2021-01-01", fmt, rng=np.random.default_rng(42)).to_pylist() == [fmt] * 3
 
 
 def test_date_only_iso_bounds_are_independent_from_timestamp_output_format():
@@ -543,14 +651,47 @@ def test_new_distribution_seeded_outputs_match_numpy_family(method, kwargs, expe
 SAMPLER_SEED, SAMPLER_ROWS = 20261010, 10**4
 
 
+def _poisson_weights(lam):
+  width = 12 * lam ** 0.5 + 20
+  low = max(0, int(lam - width))
+  k = np.arange(low, int(lam + width) + 1)
+  log_pmf = -lam + k * np.log(lam) - np.array([math.lgamma(x + 1) for x in k])
+  return low, np.exp(log_pmf - log_pmf.max())
+
+
+def _zipf_weights(a, n=1001):
+  tail = n ** (1 - a) / (a - 1) + n ** -a / 2 + a * n ** (-a - 1) / 12 - a * (a + 1) * (a + 2) * n ** (-a - 3) / 720
+  return np.append(np.arange(1, n, dtype=float) ** -a, tail)
+
+
+def test_alias_sampler_values_equal_the_independent_oracle():
+  u = lambda: np.random.default_rng(42).random(1000)
+  keys, weights = ["a", "b", "c"], [3, 1, 6]
+  prop = NPCore.gen_distincts_prop(1000, dict(zip(keys, weights)), rng=np.random.default_rng(42))
+  assert prop.to_pylist() == [keys[i] for i in alias_oracle(weights, u())]
+  low, pmf = _poisson_weights(3.5)
+  assert NPCore.gen_poisson(1000, 3.5, rng=np.random.default_rng(42)).tolist() == (low + alias_oracle(pmf, u())).tolist()
+  expected = alias_oracle(_zipf_weights(2.25), u()) + 1
+  assert (expected == 1001).sum() == 0  # no tail draw at this seed, so the table draw is the whole stream
+  assert NPCore.gen_zipf(1000, 2.25, rng=np.random.default_rng(42)).tolist() == expected.tolist()
+
+
+def test_weighted_frequencies_are_within_four_sigma_of_their_shares():
+  shares = {"a": 0.1, "b": 0.3, "c": 0.6, "never": 0}
+  values = NPCore.gen_distincts_prop(10**4, shares, rng=np.random.default_rng(42)).to_pylist()
+  assert "never" not in values
+  for key, share in shares.items():
+    assert abs(values.count(key) - 10**4 * share) <= 4 * (10**4 * share * (1 - share)) ** 0.5
+
+
 def _four_sigma(draws, k, probability):
   sigma = (SAMPLER_ROWS * probability * (1 - probability)) ** 0.5
   return abs(int((draws == k).sum()) - SAMPLER_ROWS * probability) <= 4 * sigma
 
 
 @pytest.mark.parametrize(("method", "kwargs", "expected_hash"), [
-  ("poisson", {"lam": 3.5}, "9c9915d7611e9843dc55743d16e17332b8b6801db0819686c8d4e71d4ee97304"),
-  ("zipf", {"a": 2.25}, "098ca44c0eec624a00636e55453bdd024216c8e1adab95ea45ae351c67ee50bd"),
+  ("poisson", {"lam": 3.5}, "61a39fc8990ca85ca79adba53731e95cbe0ca5a9afe6ba3c40a593e64af0e275"),
+  ("zipf", {"a": 2.25}, "24c345ca6e89d73502b1699b0e858cef319df5ea88e920ae50a552a58b750406"),
 ])
 def test_alias_samplers_seeded_output_hash(method, kwargs, expected_hash):
   actual = getattr(NPCore, f"gen_{method}")(size=1000, rng=np.random.default_rng(20261008), **kwargs)
@@ -625,10 +766,8 @@ def test_uniform_float_lattice_supports_signed_decimals():
   assert values.tolist() == [100.0] * 100
 
 
-@pytest.mark.parametrize(("value", "decimals"), [
-  (1e308, -308),
-])
-def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales(value, decimals):
+def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales():
+  value, decimals = 1e308, -308
   try:
     actual = NPCore.gen_floats(
       size=1, min=value, max=value, decimals=decimals,
@@ -641,10 +780,8 @@ def test_uniform_float_lattice_converts_finite_singletons_at_extreme_scales(valu
   assert actual.tolist() == [value]
 
 
-@pytest.mark.parametrize(("value", "decimals"), [
-  (1e308, -308),
-])
-def test_uniform_float_lattice_preserves_negative_extreme_decimals_without_context_or_global_changes(value, decimals):
+def test_uniform_float_lattice_preserves_negative_extreme_decimals_without_context_or_global_changes():
+  value, decimals = 1e308, -308
   digit_limit = sys.get_int_max_str_digits()
   with localcontext() as context:
     context.prec = 2
@@ -718,7 +855,7 @@ def test_rounding_never_turns_a_finite_draw_into_inf(method, kwargs):
 def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expected_dtype):
   try:
     result = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": value}}
+      "constant": {"method": "constant", "value": value}
     }, seed=14).size(3).get_df()["constant"]
   except (ColumnGenerationError, KeyError) as error:
     result = error
@@ -729,11 +866,11 @@ def test_constant_repeats_declared_scalars_with_natural_pandas_dtype(value, expe
 
 
 def test_constant_consumes_no_rng_and_does_not_change_seeded_columns():
-  random_column = {"method": "integers", "kwargs": {"min": 0, "max": 10}}
+  random_column = {"method": "integer", "min": 0, "max": 10}
   without_constant = DataGenerator({"random": random_column}, seed=15).size(100).get_df()
   try:
     with_constant = DataGenerator({
-      "constant": {"method": "constant", "kwargs": {"value": "fixed"}},
+      "constant": {"method": "constant", "value": "fixed"},
       "random": random_column,
     }, seed=15).size(100).get_df()
   except (ColumnGenerationError, KeyError) as error:
@@ -791,3 +928,82 @@ def test_gen_constant_draws_nothing(value):
   before = rng.bit_generator.state
   NPCore.gen_constant(5, value, rng=rng)
   assert rng.bit_generator.state == before
+
+
+def _sha(values):
+  return hashlib.sha256(np.asarray(values).tobytes()).hexdigest()
+
+
+@pytest.mark.parametrize("call, expected_hash", [
+  (lambda rng: NPCore.gen_ints(1000, 0, 1000, "int32", rng=rng), "c18f905e36ef6fcebce39e102fc2035681704e01007c56c922801e02a33bc60c"),
+  (lambda rng: NPCore.gen_booleans(1000, 0.3, rng=rng), "99ff144e3a7a708ad72749bf7e187ede1b00a4321bafd324fc02abdb48a23c3f"),
+  (lambda rng: NPCore.gen_booleans(1000, 0, rng=rng), "541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53"),
+  (lambda rng: NPCore.gen_booleans(1000, 0.5, rng=rng), "cb4363ab12b3c5188c7f7d4dc74828fef54e952be2d2c69570bf256aab1701a0"),
+  (lambda rng: NPCore.gen_booleans(1000, 1, rng=rng), "353c38352a855c80f4ecb0793a76493228541b5fab5ef7af26effac91e77ec46"),
+  (lambda rng: NPCore.gen_unix_timestamps(1000, "2020-01-01", "2021-01-01", rng=rng), "b20d427300ad15f14136a2987d088f9c15329f488ab364d6d4017ac19f9b76ad"),
+])
+def test_gen_numeric_injected_rng_golden(call, expected_hash):
+  assert _sha(call(np.random.default_rng(42))) == expected_hash
+
+
+def test_gen_distincts_prop_injected_rng_golden():
+  values = NPCore.gen_distincts_prop(1000, {"a": 3, "b": 1, "c": 6}, rng=np.random.default_rng(42))
+  joined = ",".join(values.to_pylist())
+  assert hashlib.sha256(joined.encode()).hexdigest() == "4f8a67544f4e88474046959b8f099eff87225039d794fe39a7e880d3513b78ef"
+
+
+def test_gen_constant_injected_rng_values():
+  assert NPCore.gen_constant(3, "x", rng=np.random.default_rng(42)).to_pylist() == ["x", "x", "x"]
+  assert NPCore.gen_constant(3, 7, rng=np.random.default_rng(42)).tolist() == [7, 7, 7]
+
+
+def _native_text_cases():
+  utc = pa.timestamp("us", tz="UTC")
+  return [
+    (pa.array([date(2024, 1, 2), date(1, 1, 1), date(9999, 12, 31), None], pa.date32()),
+     ["2024-01-02", "0001-01-01", "9999-12-31", None]),
+    (pa.array([v * 10 ** 6 if v is not None else None for v in (1704164645, -1, -62135596800, 253402300799, None)], utc),
+     ["2024-01-02T03:04:05Z", "1969-12-31T23:59:59Z", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z", None]),
+    (pa.array([Decimal("12"), Decimal("-5"), None], pa.decimal128(10, 0)), ["12", "-5", None]),
+    (pa.array([Decimal("12.30"), Decimal("0.05"), Decimal("-0.05"), Decimal("0"), None], pa.decimal128(10, 2)),
+     ["12.30", "0.05", "-0.05", "0.00", None]),
+    (pa.array([Decimal("0.000000000000000005"), Decimal("-0.5")], pa.decimal128(18, 18)),
+     ["0.000000000000000005", "-0.500000000000000000"]),
+    (pa.array([1704164645 * 10 ** 6, 1704164645 * 10 ** 6 + 2], pa.timestamp("us", tz="UTC")),
+     ["2024-01-02T03:04:05.000000Z", "2024-01-02T03:04:05.000002Z"]),
+    (pa.array([Decimal("999999999999999999"), Decimal("-999999999999999999")], pa.decimal128(18, 0)),
+     ["999999999999999999", "-999999999999999999"]),
+  ]
+
+
+@pytest.mark.parametrize("array,expected", _native_text_cases())
+def test_native_text_forms(array, expected):
+  from rand_engine.core._np_core import native_text
+  out = native_text(array)
+  assert out.type == pa.string()
+  assert out.to_pylist() == expected
+
+
+@pytest.mark.parametrize("array", [pa.array([1, None, 3], pa.int64()), pa.array(["a", None], pa.string()),
+                                   pa.array([1, 2], pa.timestamp("ms", tz="UTC")), pa.array([1, 2], pa.timestamp("s", tz="UTC")),
+                                   pa.array([1, 2], pa.timestamp("us")),
+                                   pa.array([Decimal("1.5"), Decimal("10")], pa.decimal128(38, 18)),
+                                   pa.array([Decimal("1.5")], pa.decimal128(38, 18)),
+                                   pa.array([Decimal("1E+2"), None], pa.decimal128(3, -2))])
+def test_native_text_passes_other_types_through(array):
+  from rand_engine.core._np_core import native_text
+  assert native_text(array).equals(array)
+
+
+def test_native_text_gives_one_type_to_a_whole_second_and_a_sub_second_timestamp_batch():
+  from rand_engine.core._np_core import native_text
+  us = pa.timestamp("us", tz="UTC")
+  whole, fraction = (native_text(pa.array([1704164645 * 10 ** 6 + extra], us)) for extra in (0, 2))
+  assert whole.type == fraction.type == pa.string()
+  assert (whole.to_pylist(), fraction.to_pylist()) == (["2024-01-02T03:04:05Z"], ["2024-01-02T03:04:05.000002Z"])
+
+
+@pytest.mark.parametrize("fmt, same", [("%Y %Y", lambda t: t[:4] == t[5:]), ("%d/%m/%d", lambda t: t[:2] == t[6:])])
+def test_gen_dates_renders_a_repeated_directive_with_the_same_value_each_time(fmt, same):
+  out = NPCore.gen_dates(50, "2020-01-01", "2024-12-31", fmt, rng=np.random.default_rng(3)).to_pylist()
+  assert len(set(out)) > 1 and all(same(t) for t in out)

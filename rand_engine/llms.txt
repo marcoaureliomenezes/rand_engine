@@ -1,0 +1,111 @@
+# rand-engine
+
+> Python + NumPy library that generates synthetic data from a declarative spec (a dict of column -> method + parameters): pandas DataFrames, infinite dict streams, csv/json/parquet files, Spark DataFrames, and related tables built with `DataGenerator.from_dataset` over `pk`/`fk` key columns. Seeded per generator; Faker pools compose on top.
+
+## Docs
+
+- [README](https://github.com/marcoaureliomenezes/rand_engine/blob/master/README.md): landing page with the need sentence, install, three printed examples, a which-tool table, five runnable starters, the Agent context starter and docs links
+- [Getting started](https://marcoaureliomenezes.github.io/rand_engine/getting-started/): install and the first spec
+- [What 1.0 keeps](https://marcoaureliomenezes.github.io/rand_engine/stability/): public names, error codes, the seed rule and what is not promised
+- [Compatibility and migration](https://marcoaureliomenezes.github.io/rand_engine/compatibility/): Python and Spark boundaries, the 0.8-to-1.0 migration and recovery paths
+- [DataGenerator](https://marcoaureliomenezes.github.io/rand_engine/data-generator/): every method and its parameters, float rules, `null_rate` / `anomaly_rate`, seeds, `stream_dict`
+- [SparkGenerator](https://marcoaureliomenezes.github.io/rand_engine/spark-generator/): the same spec on Spark
+- [Writing files](https://marcoaureliomenezes.github.io/rand_engine/writing-files/): `write`, `writeStream`, formats and accepted options
+- [Errors](https://marcoaureliomenezes.github.io/rand_engine/errors/): validation, generation and writer error classes with catch examples
+- [Keys](https://marcoaureliomenezes.github.io/rand_engine/keys/): `pk` and `fk` columns of a `from_dataset` dataset
+- [Reference](https://marcoaureliomenezes.github.io/rand_engine/reference/): the public API, one canonical entry per object
+- [Methods](https://marcoaureliomenezes.github.io/rand_engine/methods/): each method with its parameters, Spark support, an example and sample values
+- [Gallery](https://marcoaureliomenezes.github.io/rand_engine/gallery/): four full specs with the rows they print
+- [Roadmap](https://marcoaureliomenezes.github.io/rand_engine/roadmap/): ideas for after 1.0, with no dates
+- [Explanation](https://marcoaureliomenezes.github.io/rand_engine/explanation/): the RandSpec model and the NumPy core
+- [Why rand-engine](https://marcoaureliomenezes.github.io/rand_engine/why/): when rand-engine fits, and when another tool is the better choice
+- [Contributing](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md): setup, checks and useful issue reports
+- [Security](https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md): private vulnerability reporting and safe report contents
+
+## Tutorials
+
+- [Test data](https://marcoaureliomenezes.github.io/rand_engine/tutorials/test-data/): a DataFrame for pipeline tests with nulls and anomalies
+- [Lake](https://marcoaureliomenezes.github.io/rand_engine/tutorials/lake/): pk/fk related tables written to a Parquet lake
+- [Kafka](https://marcoaureliomenezes.github.io/rand_engine/tutorials/kafka/): an event stream for Kafka
+- [Databricks](https://marcoaureliomenezes.github.io/rand_engine/tutorials/databricks/): a Spark/Databricks notebook on SparkGenerator
+- [Faker](https://marcoaureliomenezes.github.io/rand_engine/tutorials/faker/): Faker pools sampled by NumPy
+
+## Recipes
+
+- [Recipes](https://marcoaureliomenezes.github.io/rand_engine/recipes/): Faker pools, Kafka or any queue, parquet lake, related tables, S3 and a database
+
+## Agent skill and case files
+
+- [rand-engine skill](https://github.com/marcoaureliomenezes/rand_engine/blob/master/skills/rand-engine/SKILL.md): when to use RandSpec and how to write one
+- [Agent context starter](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/agent.md.txt): `rand-engine get-started agent --out PROJECT` writes an opt-in `PROJECT/AGENTS.md` in 0.8.0; review and merge it with existing project instructions
+- CLI `rand-engine generate FILE --out DIR [--format parquet|csv|json] [--seed N] [--rows N]`: writes the files of a JSON dataset or column map, see Getting started above
+- [test-data case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/test-data.py.txt): the test-data example, runnable as-is
+- [lake case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/lake.py.txt): pk/fk tables written to a Parquet lake
+- [kafka case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/kafka.py.txt): the Kafka event-stream example
+- [databricks case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/databricks.py.txt): the Spark/Databricks notebook example
+- [faker case](https://github.com/marcoaureliomenezes/rand_engine/blob/master/rand_engine/cases/faker.py.txt): Faker pools through RandSpecs.faker_pool
+
+Without web access, read inside the installed package: the runnable examples in `rand_engine/cases/`, and `help(DataGenerator)` or `help(RandSpecs)`. The skill above is not in the wheel.
+
+## Ready-made specs
+
+`RandSpecs.customers()` and `RandSpecs.orders()` return specs you can run at once:
+
+    from rand_engine import DataGenerator, RandSpecs
+    customers = DataGenerator(RandSpecs.customers(), seed=1).size(100).get_df()
+    orders = DataGenerator(RandSpecs.orders(), seed=1).size(100).get_df()
+
+Names, emails or cities: `RandSpecs.faker_pool` draws a Faker pool once and samples it (`pip install "rand-engine[faker]"`):
+
+    people = DataGenerator({"city": RandSpecs.faker_pool("city", pool_size=50, seed=1)}, seed=1).size(100).get_df()
+
+These two are not related tables: `orders.customer_id` does not follow `customers`. For keys that match, use `DataGenerator.from_dataset`.
+
+## Grammar
+
+<!-- catalog:grammar:begin -->
+integer: ints in range; requires min (int), max (int); optional int_type (text, default int32)
+float: uniform floats; requires min (number), max (number); optional decimals (int, -308 to 308, default 2)
+normal: normal floats; requires mean (number), std (number, at least 0); optional decimals (int, -308 to 308, default 2)
+boolean: bools; optional true_rate (number, 0 to 1, default 0.5)
+digit_string: zero-padded digit string; requires length (int, 1 to 18)
+epoch_seconds: epoch seconds; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+exponential: skewed positive floats; optional scale (number, above 0, default 1.0), decimals (int, 0 to 308, default 2)
+lognormal: heavy-tailed floats; optional mean (number, default 0.0), std (number, at least 0, default 1.0), decimals (int, 0 to 308, default 2)
+poisson: counts; optional mean (number, 0 to 1000000, default 1.0)
+zipf: rank-skewed ints; optional exponent (number, above 1, default 2.0)
+constant: the same scalar in every row; requires value (scalar)
+uuid4: uuid strings
+choice: uniform pick from a list; requires values (list)
+weighted_choice: weighted pick from a dict; requires weights (dict)
+date_text: date strings; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+date: UTC days; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+timestamp: UTC instants, whole seconds; requires start (text), end (text); optional date_format (text, default %Y-%m-%d)
+decimal: exact decimals; requires min (number), max (number); optional scale (int, 0 to 18, default 2)
+choice_map: correlated key/value columns; requires map (dict); requires cols
+weighted_choice_map: weighted correlated pair; requires map (dict); requires cols
+choice_levels: correlated columns, one per level; requires map (dict); requires cols
+compose: strings built from parts; requires parts (list); optional pattern (text, default x.x.x-x), slot (text, default x)
+pk: unique keys; optional style (text, default sequence), start (int, default 0), step (int, default 1), domain (int), key (int), format (text)
+fk: references to parent keys; requires references (text); optional skew (number, at least 0, default 0.0), born_before (dict)
+column keys: method, cols, null_rate, anomaly_rate, anomaly_values, apply
+<!-- catalog:grammar:end -->
+
+- weights of `weighted_choice` and `weighted_choice_map`: finite int or float, never bool, never negative, at least one above 0; relative, and a weight of 0 is never drawn.
+- `date`, `timestamp` and `decimal` are native columns (`date32`, `timestamp[us, UTC]`, `decimal128`) and take `null_rate` on NumPy; they refuse the anomaly keys, and on Spark they take neither modifier.
+- `null_rate` on an `fk` works only in `DataGenerator.from_dataset`; `SparkGenerator` refuses it, and the anomaly keys are refused on an `fk` everywhere.
+- `integer` without `int_type` is int32 on both engines; `"int_type": "int64"` gives a 64-bit column.
+- writers: `mode` is `overwrite` (the default) or `append`; any other value is refused.
+- `seed` is `None` or a whole number from 0; `transformers()` takes a list or tuple of functions; a refused call argument raises `RandEngineError` (importable from `rand_engine`).
+- CSV, JSON and SQLite write `date`, `timestamp` and `decimal` as text (`2024-01-02`, `2024-01-02T03:04:05Z`, `12.30`); Parquet keeps the native types.
+
+## Memory budget and rates
+
+- `DataGenerator(spec, seed=None, max_memory="1GB")`: above this estimated process memory, `get_df` refuses and `write` and `stream_dict` work in chunks; `None` turns it off. `plan(format)` shows the split; `rand-engine benchmark --max-memory 1GB` times this machine's writes. Details: the Writing files page.
+- `stream_dict()` has no rate limit; `stream_dict(min_throughput, max_throughput)` sets records per second.
+- Renamed or removed names: the Compatibility and migration page.
+
+## Optional
+
+- [Benchmarks](https://marcoaureliomenezes.github.io/rand_engine/benchmark/): measured end to end against DuckDB, NumPy, Faker and Mimesis
+- [Changelog](https://github.com/marcoaureliomenezes/rand_engine/blob/master/CHANGELOG.md): release notes and breaking changes

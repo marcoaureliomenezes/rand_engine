@@ -11,10 +11,10 @@ class AdvancedRandSpecs:
     
     PyCore-Exclusive Methods:
     ------------------------
-    - distincts_map: Generate correlated pairs (e.g., currency-country)
-    - distincts_multi_map: Generate hierarchical correlations (3+ levels)
-    - distincts_map_prop: Weighted correlated pairs with nested probabilities
-    - complex_distincts: Pattern-based generation with template replacement
+    - choice_map: Generate correlated pairs (e.g., currency-country)
+    - choice_levels: Generate hierarchical correlations (3+ levels)
+    - weighted_choice_map: Weighted correlated pairs with nested probabilities
+    - compose: Pattern-based generation with template replacement
     
     Available Specs:
     ---------------
@@ -61,11 +61,11 @@ class AdvancedRandSpecs:
         """
         Product catalog with complex SKU patterns.
         
-        **Advanced Pattern**: complex_distincts for SKU generation (PRD-XXXX format)
+        **Advanced Pattern**: compose for SKU generation (PRD-XXXX format)
         
         Fields (6):
         ----------
-        - sku: Pattern-based SKU "PRD-1234" using complex_distincts
+        - sku: Pattern-based SKU "PRD-1234" using compose
         - product_name: Random product names
         - category: Weighted categories (Electronics 50%, Clothing 30%, Food 20%)
         - price: Product prices 5-500
@@ -74,8 +74,8 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - complex_distincts: Pattern "PRD-x" where x is replaced by template (integers 1000-9999)
-        - Templates use "kwargs" dict for parameters
+        - compose: Pattern "PRD-x" where x is replaced by template (integer 1000-9999)
+        - Templates take their parameters as flat keys
         - Useful for generating codes, IDs, serial numbers
         
         Returns:
@@ -84,36 +84,32 @@ class AdvancedRandSpecs:
         """
         return {
             "sku": {
-                "method": "complex_distincts",
-                "kwargs": {
-                    "pattern": "PRD-x",
-                    "replacement": "x",
-                    "templates": [
-                        {"method": "integers", "kwargs": {"min": 1000, "max": 9999, "int_type": "int32"}}
-                    ]
-                }
+                "method": "compose",
+                "pattern": "PRD-x",
+                "slot": "x",
+                "parts": [
+                    {"method": "integer", "min": 1000, "max": 9999, "int_type": "int32"}
+                ]
             },
             "product_name": {
-                "method": "distincts",
-                "kwargs": {
-                    "distincts": ["Laptop", "Smartphone", "T-Shirt", "Jeans", "Coffee", "Bread"]
-                }
+                "method": "choice",
+                "values": ["Laptop", "Smartphone", "T-Shirt", "Jeans", "Coffee", "Bread"]
             },
             "category": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Electronics": 50, "Clothing": 30, "Food": 20}}
+                "method": "weighted_choice",
+                "weights": {"Electronics": 50, "Clothing": 30, "Food": 20}
             },
             "price": {
-                "method": "floats",
-                "kwargs": {"min": 5.0, "max": 500.0, "decimals": 2}
+                "method": "float",
+                "min": 5.0, "max": 500.0, "decimals": 2
             },
             "stock": {
-                "method": "integers",
-                "kwargs": {"min": 0, "max": 1000, "int_type": "int32"}
+                "method": "integer",
+                "min": 0, "max": 1000, "int_type": "int32"
             },
             "rating": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 4.0, "std": 0.8, "decimals": 1}
+                "method": "normal",
+                "mean": 4.0, "std": 0.8, "decimals": 1
             }
         }
 
@@ -122,7 +118,7 @@ class AdvancedRandSpecs:
         """
         E-commerce orders with currency-country correlations.
         
-        **Advanced Pattern**: distincts_map for currency-country pairs
+        **Advanced Pattern**: choice_map for currency-country pairs
         
         Fields (7):
         ----------
@@ -131,11 +127,11 @@ class AdvancedRandSpecs:
         - amount: Order amounts 10-5000
         - status: Order status (Pending 20%, Completed 70%, Cancelled 10%)
         - payment_method: Payment types
-        - currency, country: Correlated pairs via distincts_map (splits into 2 columns)
+        - currency, country: Correlated pairs via choice_map (splits into 2 columns)
         
         Key Learning:
         ------------
-        - distincts_map: Maps countries to currencies (US→USD, DE→EUR, BR→BRL, JP→JPY)
+        - choice_map: Maps countries to currencies (US→USD, DE→EUR, BR→BRL, JP→JPY)
         - splitable=True: Generates single column then splits into multiple
         - sep=";": Delimiter for splitting
         - cols=[]: Resulting column names after split
@@ -146,35 +142,32 @@ class AdvancedRandSpecs:
         """
         return {
             "order_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "order_date": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2023-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2023-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"
             },
             "amount": {
-                "method": "floats",
-                "kwargs": {"min": 10.0, "max": 5000.0, "decimals": 2}
+                "method": "float",
+                "min": 10.0, "max": 5000.0, "decimals": 2
             },
             "status": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Pending": 20, "Completed": 70, "Cancelled": 10}}
+                "method": "weighted_choice",
+                "weights": {"Pending": 20, "Completed": 70, "Cancelled": 10}
             },
             "payment_method": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["Credit Card", "Debit Card", "PayPal", "Crypto"]}
+                "method": "choice",
+                "values": ["Credit Card", "Debit Card", "PayPal", "Crypto"]
             },
             "currency_country": {
-                "method": "distincts_map",
+                "method": "choice_map",
                 "cols": ["country", "currency"],
-                "kwargs": {
-                    "distincts": {
-                        "US": ["USD"],
-                        "DE": ["EUR"],
-                        "BR": ["BRL"],
-                        "JP": ["JPY"]
-                    }
+                "map": {
+                    "US": ["USD"],
+                    "DE": ["EUR"],
+                    "BR": ["BRL"],
+                    "JP": ["JPY"]
                 }
             }
         }
@@ -184,20 +177,20 @@ class AdvancedRandSpecs:
         """
         Employee records with department-level-role hierarchical correlations.
         
-        **Advanced Pattern**: distincts_multi_map for 3-level cartesian product
+        **Advanced Pattern**: choice_levels for 3-level cartesian product
         
         Fields (6):
         ----------
         - employee_id: Zero-padded IDs (6 digits)
         - hire_date: Employment start dates
         - salary: Normally distributed salaries (mean=6500, std=2000)
-        - department, level, role: 3-level hierarchy via distincts_multi_map
+        - department, level, role: 3-level hierarchy via choice_levels
         - is_remote: Remote work flag
         - performance_score: Performance ratings 1-5
         
         Key Learning:
         ------------
-        - distincts_multi_map: Cartesian product of nested lists
+        - choice_levels: Cartesian product of nested lists
         - Engineering→[Junior,Senior]×[Developer,QA] = 4 combinations
         - Sales→[Junior,Senior]×[Rep,Manager] = 4 combinations
         - Generates all valid combinations respecting hierarchy
@@ -208,44 +201,42 @@ class AdvancedRandSpecs:
         """
         return {
             "employee_id": {
-                "method": "int_zfilled",
-                "kwargs": {"length": 6}
+                "method": "digit_string",
+                "length": 6
             },
             "hire_date": {
-                "method": "dates",
-                "kwargs": {"start": "2015-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2015-01-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             },
             "salary": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 6500.0, "std": 2000.0, "decimals": 2}
+                "method": "normal",
+                "mean": 6500.0, "std": 2000.0, "decimals": 2
             },
             "department_level_role": {
-                "method": "distincts_multi_map",
+                "method": "choice_levels",
                 "cols": ["department", "level", "role"],
-                "kwargs": {
-                    "distincts": {
-                        "Engineering": [
-                            ["Junior", "Senior"],
-                            ["Developer", "QA"]
-                        ],
-                        "Sales": [
-                            ["Junior", "Senior"],
-                            ["Rep", "Manager"]
-                        ],
-                        "Marketing": [
-                            ["Junior", "Mid", "Senior"],
-                            ["Analyst", "Coordinator"]
-                        ]
-                    }
+                "map": {
+                    "Engineering": [
+                        ["Junior", "Senior"],
+                        ["Developer", "QA"]
+                    ],
+                    "Sales": [
+                        ["Junior", "Senior"],
+                        ["Rep", "Manager"]
+                    ],
+                    "Marketing": [
+                        ["Junior", "Mid", "Senior"],
+                        ["Analyst", "Coordinator"]
+                    ]
                 }
             },
             "is_remote": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.4}
+                "method": "boolean",
+                "true_rate": 0.4
             },
             "performance_score": {
-                "method": "floats",
-                "kwargs": {"min": 1.0, "max": 5.0, "decimals": 1}
+                "method": "float",
+                "min": 1.0, "max": 5.0, "decimals": 1
             }
         }
 
@@ -254,20 +245,20 @@ class AdvancedRandSpecs:
         """
         IoT devices with status-priority weighted correlations.
         
-        **Advanced Pattern**: distincts_map_prop for weighted correlated pairs
+        **Advanced Pattern**: weighted_choice_map for weighted correlated pairs
         
         Fields (7):
         ----------
         - device_id: UUID4 unique identifiers
         - device_type: Device types (Sensor 50%, Gateway 30%, Controller 20%)
-        - status, priority: Weighted pairs via distincts_map_prop (splits into 2)
+        - status, priority: Weighted pairs via weighted_choice_map (splits into 2)
         - temperature: Temperature readings 15-45°C
         - battery_level: Battery percentage 0-100
         - last_ping: Last communication timestamp
         
         Key Learning:
         ------------
-        - distincts_map_prop: Maps status to priority with nested weights
+        - weighted_choice_map: Maps status to priority with nested weights
         - Online→[(Low,70%), (Medium,20%), (High,10%)]
         - Offline→[(Low,30%), (Medium,40%), (High,30%)]
         - Allows realistic conditional distributions
@@ -278,34 +269,31 @@ class AdvancedRandSpecs:
         """
         return {
             "device_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "device_type": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Sensor": 50, "Gateway": 30, "Controller": 20}}
+                "method": "weighted_choice",
+                "weights": {"Sensor": 50, "Gateway": 30, "Controller": 20}
             },
             "status_priority": {
-                "method": "distincts_map_prop",
+                "method": "weighted_choice_map",
                 "cols": ["status", "priority"],
-                "kwargs": {
-                    "distincts": {
-                        "Online": [("Low", 70), ("Medium", 20), ("High", 10)],
-                        "Offline": [("Low", 30), ("Medium", 40), ("High", 30)]
-                    }
+                "map": {
+                    "Online": [("Low", 70), ("Medium", 20), ("High", 10)],
+                    "Offline": [("Low", 30), ("Medium", 40), ("High", 30)]
                 }
             },
             "temperature": {
-                "method": "floats",
-                "kwargs": {"min": 15.0, "max": 45.0, "decimals": 1}
+                "method": "float",
+                "min": 15.0, "max": 45.0, "decimals": 1
             },
             "battery_level": {
-                "method": "integers",
-                "kwargs": {"min": 0, "max": 100, "int_type": "int16"}
+                "method": "integer",
+                "min": 0, "max": 100, "int_type": "int16"
             },
             "last_ping": {
-                "method": "unix_timestamps",
-                "kwargs": {"start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"}
+                "method": "epoch_seconds",
+                "start": "2025-10-01", "end": "2025-10-30", "date_format": "%Y-%m-%d"
             }
         }
 
@@ -314,7 +302,7 @@ class AdvancedRandSpecs:
         """
         Invoice records with pattern-based invoice numbering.
         
-        **Advanced Pattern**: complex_distincts with multiple templates (INV-YYYY-XXXXX)
+        **Advanced Pattern**: compose with multiple templates (INV-YYYY-XXXXX)
         
         Fields (6):
         ----------
@@ -327,7 +315,7 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - complex_distincts: Pattern "INV-x-x" with 2 replacements
+        - compose: Pattern "INV-x-x" with 2 replacements
         - First x→year (2023 or 2024)
         - Second x→5-digit zero-filled number
         - Templates processed left-to-right in order
@@ -338,35 +326,33 @@ class AdvancedRandSpecs:
         """
         return {
             "invoice_number": {
-                "method": "complex_distincts",
-                "kwargs": {
-                    "pattern": "INV-x-x",
-                    "replacement": "x",
-                    "templates": [
-                        {"method": "distincts", "kwargs": {"distincts": ["2023", "2024"]}},
-                        {"method": "int_zfilled", "kwargs": {"length": 5}}
-                    ]
-                }
+                "method": "compose",
+                "pattern": "INV-x-x",
+                "slot": "x",
+                "parts": [
+                    {"method": "choice", "values": ["2023", "2024"]},
+                    {"method": "digit_string", "length": 5}
+                ]
             },
             "issue_date": {
-                "method": "dates",
-                "kwargs": {"start": "2023-01-01", "end": "2023-12-31", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2023-01-01", "end": "2023-12-31", "date_format": "%Y-%m-%d"
             },
             "due_date": {
-                "method": "dates",
-                "kwargs": {"start": "2024-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2024-01-01", "end": "2024-12-31", "date_format": "%Y-%m-%d"
             },
             "amount": {
-                "method": "floats",
-                "kwargs": {"min": 100.0, "max": 50000.0, "decimals": 2}
+                "method": "float",
+                "min": 100.0, "max": 50000.0, "decimals": 2
             },
             "status": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Paid": 60, "Pending": 30, "Overdue": 10}}
+                "method": "weighted_choice",
+                "weights": {"Paid": 60, "Pending": 30, "Overdue": 10}
             },
             "tax_rate": {
-                "method": "floats",
-                "kwargs": {"min": 0.0, "max": 25.0, "decimals": 2}
+                "method": "float",
+                "min": 0.0, "max": 25.0, "decimals": 2
             }
         }
 
@@ -375,12 +361,12 @@ class AdvancedRandSpecs:
         """
         Shipping records with carrier-destination correlations.
         
-        **Advanced Pattern**: distincts_map for carrier routing rules
+        **Advanced Pattern**: choice_map for carrier routing rules
         
         Fields (7):
         ----------
         - tracking_number: Pattern "TRK-XXXXXXXXXX" (10 digits)
-        - carrier, destination: Correlated via distincts_map (FedEx→US/CA only)
+        - carrier, destination: Correlated via choice_map (FedEx→US/CA only)
         - weight: Package weight 0.1-50 kg
         - status: Shipping status (In Transit 40%, Delivered 50%, Exception 10%)
         - ship_date: Shipment date
@@ -388,7 +374,7 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - distincts_map: Models real-world constraints (carriers serve specific regions)
+        - choice_map: Models real-world constraints (carriers serve specific regions)
         - FedEx→[US,CA], DHL→[EU,UK], USPS→[US], UPS→[US,MX]
         - Ensures generated data respects business rules
         
@@ -398,42 +384,38 @@ class AdvancedRandSpecs:
         """
         return {
             "tracking_number": {
-                "method": "complex_distincts",
-                "kwargs": {
-                    "pattern": "TRK-x",
-                    "replacement": "x",
-                    "templates": [
-                        {"method": "int_zfilled", "kwargs": {"length": 10}}
-                    ]
-                }
+                "method": "compose",
+                "pattern": "TRK-x",
+                "slot": "x",
+                "parts": [
+                    {"method": "digit_string", "length": 10}
+                ]
             },
             "carrier_destination": {
-                "method": "distincts_map",
+                "method": "choice_map",
                 "cols": ["carrier", "destination"],
-                "kwargs": {
-                    "distincts": {
-                        "FedEx": ["US", "CA"],
-                        "DHL": ["EU", "UK"],
-                        "USPS": ["US"],
-                        "UPS": ["US", "MX"]
-                    }
+                "map": {
+                    "FedEx": ["US", "CA"],
+                    "DHL": ["EU", "UK"],
+                    "USPS": ["US"],
+                    "UPS": ["US", "MX"]
                 }
             },
             "weight": {
-                "method": "floats",
-                "kwargs": {"min": 0.1, "max": 50.0, "decimals": 2}
+                "method": "float",
+                "min": 0.1, "max": 50.0, "decimals": 2
             },
             "status": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"In Transit": 40, "Delivered": 50, "Exception": 10}}
+                "method": "weighted_choice",
+                "weights": {"In Transit": 40, "Delivered": 50, "Exception": 10}
             },
             "ship_date": {
-                "method": "dates",
-                "kwargs": {"start": "2024-01-01", "end": "2024-10-01", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2024-01-01", "end": "2024-10-01", "date_format": "%Y-%m-%d"
             },
             "estimated_delivery": {
-                "method": "dates",
-                "kwargs": {"start": "2024-01-05", "end": "2024-10-18", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2024-01-05", "end": "2024-10-18", "date_format": "%Y-%m-%d"
             }
         }
 
@@ -442,7 +424,7 @@ class AdvancedRandSpecs:
         """
         Network infrastructure devices with IP address patterns.
         
-        **Advanced Pattern**: complex_distincts for IP address generation (x.x.x.x)
+        **Advanced Pattern**: compose for IP address generation (x.x.x.x)
         
         Fields (7):
         ----------
@@ -456,7 +438,7 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - complex_distincts: Pattern "x.x.x.x" with 4 replacements
+        - compose: Pattern "x.x.x.x" with 4 replacements
         - First two octets: Fixed (192, 168)
         - Last two octets: Random integers 0-255
         - Generates realistic private IP addresses
@@ -467,41 +449,38 @@ class AdvancedRandSpecs:
         """
         return {
             "device_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "hostname": {
-                "method": "int_zfilled",
-                "kwargs": {"length": 6}
+                "method": "digit_string",
+                "length": 6
             },
             "ip_address": {
-                "method": "complex_distincts",
-                "kwargs": {
-                    "pattern": "x.x.x.x",
-                    "replacement": "x",
-                    "templates": [
-                        {"method": "distincts", "kwargs": {"distincts": ["192", "172", "10"]}},
-                        {"method": "distincts", "kwargs": {"distincts": ["168", "16", "0"]}},
-                        {"method": "integers", "kwargs": {"min": 0, "max": 255, "int_type": "int16"}},
-                        {"method": "integers", "kwargs": {"min": 1, "max": 254, "int_type": "int16"}}
-                    ]
-                }
+                "method": "compose",
+                "pattern": "x.x.x.x",
+                "slot": "x",
+                "parts": [
+                    {"method": "choice", "values": ["192", "172", "10"]},
+                    {"method": "choice", "values": ["168", "16", "0"]},
+                    {"method": "integer", "min": 0, "max": 255, "int_type": "int16"},
+                    {"method": "integer", "min": 1, "max": 254, "int_type": "int16"}
+                ]
             },
             "subnet": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["255.255.255.0", "255.255.0.0", "255.0.0.0"]}
+                "method": "choice",
+                "values": ["255.255.255.0", "255.255.0.0", "255.0.0.0"]
             },
             "device_type": {
-                "method": "distincts",
-                "kwargs": {"distincts": ["Router", "Switch", "Firewall", "Access Point"]}
+                "method": "choice",
+                "values": ["Router", "Switch", "Firewall", "Access Point"]
             },
             "uptime_hours": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 720.0, "std": 200.0, "decimals": 1}
+                "method": "normal",
+                "mean": 720.0, "std": 200.0, "decimals": 1
             },
             "is_active": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.95}
+                "method": "boolean",
+                "true_rate": 0.95
             }
         }
 
@@ -510,20 +489,20 @@ class AdvancedRandSpecs:
         """
         Vehicle fleet with make-model-year correlations.
         
-        **Advanced Pattern**: distincts_multi_map for vehicle hierarchy
+        **Advanced Pattern**: choice_levels for vehicle hierarchy
         
         Fields (8):
         ----------
         - vehicle_id: UUID4 unique identifiers
         - license_plate: Pattern "XXX-XXXX" (letters-numbers)
-        - make, model, year: Correlated hierarchy via distincts_multi_map
+        - make, model, year: Correlated hierarchy via choice_levels
         - mileage: Odometer reading
         - fuel_type: Fuel types (Gasoline 60%, Diesel 30%, Electric 10%)
         - is_active: Fleet active status
         
         Key Learning:
         ------------
-        - distincts_multi_map: Make→Model→Year hierarchy
+        - choice_levels: Make→Model→Year hierarchy
         - Toyota→[Corolla,Camry]×[2020,2021,2022]
         - Ford→[F150,Mustang]×[2019,2020,2021]
         - Ensures only valid make-model-year combinations
@@ -534,51 +513,46 @@ class AdvancedRandSpecs:
         """
         return {
             "vehicle_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "license_plate": {
-                "method": "complex_distincts",
-                "kwargs": {
-                    "pattern": "x-x",
-                    "replacement": "x",
-                    "templates": [
-                        {"method": "distincts", "kwargs": {"distincts": ["ABC", "DEF", "GHI", "JKL"]}},
-                        {"method": "int_zfilled", "kwargs": {"length": 4}}
+                "method": "compose",
+                "pattern": "x-x",
+                "slot": "x",
+                "parts": [
+                    {"method": "choice", "values": ["ABC", "DEF", "GHI", "JKL"]},
+                    {"method": "digit_string", "length": 4}
+                ]
+            },
+            "make_model_year": {
+                "method": "choice_levels",
+                "cols": ["make", "model", "year"],
+                "map": {
+                    "Toyota": [
+                        ["Corolla", "Camry", "RAV4"],
+                        ["2020", "2021", "2022", "2023"]
+                    ],
+                    "Ford": [
+                        ["F150", "Mustang", "Explorer"],
+                        ["2019", "2020", "2021", "2022"]
+                    ],
+                    "Honda": [
+                        ["Civic", "Accord", "CR-V"],
+                        ["2020", "2021", "2022"]
                     ]
                 }
             },
-            "make_model_year": {
-                "method": "distincts_multi_map",
-                "cols": ["make", "model", "year"],
-                "kwargs": {
-                    "distincts": {
-                        "Toyota": [
-                            ["Corolla", "Camry", "RAV4"],
-                            ["2020", "2021", "2022", "2023"]
-                        ],
-                        "Ford": [
-                            ["F150", "Mustang", "Explorer"],
-                            ["2019", "2020", "2021", "2022"]
-                        ],
-                        "Honda": [
-                            ["Civic", "Accord", "CR-V"],
-                            ["2020", "2021", "2022"]
-                        ]
-                    }
-                }
-            },
             "mileage": {
-                "method": "integers",
-                "kwargs": {"min": 0, "max": 200000, "int_type": "int32"}
+                "method": "integer",
+                "min": 0, "max": 200000, "int_type": "int32"
             },
             "fuel_type": {
-                "method": "distincts_prop",
-                "kwargs": {"distincts": {"Gasoline": 60, "Diesel": 30, "Electric": 10}}
+                "method": "weighted_choice",
+                "weights": {"Gasoline": 60, "Diesel": 30, "Electric": 10}
             },
             "is_active": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.9}
+                "method": "boolean",
+                "true_rate": 0.9
             }
         }
 
@@ -587,13 +561,13 @@ class AdvancedRandSpecs:
         """
         Property listings with location-type correlations.
         
-        **Advanced Pattern**: distincts_map_prop for location-based pricing
+        **Advanced Pattern**: weighted_choice_map for location-based pricing
         
         Fields (8):
         ----------
         - property_id: UUID4 unique identifiers
         - address: Property street addresses
-        - city, type: Correlated via distincts_map (city determines available types)
+        - city, type: Correlated via choice_map (city determines available types)
         - bedrooms: Number of bedrooms 1-5
         - bathrooms: Number of bathrooms 1-4
         - price: Property price (normal distribution by type)
@@ -601,7 +575,7 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - distincts_map: City→PropertyTypes mapping
+        - choice_map: City→PropertyTypes mapping
         - Manhattan→[Apartment,Condo], Brooklyn→[Apartment,Townhouse]
         - Models geographic constraints on property types
         
@@ -611,44 +585,41 @@ class AdvancedRandSpecs:
         """
         return {
             "property_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "address": {
-                "method": "int_zfilled",
-                "kwargs": {"length": 4}
+                "method": "digit_string",
+                "length": 4
             },
             "city_type": {
-                "method": "distincts_map",
+                "method": "choice_map",
                 "cols": ["city", "type"],
-                "kwargs": {
-                    "distincts": {
-                        "Manhattan": ["Apartment", "Condo"],
-                        "Brooklyn": ["Apartment", "Townhouse"],
-                        "Queens": ["House", "Apartment"],
-                        "Bronx": ["House", "Apartment"]
-                    }
+                "map": {
+                    "Manhattan": ["Apartment", "Condo"],
+                    "Brooklyn": ["Apartment", "Townhouse"],
+                    "Queens": ["House", "Apartment"],
+                    "Bronx": ["House", "Apartment"]
                 }
             },
             "bedrooms": {
-                "method": "integers",
-                "kwargs": {"min": 1, "max": 5, "int_type": "int16"}
+                "method": "integer",
+                "min": 1, "max": 5, "int_type": "int16"
             },
             "bathrooms": {
-                "method": "integers",
-                "kwargs": {"min": 1, "max": 4, "int_type": "int16"}
+                "method": "integer",
+                "min": 1, "max": 4, "int_type": "int16"
             },
             "square_feet": {
-                "method": "integers",
-                "kwargs": {"min": 500, "max": 5000, "int_type": "int32"}
+                "method": "integer",
+                "min": 500, "max": 5000, "int_type": "int32"
             },
             "price": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 500000.0, "std": 150000.0, "decimals": 2}
+                "method": "normal",
+                "mean": 500000.0, "std": 150000.0, "decimals": 2
             },
             "is_available": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.3}
+                "method": "boolean",
+                "true_rate": 0.3
             }
         }
 
@@ -657,13 +628,13 @@ class AdvancedRandSpecs:
         """
         Patient records with diagnosis-treatment patterns.
         
-        **Advanced Pattern**: distincts_map_prop for diagnosis-treatment correlations
+        **Advanced Pattern**: weighted_choice_map for diagnosis-treatment correlations
         
         Fields (7):
         ----------
         - patient_id: UUID4 unique identifiers
         - age: Patient age 0-100
-        - diagnosis, treatment: Correlated via distincts_map_prop (weighted by diagnosis)
+        - diagnosis, treatment: Correlated via weighted_choice_map (weighted by diagnosis)
         - admission_date: Hospital admission date
         - discharge_date: Hospital discharge date
         - bill_amount: Medical bill amount
@@ -671,7 +642,7 @@ class AdvancedRandSpecs:
         
         Key Learning:
         ------------
-        - distincts_map_prop: Diagnosis→Treatment with probabilities
+        - weighted_choice_map: Diagnosis→Treatment with probabilities
         - Flu→[(Medication,80%), (Hospitalization,20%)]
         - Fracture→[(Surgery,60%), (Cast,40%)]
         - Models medical decision patterns
@@ -682,39 +653,36 @@ class AdvancedRandSpecs:
         """
         return {
             "patient_id": {
-                "method": "uuid4",
-                "kwargs": {}
+                "method": "uuid4"
             },
             "age": {
-                "method": "integers",
-                "kwargs": {"min": 0, "max": 100, "int_type": "int16"}
+                "method": "integer",
+                "min": 0, "max": 100, "int_type": "int16"
             },
             "diagnosis_treatment": {
-                "method": "distincts_map_prop",
+                "method": "weighted_choice_map",
                 "cols": ["diagnosis", "treatment"],
-                "kwargs": {
-                    "distincts": {
-                        "Flu": [("Medication", 80), ("Hospitalization", 20)],
-                        "Fracture": [("Surgery", 60), ("Cast", 40)],
-                        "Hypertension": [("Medication", 90), ("Lifestyle", 10)],
-                        "Diabetes": [("Insulin", 50), ("Medication", 40), ("Diet", 10)]
-                    }
+                "map": {
+                    "Flu": [("Medication", 80), ("Hospitalization", 20)],
+                    "Fracture": [("Surgery", 60), ("Cast", 40)],
+                    "Hypertension": [("Medication", 90), ("Lifestyle", 10)],
+                    "Diabetes": [("Insulin", 50), ("Medication", 40), ("Diet", 10)]
                 }
             },
             "admission_date": {
-                "method": "dates",
-                "kwargs": {"start": "2024-01-01", "end": "2024-10-01", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2024-01-01", "end": "2024-10-01", "date_format": "%Y-%m-%d"
             },
             "discharge_date": {
-                "method": "dates",
-                "kwargs": {"start": "2024-01-05", "end": "2024-10-30", "date_format": "%Y-%m-%d"}
+                "method": "date_text",
+                "start": "2024-01-05", "end": "2024-10-30", "date_format": "%Y-%m-%d"
             },
             "bill_amount": {
-                "method": "floats_normal",
-                "kwargs": {"mean": 5000.0, "std": 2000.0, "decimals": 2}
+                "method": "normal",
+                "mean": 5000.0, "std": 2000.0, "decimals": 2
             },
             "is_emergency": {
-                "method": "booleans",
-                "kwargs": {"true_prob": 0.25}
+                "method": "boolean",
+                "true_rate": 0.25
             }
         }

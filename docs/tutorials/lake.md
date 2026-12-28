@@ -1,3 +1,6 @@
+---
+description: Write customer and order tables as Parquet with pk and fk, read them back, and join them to check that every order finds its customer.
+---
 # Lake
 
 For data engineers who need related tables. It teaches `pk` and `fk`: orders point at customers, and a join proves every order finds its customer.
@@ -30,6 +33,6 @@ created when missing. An existing file is never overwritten. Running it writes P
 
 ## Next steps
 
-- [Writing files](../3_WRITING_FILES.md): the writer contract, batch and stream.
-- [Data generator](../1_DATA_GENERATOR.md): `pk` and `fk` among the methods.
+- [Writing files](../writing-files.md): the writer contract, batch and stream.
+- [Data generator](../data-generator.md): `pk` and `fk` among the methods.
 - [Reference](../reference.md): the `DataGenerator` API.

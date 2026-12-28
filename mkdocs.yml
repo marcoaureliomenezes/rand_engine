@@ -1,13 +1,13 @@
 site_name: rand-engine
-site_description: Fast Python synthetic test data for pandas, related tables, files and streams, with optional Spark.
+site_description: Python synthetic test data for pandas, related tables, files and streams, with optional Spark.
 site_url: https://marcoaureliomenezes.github.io/rand_engine/
 repo_url: https://github.com/marcoaureliomenezes/rand_engine
 docs_dir: docs
 
 nav:
-  - Home: index.md
+  - Synthetic test data: index.md
   - Getting started: getting-started.md
-  - Agent context: getting-started.md#agent-context
+  - Why rand-engine: why.md
   - Compatibility and migration: compatibility.md
   - Tutorials:
       - Test data: tutorials/test-data.md
@@ -16,23 +16,36 @@ nav:
       - Databricks: tutorials/databricks.md
       - Faker: tutorials/faker.md
   - How-to:
-      - Data generator: 1_DATA_GENERATOR.md
-      - Spark generator: 2_SPARK_GENERATOR.md
-      - Writing files: 3_WRITING_FILES.md
-      - Constraints: 4_CONSTRAINTS.md
-      - Recipes: 5_RECIPES.md
-      - Comparison: comparison.md
+      - Data generator: data-generator.md
+      - Spark generator: spark-generator.md
+      - Writing files: writing-files.md
+      - Keys: keys.md
+      - Recipes: recipes.md
+      - Gallery: gallery.md
   - Reference:
       - Main API: reference.md
-      - Returned writers: 3_WRITING_FILES.md
+      - Methods: methods.md
+      - Returned writers: writing-files.md
       - Errors: errors.md
+      - Stability: stability.md
   - Explanation: explanation.md
-  - Benchmarks: BENCHMARKS.md
+  - Benchmarks: benchmark.md
+  - Changelog: changelog.md
+  - Roadmap: roadmap.md
   - Contributing: https://github.com/marcoaureliomenezes/rand_engine/blob/master/CONTRIBUTING.md
   - Security: https://github.com/marcoaureliomenezes/rand_engine/blob/master/SECURITY.md
 
 plugins:
   - search
+  - redirects:
+      redirect_maps:
+        1_DATA_GENERATOR.md: data-generator.md
+        2_SPARK_GENERATOR.md: spark-generator.md
+        3_WRITING_FILES.md: writing-files.md
+        4_CONSTRAINTS.md: keys.md
+        5_RECIPES.md: recipes.md
+        comparison.md: why.md
+        BENCHMARKS.md: benchmark.md
   - mkdocstrings:
       handlers:
         python:

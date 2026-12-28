@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 304" font-family="sans-serif" font-size="13">
+<rect width="760" height="304" fill="#ffffff"/>
+<text x="10" y="20" font-weight="bold">Rows per microsecond at 10,000,000 rows (longer is quicker)</text>
+<text x="10" y="45">Parquet: rand-engine</text><rect x="300" y="32" width="213" height="16" fill="#3f6fb5"/><text x="519" y="45">2.489</text>
+<text x="10" y="67">Parquet: DuckDB SQL</text><rect x="300" y="54" width="360" height="16" fill="#3f6fb5"/><text x="666" y="67">4.206</text>
+<text x="10" y="89">Parquet: hand-written NumPy + pyarrow</text><rect x="300" y="76" width="193" height="16" fill="#3f6fb5"/><text x="499" y="89">2.257</text>
+<text x="10" y="111">CSV: rand-engine</text><rect x="300" y="98" width="266" height="16" fill="#3f6fb5"/><text x="572" y="111">3.106</text>
+<text x="10" y="133">CSV: DuckDB SQL</text><rect x="300" y="120" width="250" height="16" fill="#3f6fb5"/><text x="556" y="133">2.917</text>
+<text x="10" y="155">CSV: hand-written NumPy + pyarrow</text><rect x="300" y="142" width="243" height="16" fill="#3f6fb5"/><text x="549" y="155">2.835</text>
+<text x="10" y="177">JSON Lines: rand-engine</text><rect x="300" y="164" width="34" height="16" fill="#3f6fb5"/><text x="340" y="177">0.398</text>
+<text x="10" y="199">JSON Lines: DuckDB SQL</text><rect x="300" y="186" width="146" height="16" fill="#3f6fb5"/><text x="452" y="199">1.706</text>
+<text x="10" y="221">JSON Lines: hand-written NumPy + pyarrow</text><rect x="300" y="208" width="32" height="16" fill="#3f6fb5"/><text x="338" y="221">0.375</text>
+<text x="10" y="243">Records: rand-engine</text><rect x="300" y="230" width="21" height="16" fill="#3f6fb5"/><text x="327" y="243">0.249</text>
+<text x="10" y="265">Records: DuckDB SQL</text><rect x="300" y="252" width="70" height="16" fill="#3f6fb5"/><text x="376" y="265">0.818</text>
+<text x="10" y="287">Records: hand-written NumPy + pyarrow</text><rect x="300" y="274" width="24" height="16" fill="#3f6fb5"/><text x="330" y="287">0.276</text>
+</svg>

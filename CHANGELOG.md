@@ -7,6 +7,145 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+## [1.0.0] - 2026-12-28
+
+### Breaking changes
+
+- **Breaking:** `seed` takes `None` or a whole number from 0; a list, tuple or bool is refused. Pass one whole number, and write `1` for `True`.
+- **Breaking:** `anomaly_values` without `anomaly_rate` is refused; it was ignored. Add `anomaly_rate`, or remove `anomaly_values`.
+- **Breaking:** `transformers()` takes a list or tuple of functions. Wrap a generator or set in `list(...)`.
+- **Breaking:** a writer option of the wrong type, such as `force_ascii="no"`, is refused. Pass `True` or `False`; `timeout` and `trigger` take a number of seconds, 0 or more.
+- **Breaking:** a `Decimal` or negative `timeout` is refused. Pass an `int` or a `float`, 0 or more.
+- **Breaking:** `sep=None` is refused. Leave `sep` out to write commas.
+- **Breaking:** `trigger` refuses a pause longer than the platform can sleep. Pass a shorter pause.
+- **Breaking:** `numFiles` and `maxRowsPerBatch` must be below 2**63. Pass a smaller number.
+- **Breaking:** a wrong call argument raises `RandEngineError`, not `TypeError`, `ValueError`, or an `OSError` such as `FileNotFoundError`, `PermissionError` or `FileExistsError`. Catch `rand_engine.RandEngineError`.
+- **Breaking:** `RandSpecs.faker_pool` refuses a `seed` that is not `None` or a whole number from 0, and a `locale` that is not `None`, a locale name, or a list, tuple or dict of names; values such as `seed="x"` or `locale=True` were accepted. Pass a whole number, and a locale such as `"en_US"`.
+- **Breaking:** `stream_dict` refuses a size of 0, which never returned. Use a size of at least 1.
+- **Breaking:** an empty path is refused. On 0.8.1 `save("")` wrote the file `./.csv`, and `start("")` resolved to the filesystem root, where `overwrite`, the default, deleted files. Pass the file or folder name.
+- **Breaking:** a `save` of one file needs a file name; `save(".")` and `save("out/")` wrote hidden files. End the path with a file name.
+- **Breaking:** `get_df` refuses a size above the new memory budget, `max_memory` (`"1GB"` by default; `None` turns it off).
+- **Breaking:** above the budget, `write`, `writeStream` and `stream_dict` work in chunks: `zipf` and `compose` values can differ from `get_df`, `transformers()` gets one chunk per call, and a column with a very rare second type can be refused.
+- **Breaking:** above 100,000 rows, a stateful `apply` is also called on 100 extra rows, which shifts its values.
+- **Breaking:** `stream_dict()` has no rate limit by default (it was 1 to 10 records per second), and a rate now pauses once per `size` records and one bound alone sets both.
+- **Breaking:** an invalid `stream_dict` rate raises `RandEngineError`.
+- **Breaking:** seeded `int8`, `uint8`, `int16` and `uint16` values change, and no longer depend on the batch size.
+- **Breaking:** `RandSpecs.from_schema` date and timestamp fields give native columns instead of text; `date_format` no longer shapes the output, and anomaly overrides on them are refused.
+- **Breaking:** `trigger(frequency=)` is now `trigger(interval=)`.
+- **Breaking:** `SparkGenerator(metadata=)` and its `.metadata` attribute are now `random_spec`.
+- **Breaking:** `wrapped_df_generator` and `FileWriterError` are gone.
+- **Breaking:** `SparkGenerator.map_methods`, `DataGenerator.lazy_random_spec` and the writers' `freq`, `size_def`, `microbatch_def`, `file_def`, `write_format`, `write_mode` and `write_options` are private.
+- **Breaking:** the writers' `schema_def` and `writer_method` are gone.
+- **Breaking:** every file writer refuses two columns whose names read the same as text, such as `1` and `"1"`; CSV, JSON and Parquet files held the name twice. Rename one of them. `get_df` still keeps both.
+- The spec grammar has one form, the flat column: `{'method': 'integer', 'min': 18, 'max': 80}`. The `kwargs` wrapper is gone. A column that still carries `kwargs` is refused with `legacy_kwargs`, and its `fix` gives the same column written flat, with the old names already renamed. There is no alias and no deprecation window.
+- Method, parameter and column-key names changed once, with no alias: 13 methods, 10 parameters and 3 column keys. `transformers` is now `apply`; `args` and `constraints` are gone. An old name is refused with `renamed`, and its `fix` gives the new spelling. The full table is in the "Move from 0.8 to 1.0" section of `docs/compatibility.md`.
+- A seed gives different values than in 0.8. Each column now draws from its own random streams, so a column's values do not change when other columns are added, removed or reordered. For `integer`, `digit_string`, `float`, `normal`, `boolean`, `choice`, `weighted_choice`, `epoch_seconds`, `date_text`, `date`, `timestamp`, `decimal`, `exponential`, `lognormal`, `constant`, `uuid4`, `poisson`, `choice_map`, `weighted_choice_map` and `choice_levels`, a column's values do not depend on how rows are split across `get_df` calls; `zipf`, or `compose` with two or more random parts, is outside that guarantee. For the same seed, `pk` values and a `constant`'s value are the same as in 0.8; a `constant`'s nulls can fall on other rows, and `fk` values and every other seeded `DataGenerator` value change once. On `SparkGenerator` the `pk` values are the same, its ordinary columns stay unseeded, and a seeded `fk` value changes once; unseeded output behaves as before. Renaming a column changes its seeded values. The weighted and count methods `weighted_choice`, `weighted_choice_map`, `poisson` and `zipf` draw from one new sampler, so their seeded values change once too, integer weights included: re-record any expected value you fixed for them.
+- Writers accept two modes, `overwrite` (the default) and `append`; `mode()` refuses any other value with `RandEngineError`, where 0.8 stored it. An overwrite of a `numFiles` folder or a stream folder removes only the part files of the same extension (the `part_<id>` or `part-<uuid>` names, whichever writer wrote them) and leaves every other entry; 0.8 swapped in a new folder for a `numFiles` overwrite, and 0.8.1 emptied a stream folder file by file, failing with `IsADirectoryError` on a subfolder. A process killed during a folder overwrite, or a failure while old parts are removed, can leave old and new parts side by side. To replace a folder whole, remove it before the write.
+- On `SparkGenerator`, `integer` without `int_type` is int32, as on `DataGenerator`; 0.8 gave such a column int64. To keep 64 bits, add `"int_type": "int64"`. A range past int32 without `int_type` is refused with `out_of_domain`.
+- An `fk` names its parent as `references: "table.column"` inside a dataset document. The 0.8 hand form, which repeated the parent's `pk` spec and typed `parent_size` by hand, is removed with no alias; a 0.8 `fk` with `kwargs` is refused with `legacy_kwargs`.
+- A table of a dataset is seeded from the dataset seed and the table's name. Its `fk` values and ordinary columns differ from 0.8 and from a constructor given the same spec and seed; its `pk` values do not change.
+
+### Added
+
+- `RandEngineError` is importable from `rand_engine`.
+- A public benchmark page: rand-engine timed end to end on a GitHub runner against DuckDB, hand-written NumPy code, Faker and Mimesis, with the results it loses, the cells not measured and the raw data. The internal speed record it replaces on the site is now in `benchmarks/record/`.
+- Site pages: "Why rand-engine" (it replaces the comparison page), a method reference, a gallery, this changelog, a roadmap, and recipes for S3 and a database.
+- Site addresses: the numbered guides are now `data-generator`, `spark-generator`, `writing-files`, `keys` and `recipes`, `comparison` is now `why`, and `BENCHMARKS` is now `benchmark`. Each old address redirects to the new one.
+- `DataGenerator` and `from_dataset` take `max_memory`, and `plan()` shows how an output splits into chunks before you run it.
+- `rand-engine benchmark --max-memory 1GB` times Parquet, CSV and JSON writes on your machine.
+- `RandSpecs.from_schema` maps `decimal` and time-zoned timestamp fields, refused before; a decimal takes its precision from its bounds.
+- A dataset document, `{"tables": {name: {"rows": N, "columns": {...}}}}`, declares every table's rows in one spec; construction checks the whole document before any row is generated.
+- `DataGenerator.from_dataset(dataset, table, seed)` and `SparkGenerator.from_dataset(spark, F, dataset, table, seed)` build one table of a dataset.
+- `rand-engine generate FILE --out DIR` writes a dataset as one file per table, or a column map with `--rows N`, as Parquet, CSV or JSON.
+- `llms.txt` and `Agent skill` Project-URLs in the package metadata, pointing at the published `llms.txt` and `skills/rand-engine/SKILL.md`.
+- `context7.json` at the repository root: `docs` is the indexed folder; `specs`, `tests`, `benchmarks` and `evals` are excluded.
+- A front-matter `description` of 50 to 160 characters on each docs page, each one distinct.
+- One catalog declares every method, parameter and default for both generators; `SparkGenerator` adds only the limits Spark needs.
+- One validator checks a spec for either engine. Where the engines differ, the refusal says so: `cols` is refused on `SparkGenerator` with a `fix` that points to `DataGenerator`.
+- `SpecValidationError` is importable from `rand_engine` and still subclasses `RandEngineError`. Its `.errors` lists one record per defect, with `column`, `path`, `code`, `message`, `fix` and `did_you_mean`; each `code` is one of 18 listed in `docs/errors.md`. A record's `message` holds no path, and its `fix` is an action that does not repeat `message`.
+- An unknown method or parameter name sets its record's `did_you_mean` to the close match when one exists.
+- `from rand_engine import RandSpec` gives a typed dictionary per method, with the method names as literals and the method's parameters and column keys as its keys.
+- The package ships one JSON Schema file, `randspec.schema.json` (draft 2020-12), and one Python module, `rand_engine.randspec_types`, which types the same shapes for a type checker. Both cover a column map and a dataset document. The schema checks the shape of each column and each table, and the checks a single value can express; cross-parameter relations stay outside it, as `docs/errors.md` says. Read the schema with `importlib.resources`; `randspec_types` is not in `rand_engine.__all__`.
+- Methods `date` and `timestamp` return native columns: `date32[day]` and `timestamp[us, tz=UTC]` on pandas, `DateType` and `TimestampType` on Spark. Both take `start`, `end` and `date_format`; a timestamp holds whole seconds in UTC. On pandas they take `null_rate` and refuse the anomaly keys; on Spark they take neither.
+- Method `decimal` (`min`, `max` and `scale`, 0 to 18, default 2) returns an exact `decimal128` column on pandas and a `DecimalType` on Spark. Its precision is the digit count of the bound of larger magnitude at that `scale`, and at least `scale`, at most 18: `min` 0 and `max` 99.99 at `scale` 2 give `decimal128(4, 2)`, and `max` 0.05 gives `decimal128(2, 2)`. It takes `null_rate` on pandas. On Spark its lattice holds at most 2**53 values, so the span may reach (2**53 - 1) / 10**`scale`, and no further.
+- `CSV`, `JSON` lines, `SQLite` and `stream_dict` write `date`, `timestamp` and `decimal` in one text form: `2024-01-02`, `2024-01-02T03:04:05Z` and `12.30` at `scale` 2. Parquet keeps the native types.
+- An `fk` takes `null_rate` in `DataGenerator.from_dataset`, so a child table can hold null references. Its anomaly keys stay refused, and `SparkGenerator` refuses `null_rate` on an `fk`.
+- `weighted_choice` and `weighted_choice_map` take float weights as well as integers, under one rule: each weight is a finite number, not a `bool` and not negative; at least one is above 0 and the sum is finite. Weights are relative, and a weight of 0 is never drawn.
+- The batch and stream writers refuse a destination of the wrong shape before they write: a `numFiles` folder onto a regular file, a single file onto a folder, and a stream `start` onto a regular file, each with `RandEngineError`.
+
+### Fixed
+
+- `stream_dict` gives Python values and `None` for a column of lists or dicts with a null. On pandas 2.2, it no longer hangs when a transformer drops every column.
+- A list or tuple as a value of `choice` or `weighted_choice` is refused with a record and a `fix`, instead of a NumPy error.
+- Saving or appending through a path that names a link followed by `..` works; on Python 3.12, 0.8.1 raised `FileNotFoundError`.
+- A column of dicts saved as CSV raises `RandEngineError` with a `fix`, instead of an Arrow error.
+- `mode("append")` onto a damaged compressed or Parquet file raises `RandEngineError` and leaves the file as it was.
+- `apply` on a column that `cols` renames runs on that column, instead of raising `TransformerError`.
+- A column value that a writer cannot write, such as one a `transformers()` function put there, raises `RandEngineError` in every file format. NumPy `datetime64` values mixed with other NumPy values ended the process in CSV, JSON and Parquet.
+- A file or folder the system refuses to create raises `RandEngineError`.
+- A Parquet `append` to a path that starts with `~` reads the file it replaces, not one in the home folder, so no row is lost.
+- `rand-engine get-started` prints one `error:` line when `--out` cannot be created or written, instead of a traceback.
+- `stream_dict` takes a NumPy float as a rate, instead of raising `TypeError`.
+- `plan()` raises `RandEngineError` for a format that is not one of its six names, whatever its type, instead of `TypeError` for a list.
+- The `get_df` refusal above the memory budget no longer advises `size()`, which a `from_dataset` generator refuses.
+- The `timeout` of `writeStream` is timed by a monotonic clock, so a change of the system clock no longer ends or stretches a stream.
+- A `save` of 0 rows to CSV, JSON or Parquet takes a column named by an integer, such as `1`, instead of raising `RandEngineError`.
+- The two refusals of an empty output, after a transformer and for values with no type, name the change that works.
+- A `writeStream` overwrite removes the earlier parts only after its first new part is written, so a first write that fails no longer loses them.
+- A `format` or `compression` of the wrong type, a wrong-typed table name given to `from_dataset`, and a compression outside the documented names, raise `RandEngineError` instead of a raw error.
+- The "Agent context" entry of the site menu, which led to a missing page, is gone; the section stays in Getting started.
+- `dates` and `unix_timestamps` read a date bound the same way on NumPy and Spark; a bound that does not parse under the format is read as `%Y-%m-%d`, and one that parses neither way is refused at validation.
+- `distincts_prop` and `distincts_map_prop` refuse a negative weight and an all-zero weight set at validation, instead of silently dropping a value or failing in generation.
+- A correlated column whose `cols` repeat another column's name (or each other) is refused at validation instead of overwriting that column.
+- A spec `DataGenerator` validates now generates: it generates one row of every column at construction, on a private generator that never touches your seed, and refuses a column that cannot generate with `SpecValidationError` naming the column, the method and the engine's error. A callable spec is validated at every evaluation.
+- `anomaly_values` that the column's dtype cannot keep are refused at construction with `SpecValidationError`, for a column with no embedded transformer; a column with embedded transformers is still judged at generation, after its transformers.
+- A parameter name that is not text, such as `1`, is refused with `SpecValidationError` (`unknown_param`) instead of a raw `TypeError`.
+- A stream target given as a bare name (for example `start('tmp')`) is written under the current directory. On 0.8.1 it resolved to the filesystem root (`/tmp`), and `overwrite` deleted the files of that directory.
+- On Windows, a drive-relative stream target (for example `C:out`) is written under that drive's current directory, not at the drive root.
+- `SparkGenerator` refuses at construction, naming the column, a `distincts` or `distincts_prop` pool that Spark cannot write unchanged, instead of failing at `get_df` or writing corrupt values. Refused: container values (lists, tuples, dicts, sets); a pool with no value Spark can infer a type from; kinds Spark cannot merge in order, such as `[1, True]` and `[1, 2.5, 'x']`; a date, timestamp or binary value beside text, which used to be written as Java object strings; an integer outside int64 in a numeric pool, which used to be written as null. Pools that Spark writes faithfully stay accepted, such as `['x', None]`, `[1, 2.5]`, `[1, 'x']` and `[True, 'x']`.
+- On pandas 3, a `None` in a `SparkGenerator` text pool is written as null, not the text `'NaN'`.
+- An unsupported write format, for example `write.format("xml")`, raises `RandEngineError` (`unsupported write format '<format>'`) on `save` and `start`, before anything is written, instead of a raw `KeyError`.
+- A SQLite `save` in `overwrite` mode onto an existing file that is not a SQLite database, or onto a directory, raises `RandEngineError` (`sqlite write failed: <reason>`), as `append` does, and leaves the destination as it was, instead of a raw `sqlite3.DatabaseError` or `sqlite3.OperationalError`.
+- A repeated directive in `dates` (`date_text` in 1.0), such as `%Y %Y`, generates on both engines; 0.8.1 raised a regex error (`redefinition of group name`) at generation.
+- An empty `date_format` gives the empty text for every row on both engines; 0.8.1 raised at generation (`ZeroDivisionError` on `DataGenerator`, `ValueError` on `SparkGenerator`).
+- A `date_format` with no directive gives that literal on `SparkGenerator` too; 0.8.1 raised `ValueError` there, because it parsed the bounds with the format alone.
+- A `distincts` or `distincts_prop` column named like a column the frame already holds (for example `id`) generates on `SparkGenerator`; 0.8.1 raised `AnalysisException` (`AMBIGUOUS_REFERENCE`).
+- A backtick or a dot in a `SparkGenerator` column name generates for every method 0.8.1 has on Spark; 0.8.1 raised `AnalysisException` for `int_zfilled`, `distincts`, `distincts_prop` and `dates`.
+
+### Changed
+
+- `boolean` columns are generated in less time.
+- A refused spec names the change that repairs it.
+- Public types: a parameter whose default is `None`, such as `seed` or a `stream_dict` rate, is typed to accept `None`, and every public method of the generators and writers declares what it returns.
+- The docs, the starters, the agent skill, the eval task and the benchmark use the dataset form for `fk`: a dataset document with `references`, built through `from_dataset`.
+- `size` must be a non-negative integer or a callable returning one; anything else is refused when the size is resolved, with `size must be a non-negative integer, got <value>`; generating with no size set raises `No size set: call .size(n) with an int or a callable returning one.` `SparkGenerator` now takes a callable size too, where 0.8.1 raised a raw `TypeError`.
+- Specs 0.8.1 accepted and then failed on are now refused at validation or construction: a date bound that is not a date, a start after its end, a timezone-aware start or end, an all-zero weight, `distincts_map` categories of mixed types, `complex_distincts` with a multi-character replacement, reported together with the column's template errors; on `DataGenerator` also an ordinary method with `cols: []` or with several `cols` names, `distincts` with mixed value types, and an fk `born_before` whose first row has no eligible parent. `SparkGenerator` keeps generating the `distincts` pools of mixed types that it writes faithfully, such as `['x', None]` or `[1, 2.5]`; the Fixed entry names the refused ones.
+- Specs 0.8.1 accepted and generated wrong data for are now refused at validation: a negative weight, and a `cols` name that repeats a column.
+- One spec 0.8.1 generated is now refused at construction: `anomaly_values` that fit a column only after a global transformer changes its dtype (a global transformer is applied after construction, so construction judges the method's dtype).
+- The `get-started test-data` starter no longer writes Databricks notebook markers (`# Databricks notebook source`, `# COMMAND ----------`).
+- Public texts state only measured facts: unmeasured performance adjectives are removed or replaced by the measured figures they stood for. The README opens with what the library is for and three examples that print their output, and the PyPI summary names what the library generates.
+- `llms.txt` moves from the repository root to `rand_engine/llms.txt`; the wheel ships it, and the docs site serves it byte-equal to that file.
+- Package keywords are 17 terms, with `data-generation`, `python` and `test-fixtures` added; the classifiers add `Topic :: Software Development :: Testing :: Mocking` and `Topic :: Software Development :: Libraries :: Python Modules`.
+- The SparkGenerator guide states the pool contract: the mixed pools Spark writes faithfully and the classes construction refuses. `docs/errors.md` states which errors come from construction and which from generation.
+- The docs, the agent skill, the starters and `llms.txt` use the 1.0 grammar.
+- 1.0 also refuses, at construction, specs 0.8 accepted: a number 0.8 did not look at — on `normal`, a `mean` or `std` that is `nan` or `inf`, or a `mean` too large for a float such as `10**400` (`out_of_domain`); a modifier a column cannot carry, such as `null_rate` on a `compose` part (`unknown_param`) or `anomaly_values` on `pk` (`unknown_param`); a column name that is neither text nor an integer, such as a tuple (`wrong_type`); on `SparkGenerator`, `cols` (`unknown_param`, with a `fix` that names `DataGenerator`) and two keys with the same text, such as `1` and `"1"` (`duplicate_output`).
+
+- `date_text` generates faster.
+- A part that fails to move in during a `numFiles` overwrite removes the parts already moved and raises, so the folder keeps what it held. A single-file overwrite stays one replace.
+- A refusal's `fix` names the key to change, remove or give. An integer range past int32 names `int_type`.
+- `rand-engine generate` refuses a negative `--rows` with exit 1 and one `error:` line (`error: size must be a non-negative integer, got -1`), and creates no output folder. `--rows 0` writes a file with no rows.
+- The dependency lock pins pandas 3.1.2 (from 2.2.3); `pytz` is no longer locked, since pandas no longer needs it.
+- `stream_dict` is quicker in microbatches of 300 rows or more that hold text.
+
+### Removed
+
+- `validate_with_warnings` and `validate_spark_with_warnings`.
+- The json writer no longer accepts the `indent` option and refuses it like any undocumented option: indented output is not one record per line, so no JSON-lines reader can read it.
+
+---
+
 ## [0.8.1] - 2026-10-20
 
 ### Changed

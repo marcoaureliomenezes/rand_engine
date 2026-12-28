@@ -33,8 +33,8 @@ jobs:
         run: poetry install --with test --no-interaction
       - name: Run stress tests
         run: poetry run pytest -m stress --durations=20
-      # Same-runner A/B, interleaved per row: base = the commit of the highest bare M.m.p release tag.
-      # No base tree → every row absent; only exit 3 (the wrong rand_engine imported) fails on the base.
+      # Same-runner A/B, interleaved per row: base = the commit of the highest bare M.m.p release tag, checked out at ../base.
+      # No tag fails this step; speed.py without a base directory records every row absent and fails; only exit 3 (the wrong rand_engine imported) fails on the base.
       - name: Speed benchmark
         if: ${{ !cancelled() }}
         env:
@@ -45,21 +45,48 @@ jobs:
           BASE=$(git rev-list -n1 "$TAG")
           echo "A/B base: $TAG at $BASE" >> "$GITHUB_STEP_SUMMARY"
           git worktree add --detach ../base "$BASE"
-          BASE_SHA="$BASE" poetry run python benchmarks/speed.py --base-tree ../base --out docs/
+          BASE_SHA="$BASE" poetry run python benchmarks/speed.py --base-tree ../base --out benchmarks/record/
       - name: Job summary
         if: ${{ !cancelled() }}
-        run: cat docs/BENCHMARKS.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat benchmarks/record/BENCHMARKS.md >> "$GITHUB_STEP_SUMMARY"
       - name: PR comment
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           PR: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
-        run: gh pr comment "$PR" --edit-last --create-if-none --body-file docs/BENCHMARKS.md
+        run: gh pr comment "$PR" --edit-last --create-if-none --body-file benchmarks/record/BENCHMARKS.md
       - name: Upload benchmark artifact
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: benchmarks
           path: |
-            docs/benchmarks.json
-            docs/BENCHMARKS.md
+            benchmarks/record/benchmarks.json
+            benchmarks/record/BENCHMARKS.md
+
+  endtoend:
+    name: Public benchmark
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Poetry
+        run: python -m pip install poetry==2.5.1
+      - run: poetry install --no-interaction
+      - run: poetry run pip install duckdb==2.0.1 mimesis==23.0.0 faker==40.83.0
+      # A step that times out still lets the upload run; a job that times out does not.
+      - run: poetry run python benchmarks/endtoend.py --out out/
+        timeout-minutes: 110
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: benchmark-page
+          path: out/
