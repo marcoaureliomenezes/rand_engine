@@ -34,7 +34,7 @@ One task per user-facing feature; each runs on the `pypi` and `wheel` legs.
 | `spark-generator` | build a seeded Spark DataFrame from a spec on `local[1]` and save it as Parquet; the trial installs `pyspark>=4` ([[spark-generator]]) |
 | `rand-spec-grammar` | repair a wrong spec from the library's construction error, then build and save a frame from it ([[rand-spec-grammar]]) |
 
-- A task is a folder under `evals/tasks/`: `instruction.md`, `task.toml` (round, legs, agent and verifier timeouts, `[limits] ceiling_tokens` for a usage task, optional `[environment]` `install_rand_engine` and `requirements`), an optional `environment/` copied into the agent's directory, and `tests/check.py`, whose exit 0 means passed. A usage task also carries a reference `tests/solution/solve.py` and a decoy `tests/decoy/solve.py`, which writes numpy-built data beside a decorative `DataGenerator` call; a variant may carry its recorded `transcript.jsonl`.
+- A task is a folder under `evals/tasks/`: `instruction.md`, `task.toml` (round, legs, agent and verifier timeouts, `[limits] ceiling_tokens` for a usage task, optional `[environment]` `install_rand_engine` and `requirements`), an optional `environment/` copied into the agent's directory, and `evals/tasks/<task>/tests/check.py`, whose exit 0 means passed. A usage task also carries, in the same `tests` folder, a reference `solution/solve.py` and a decoy `decoy/solve.py`, which writes numpy-built data beside a decorative `DataGenerator` call; a variant may carry its recorded `transcript.jsonl`.
 
 ## Check layers
 

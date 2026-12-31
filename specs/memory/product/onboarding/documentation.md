@@ -40,7 +40,7 @@ sources:
 - Preparation publishes the tracked text as written: installs are ordinary PyPI commands and own-project source routes name the principal branch.
 - Every navigation page but Home opens with a front-matter `description` of 50 to 160 characters, distinct from the others and from `site_description`, which covers the generated Home; the rendered page's `<meta name="description">` is that description. The Benchmarks page takes its description from its generator ([[benchmarks]]).
 - `context7.json` at the repo root titles the project `rand-engine` for Context7, indexes `docs` and excludes `specs`, `tests`, `benchmarks` and `evals`.
-- The docs workflow runs the strict build, which fails on a broken internal link, on pull requests to `development` and `master` and on pushes to `feature/**` and `master`. Only a push to `master` uploads the site and deploys it through the bounded `pages-public-site` queue. `site/`, `.cache/` and the generated `docs/index.md` are ignored build products.
+- The docs workflow runs the strict build, which fails on a broken internal link, on pull requests to `development` and `master` and on pushes to `feature/**` and `master`. Only a push to `master` uploads the site and deploys it through the bounded `pages-public-site` queue. `site/`, `.cache/` and the home page a local build copies from the README into `docs/` are ignored build products.
 
 ## Landing README
 
