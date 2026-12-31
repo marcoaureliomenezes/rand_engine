@@ -1,5 +1,5 @@
 ---
-specs_pattern_version: 13
+specs_pattern_version: 14
 gitflow: {"principal": "master", "integration": "development", "work": "feature/"}
 ---
 # Constitution — rand-engine
